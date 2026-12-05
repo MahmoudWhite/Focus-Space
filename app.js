@@ -31,7 +31,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4,
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -1658,7 +1658,7 @@
   // so the computer's power goes to the music app and nothing stutters
   function setAppOpen(on) {
     document.body.classList.toggle("app-open", on);
-    $$("#bgVideo video").forEach((v) => { if (on) v.pause(); else if (v.classList.contains("on") && v.classList.contains("top")) v.play().catch(() => {}); });
+    $$("#bgVideo video").forEach((v) => { if (on || settings.perfVideo === false) v.pause(); else if (v.classList.contains("on") && v.classList.contains("top")) v.play().catch(() => {}); });
   }
   function openMusicApp(key) {
     if (detectHelper()) { openYtApp(undefined, key); return; }
@@ -1802,7 +1802,7 @@
     const key = appByOrigin(e.origin);
     if (!key || !e.data || typeof e.data.type !== "string") return;
     const d = { ...e.data, app: key };
-    if (d.type === "focuspace-yt-hello") { appHello.add(key); if (key === curApp) $("#yaWarn")?.classList.add("hidden"); return; }
+    if (d.type === "focuspace-yt-hello") { e.source?.postMessage({ type: "focuspace-yt-cmd", cmd: "glass", value: settings.perfYtGlass !== false }, e.origin); appHello.add(key); if (key === curApp) $("#yaWarn")?.classList.add("hidden"); return; }
     if (d.type === "focuspace-yt-started") {
       // you started something from inside the window: tuck the window away, the bar takes over
       if (d.byClick && !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) setTimeout(minimiseYtApp, 900);
@@ -1967,7 +1967,7 @@
     let W = 0, H = 0, dpr = 1, mode = "none", parts = [], raf = 0, last = 0, shooting = null;
     const rnd = (a, b) => a + Math.random() * (b - a);
     function resize() {
-      dpr = Math.min(1.25, window.devicePixelRatio || 1); // rain/snow look the same, far less work
+      dpr = settings.perfFxFull === false ? 1 : Math.min(1.25, window.devicePixelRatio || 1); // rain/snow look the same, far less work
       W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr;
       cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px";
       resizeGround(); lastScan = 0;
@@ -1985,7 +1985,7 @@
     }
     function count() {
       const area = (innerWidth * innerHeight) / (1400 * 850);
-      return Math.round(area * ({ rain: 900, snow: 300, fireflies: 45, stars: 260, fog: 7, embers: 70, leaves: 45, petals: 70 }[mode] || 0));
+      return Math.round(area * (settings.perfFxFull === false ? 0.45 : 1) * ({ rain: 900, snow: 300, fireflies: 45, stars: 260, fog: 7, embers: 70, leaves: 45, petals: 70 }[mode] || 0));
     }
     function seed() { parts = Array.from({ length: count() }, make); }
     // soft round snowflake images (drawn once, reused for every flake)
@@ -2159,7 +2159,7 @@
       if (document.body.classList.contains("app-open") || document.hidden) { last = 0; raf = requestAnimationFrame(frame); return; }
       const dt = Math.min(50, t - (last || t)) / 16.67; last = t;
       c.clearRect(0, 0, W, H);
-      const lands = mode === "snow" || mode === "rain" || mode === "leaves" || mode === "petals";
+      const lands = settings.perfLand !== false && (mode === "snow" || mode === "rain" || mode === "leaves" || mode === "petals");
       if (lands && t - lastScan > 400) { lastScan = t; scanRoofs(); }
       if (mode === "rain") {
         const lvl = settings.rainLevel;
@@ -2452,6 +2452,7 @@
     });
     resize();
     return {
+      refresh() { const m = mode; mode = "none"; this.set(m); resize(); },
       _fill(h) { for (let i = 0; i < ground.length; i++) ground[i] = Math.min(gMax[i], h * dpr); cols.forEach((k) => k.map.set(k.max)); },
       _drop(n) { for (let k = 0; k < n; k++) { addGround(Math.random() * W, 2.3 * dpr * (0.6 + Math.random() * 0.9)); if (k % 40 === 0) relaxGround(); } },
       _balls: () => balls.map((b) => ({ x: b.x / dpr, y: b.y / dpr, r: b.r / dpr, on: !!b.on, face: !!b.face })),
@@ -2830,8 +2831,8 @@
     };
     let cur = make(), nxt = make(), fading = false;
     const FADE = 1.4;
-    cur.addEventListener("loadeddata", () => cur.classList.add("on", "top"), { once: true });
-    cur.play().catch(() => {});
+    cur.addEventListener("loadeddata", () => { cur.classList.add("on", "top"); if (settings.perfVideo === false) cur.pause(); }, { once: true });
+    if (settings.perfVideo !== false) cur.play().catch(() => {});
     const swap = () => {
       if (fading) return; fading = true;
       try { nxt.currentTime = 0; } catch {}
@@ -2841,7 +2842,7 @@
     };
     loopTimer = setInterval(() => {
       if (!cur.isConnected) { clearInterval(loopTimer); return; }
-      if (document.body.classList.contains("app-open")) return;
+      if (document.body.classList.contains("app-open") || settings.perfVideo === false) return;
       const d = cur.duration;
       if (d && isFinite(d) && d > FADE * 2 && cur.currentTime >= d - FADE - 0.2) swap();
     }, 100);
@@ -2849,7 +2850,7 @@
     // save power: stop the video while the tab is in the background
     document.addEventListener("visibilitychange", () => {
       if (!cur.isConnected) return;
-      if (document.hidden) cur.pause(); else if (!document.body.classList.contains("app-open")) cur.play().catch(() => {});
+      if (document.hidden) cur.pause(); else if (!document.body.classList.contains("app-open") && settings.perfVideo !== false) cur.play().catch(() => {});
     });
   }
   function applyVideo() {
@@ -2989,29 +2990,29 @@
 
   // --- fonts for the clock & timer ---
   const fonts = {
-    system:    { name: "SF Pro",          css: `-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif`, weight: 500 },
-    inter:     { name: "Inter",           css: `"Inter", sans-serif`, g: "Inter:wght@300;500;700", weight: 500 },
-    outfit:    { name: "Outfit",          css: `"Outfit", sans-serif`, g: "Outfit:wght@300;500;700", weight: 500 },
-    grotesk:   { name: "Space Grotesk",   css: `"Space Grotesk", sans-serif`, g: "Space+Grotesk:wght@300;500;700", weight: 500 },
-    manrope:   { name: "Manrope",         css: `"Manrope", sans-serif`, g: "Manrope:wght@300;500;700", weight: 600 },
-    poppins:   { name: "Poppins",         css: `"Poppins", sans-serif`, g: "Poppins:wght@300;500;700", weight: 500 },
-    thin:      { name: "Thin",            css: `"Inter", sans-serif`, g: "Inter:wght@100;200", weight: 200 },
-    playfair:  { name: "Playfair",        css: `"Playfair Display", serif`, g: "Playfair+Display:wght@400;600", weight: 500 },
-    fraunces:  { name: "Fraunces",        css: `"Fraunces", serif`, g: "Fraunces:opsz,wght@9..144,300;9..144,600", weight: 300 },
-    dmserif:   { name: "DM Serif",        css: `"DM Serif Display", serif`, g: "DM+Serif+Display", weight: 400 },
-    bebas:     { name: "Bebas Neue",      css: `"Bebas Neue", sans-serif`, g: "Bebas+Neue", weight: 400 },
-    jetbrains: { name: "JetBrains Mono",  css: `"JetBrains Mono", monospace`, g: "JetBrains+Mono:wght@300;600", weight: 400 },
-    spacemono: { name: "Space Mono",      css: `"Space Mono", monospace`, g: "Space+Mono:wght@400;700", weight: 400 },
-    orbitron:  { name: "Orbitron",        css: `"Orbitron", sans-serif`, g: "Orbitron:wght@400;600", weight: 500 },
-    quicksand: { name: "Quicksand",       css: `"Quicksand", sans-serif`, g: "Quicksand:wght@400;600", weight: 500 },
-    caveat:    { name: "Caveat",          css: `"Caveat", cursive`, g: "Caveat:wght@500;700", weight: 600 },
+    bold:      { name: "Default Bold",    css: `"Inter", system-ui, sans-serif`, g: "Inter:wght@300;800", weight: 800, ls: "-0.045em" },
+    light:     { name: "Default Light",   css: `"Inter", system-ui, sans-serif`, g: "Inter:wght@300;800", weight: 300, ls: "-0.04em" },
+    soft:      { name: "Soft",            css: `"Nunito", sans-serif`, g: "Nunito:wght@800", weight: 800, ls: "-0.03em" },
+    bubble:    { name: "Bubble",          css: `"Chewy", cursive`, g: "Chewy", weight: 400, ls: "0", style: "italic" },
+    minlight:  { name: "Minimal Light",   css: `"Outfit", sans-serif`, g: "Outfit:wght@300;600", weight: 300, ls: "-0.02em" },
+    minimal:   { name: "Minimal",         css: `"Outfit", sans-serif`, g: "Outfit:wght@300;600", weight: 600, ls: "-0.03em" },
+    serif:     { name: "Serif",           css: `"Playfair Display", serif`, g: "Playfair+Display:wght@700", weight: 700, ls: "-0.02em" },
+    serifcond: { name: "Serif Condensed", css: `"Instrument Serif", serif`, g: "Instrument+Serif", weight: 400, ls: "-0.02em" },
+    sporty:    { name: "Sporty",          css: `"Anton", sans-serif`, g: "Anton", weight: 400, ls: "-0.01em", style: "italic" },
+    heavywide: { name: "Heavy Wide",      css: `"Archivo", sans-serif`, g: "Archivo:wdth,wght@125,900", weight: 900, ls: "-0.02em", stretch: "125%" },
+    digital:   { name: "Digital",         css: `"Share Tech Mono", monospace`, g: "Share+Tech+Mono", weight: 400, ls: "-0.02em", style: "oblique 8deg" },
+    hand:      { name: "Handwritten",     css: `"Patrick Hand", cursive`, g: "Patrick+Hand", weight: 400, ls: "0.06em" },
   };
-  const fontHref = (keys) => "https://fonts.googleapis.com/css2?" + keys.map((k) => fonts[k].g).filter(Boolean).map((g) => "family=" + g).join("&") + "&display=swap";
+  // older saved choices → the closest new one
+  const oldFont = { system: "bold", inter: "bold", outfit: "minimal", grotesk: "minimal", manrope: "minimal", poppins: "soft", thin: "light", playfair: "serif", fraunces: "serifcond", dmserif: "serif", bebas: "sporty", jetbrains: "digital", spacemono: "digital", orbitron: "digital", quicksand: "soft", caveat: "hand" };
+  if (!fonts[settings.font]) { settings.font = oldFont[settings.font] || "bold"; saveSettings(); }
+  const fontHref = (keys) => "https://fonts.googleapis.com/css2?" + [...new Set(keys.map((k) => fonts[k].g).filter(Boolean))].map((g) => "family=" + g).join("&") + "&display=swap";
   function applyFont() {
-    const f = fonts[settings.font] || fonts.system;
+    const f = fonts[settings.font] || fonts.bold;
     if (f.g) $("#fontLink").href = fontHref([settings.font]);
     const r = document.documentElement.style;
     r.setProperty("--tfont", f.css); r.setProperty("--tweight", f.weight);
+    r.setProperty("--tstyle", f.style || "normal"); r.setProperty("--tstretch", f.stretch || "100%"); r.setProperty("--tls", f.ls || "-0.055em");
     setTimeout(() => placeThumbs(), 300);
   }
   let allFontsLoaded = false;
@@ -3021,13 +3022,50 @@
       allFontsLoaded = true;
     }
     $("#fontGrid").innerHTML = Object.entries(fonts).map(([k, f]) =>
-      `<button class="font-opt ${settings.font === k ? "active" : ""}" data-font="${k}"><b style="font-family:${f.css.replace(/"/g, "&quot;")};font-weight:${f.weight}">12:45</b><small>${f.name}</small></button>`).join("");
+      `<button class="font-opt ${settings.font === k ? "active" : ""}" data-font="${k}"><b style="font-family:${f.css.replace(/"/g, "&quot;")};font-weight:${f.weight};font-style:${f.style || "normal"};font-stretch:${f.stretch || "100%"};letter-spacing:${f.ls || "0"}">12:24</b><small>${f.name}</small></button>`).join("");
   }
   $("#fontGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-font]"); if (!b) return;
     settings.font = b.dataset.font; saveSettings(); applyFont(); renderFontGrid();
   });
   applyFont();
+
+  // --- performance switches ---
+  const PERF = ["perfBlur", "perfYtGlass", "perfVideo", "perfAnim", "perfLand", "perfFxFull"];
+  function applyPerf() {
+    const b = document.body;
+    b.classList.toggle("no-blur", settings.perfBlur === false);
+    b.classList.toggle("no-anim", settings.perfAnim === false);
+    b.classList.toggle("no-motion-bg", settings.perfVideo === false);
+    b.classList.toggle("yt-solid", settings.perfYtGlass === false);
+    $$("#bgVideo video").forEach((v) => { if (settings.perfVideo === false) v.pause(); else if (v.classList.contains("top") && !b.classList.contains("app-open")) v.play().catch(() => {}); });
+    $$("#yaBody iframe").forEach((f) => { try { f.contentWindow.postMessage({ type: "focuspace-yt-cmd", cmd: "glass", value: settings.perfYtGlass !== false }, new URL(f.src).origin); } catch {} });
+    PERF.forEach((k) => { $("#" + k).checked = settings[k] !== false; });
+    $("#perfMode").checked = PERF.every((k) => settings[k] === false);
+  }
+  PERF.forEach((k) => $("#" + k).addEventListener("change", (e) => {
+    settings[k] = e.target.checked; saveSettings(); applyPerf();
+    if (k === "perfLand" || k === "perfFxFull") fx.refresh();
+  }));
+  $("#perfMode").addEventListener("change", (e) => {
+    PERF.forEach((k) => (settings[k] = !e.target.checked)); saveSettings(); applyPerf(); fx.refresh();
+    toast(e.target.checked ? "Performance mode on: everything heavy is off" : "Performance mode off");
+  });
+  applyPerf();
+
+  // --- clock size ---
+  const clockSizes = { small: { name: "Small", z: 0.62 }, regular: { name: "Regular", z: 1 }, huge: { name: "Huge", z: 1.32 } };
+  function applyClockSize() { document.documentElement.style.setProperty("--csize", (clockSizes[settings.clockSize] || clockSizes.regular).z); }
+  function renderSizeGrid() {
+    const now = new Date(), t = settings.h24 ? `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}` : `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}`;
+    $("#sizeGrid").innerHTML = Object.entries(clockSizes).map(([k, z]) =>
+      `<button class="size-opt ${(settings.clockSize || "regular") === k ? "active" : ""}" data-size="${k}"><span class="size-prev"><b style="font-size:${Math.round(22 * z.z * z.z * 1.1)}px">${t}</b></span><small>${z.name}</small></button>`).join("");
+  }
+  $("#sizeGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-size]"); if (!b) return;
+    settings.clockSize = b.dataset.size; saveSettings(); applyClockSize(); renderSizeGrid();
+  });
+  applyClockSize();
 
   // --- tag editor ---
   function renderTagEditor() {
@@ -3078,7 +3116,7 @@
       if (id === "statsPanel") renderStats();
       if (id === "musicPanel") placeThumb($("#musicTabs"));
       if (id === "calendarPanel") { renderCalendar(); setTimeout(() => placeThumb($("#calTabs")), 30); }
-      if (id === "settingsPanel") { renderFontGrid(); setTimeout(() => placeThumb($("#modeTabs")), 50); }
+      if (id === "settingsPanel") { renderFontGrid(); renderSizeGrid(); setTimeout(() => placeThumb($("#modeTabs")), 50); }
       if (id === "tasksPanel") setTimeout(() => $("#taskInput").focus(), 200);
     }
   }

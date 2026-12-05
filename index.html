@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261205-8" rel="stylesheet"/>
+<link href="style.css?v=20261205-10" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -308,10 +308,22 @@
 <h4>Appearance</h4>
 <div class="field">Accent<div class="swatches" id="swatches"></div></div>
 <div class="field">Timer style<div class="style-grid" id="styleGrid"></div></div>
+<div class="field">Clock size<div class="size-grid" id="sizeGrid"></div></div>
 <div class="field">Clock &amp; timer font<div class="font-grid" id="fontGrid"></div></div>
 <label class="check"><input id="set24h" type="checkbox"/> 24-hour clock</label>
 <label class="check"><input id="setQuote" type="checkbox"/> Show a quote</label>
 <label class="field">New quote every <select id="setQuoteEvery"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">hour</option><option value="1440">day</option></select></label>
+<div class="perf-box">
+<h5>Performance</h5>
+<p class="muted small">If YouTube or the page feels laggy, turn these off. Performance mode turns them all off at once.</p>
+<label class="check perf-main"><input id="perfMode" type="checkbox"/> Performance mode</label>
+<label class="check"><input id="perfBlur" type="checkbox"/> Glass blur</label>
+<label class="check"><input id="perfYtGlass" type="checkbox"/> Glass look inside YouTube</label>
+<label class="check"><input id="perfVideo" type="checkbox"/> Moving backgrounds</label>
+<label class="check"><input id="perfAnim" type="checkbox"/> Animations</label>
+<label class="check"><input id="perfLand" type="checkbox"/> Snow &amp; rain piling up</label>
+<label class="check"><input id="perfFxFull" type="checkbox"/> Full-detail rain &amp; snow</label>
+</div>
 </section>
 <section class="set-sec" id="timerSettings">
 <h4>Timer modes</h4>
@@ -352,10 +364,10 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261205-8"></script>
-<script src="firebase-config.js?v=20261205-8"></script>
-<script src="scenes.js?v=20261205-8"></script>
-<script src="app.js?v=20261205-8"></script>
-<script src="rooms.js?v=20261205-8" type="module"></script>
+<script src="icons.js?v=20261205-10"></script>
+<script src="firebase-config.js?v=20261205-10"></script>
+<script src="scenes.js?v=20261205-10"></script>
+<script src="app.js?v=20261205-10"></script>
+<script src="rooms.js?v=20261205-10" type="module"></script>
 </body>
 </html>
