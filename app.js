@@ -1507,8 +1507,10 @@
     if (pl.dataset.kind === "youtube") store.set("videoOpen", !pl.classList.contains("min"));
   });
   $("#pbVol").value = store.get("ytVolume", 80);
+  const paintVol = () => $("#pbVol").style.setProperty("--v", $("#pbVol").value + "%");
+  paintVol(); $("#pbVol").addEventListener("input", paintVol);
   function setVol(v) {
-    v = Math.max(0, Math.min(100, +v)); $("#pbVol").value = v; store.set("ytVolume", v);
+    v = Math.max(0, Math.min(100, +v)); $("#pbVol").value = v; paintVol(); store.set("ytVolume", v);
     $("#player").classList.toggle("muted", v === 0);
     if (ytReady()) { ytPlayer.setVolume(v); v ? ytPlayer.unMute() : ytPlayer.mute(); }
   }
@@ -1692,7 +1694,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.5.0";
+  const NEED_HELPER = "1.6.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -1748,7 +1750,7 @@
     $("#pbSub").textContent = st.channel || A.name;
     const art = st.art || (st.v ? `https://i.ytimg.com/vi/${st.v}/mqdefault.jpg` : "");
     if ($("#pbArt").dataset.v !== art) { $("#pbArt").dataset.v = art; setArt(art || null, "youtube"); }
-    if (document.activeElement !== $("#pbVol") && st.volume != null) $("#pbVol").value = st.muted ? 0 : st.volume;
+    if (document.activeElement !== $("#pbVol") && st.volume != null) { $("#pbVol").value = st.muted ? 0 : st.volume; paintVol(); }
     document.body.classList.add("has-music");
     $('[data-panel="musicPanel"]')?.classList.add("playing");
   }

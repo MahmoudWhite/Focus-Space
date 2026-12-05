@@ -1414,3 +1414,33 @@ nav.corner.left #ytAppBtn, body.is-desktop nav.corner.left #ytAppBtn { display: 
 .ya-pill { display: none !important; }
 /* the site's icon style (outlined svgs) must not reach the drawings */
 svg.art-svg { stroke: none; stroke-width: 1; fill: #000; stroke-linecap: butt; stroke-linejoin: miter; }
+
+/* ---- volume pop-up: slim glass pill, fills from the bottom ---- */
+.pb-vol::after { display: none !important; }
+.pb-vol::before { bottom: 30px; height: 160px; left: -8px; right: -8px; }
+.pb-vol input#pbVol {
+  -webkit-appearance: none; appearance: none; writing-mode: vertical-lr; direction: rtl;
+  position: absolute; left: 50%; bottom: 52px; translate: -50% 0; rotate: none;
+  width: 6px; height: 104px; margin: 0; padding: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(to top, #fff var(--v, 80%), rgba(255,255,255,.2) var(--v, 80%));
+  outline: none; z-index: 2;
+}
+.pb-vol input#pbVol::-webkit-slider-runnable-track { background: transparent; border: 0; }
+.pb-vol input#pbVol::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45); transition: transform .2s var(--spring);
+}
+.pb-vol input#pbVol:active::-webkit-slider-thumb { transform: scale(1.25); }
+.pb-vol input#pbVol::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+.pb-vol .vol-pop {
+  position: absolute; left: 50%; bottom: 40px; translate: -50% 6px; width: 38px; height: 128px; border-radius: 999px;
+  background: rgba(24,24,30,.62); border: 1px solid rgba(255,255,255,.14);
+  backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow: 0 14px 34px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+  opacity: 0; pointer-events: none; transition: opacity .2s, translate .3s var(--spring); z-index: 1;
+}
+.pb-vol:hover .vol-pop, .pb-vol:focus-within .vol-pop { opacity: 1; translate: -50% 0; }
+
+/* ---- no scrollbars anywhere (scrolling still works) ---- */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
