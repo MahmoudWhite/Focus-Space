@@ -1069,14 +1069,30 @@
     if (e.list && /^PL/.test(e.list) && e.list.length !== 18 && e.list.length !== 34) {
       playerNote(`This playlist link looks shorter than usual and may have been cut off. If nothing plays, copy the link again from YouTube using <b>Share → Copy</b>.`);
     }
-    loadYtApi().then(() => {
+    // Playlist links: look up the playlist's first video so it starts like a normal
+    // "song in a playlist" link (this is the format that plays most reliably)
+    const firstVideo = (e.list && !e.vid)
+      ? fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/playlist?list=" + e.list)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => {
+            if (j?.title) $("#playerTitle").textContent = j.title;
+            return j?.thumbnail_url?.match(/\/vi\/([\w-]{11})\//)?.[1] || null;
+          })
+          .catch(() => null)
+      : Promise.resolve(e.vid);
+    Promise.all([loadYtApi(), firstVideo]).then(([, vid]) => {
+      e = { ...e, vid: vid || e.vid };
       try { ytPlayer?.destroy?.(); } catch {}
       const vars = { autoplay: autoplay ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin };
       if (e.list) { vars.listType = "playlist"; vars.list = e.list; }
       ytPlayer = new YT.Player("ytHost", {
         width: "100%", videoId: e.vid || undefined, playerVars: vars,
         events: {
-          onReady: () => { if (autoplay) ytPlayer.playVideo?.(); },
+          onReady: () => {
+            // no first video found: ask the player to load the playlist directly
+            if (!e.vid && e.list) (autoplay ? ytPlayer.loadPlaylist : ytPlayer.cuePlaylist)?.call(ytPlayer, { listType: "playlist", list: e.list, index: 0 });
+            else if (autoplay) ytPlayer.playVideo?.();
+          },
           onStateChange: (ev) => {
             if (ev.data === YT.PlayerState.PLAYING) {
               ytSkips = 0;
@@ -1088,6 +1104,12 @@
           onError: (ev) => {
             const code = ev.data;
             const open = `<a href="${ytWatchUrl(e)}" target="_blank" rel="noopener">Open on YouTube</a>`;
+            if (e.list && !e.fallback && (code === 2 || code === 5)) {
+              e.fallback = true; // last resort: YouTube's simple playlist player
+              try { ytPlayer.destroy(); } catch {}
+              $("#musicEmbed").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=${e.list}&autoplay=1&rel=0" allow="autoplay *; encrypted-media *; fullscreen *; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+              return;
+            }
             if ((code === 101 || code === 150 || code === 100) && e.list && ytSkips < 25) {
               ytSkips++; // skip videos whose owner blocks embedding (or that were removed)
               playerNote(`Skipped a video that can't play here (${ytSkips})…`);

@@ -41,7 +41,8 @@ window.FIREBASE_CONFIG = {
 > These config values are **meant to be public**. They only identify your project, and your data is protected by the rules you published in step 3.
 
 ## 5. Use it
-- Open your site → the **Rooms** button (the people icon) → **Sign in with Google**.
+- Open your site → the **Rooms** button (the people icon) → **Sign in with Google**. That's it: you're in the **Main room** with everyone else who signs in.
+- Want a separate room? Press **Rooms** inside the main room.
 - **Create a room**: choose **Private** (only people with the invite link or code can join) or **Public** (listed for everyone on your site).
 - Click **Copy invite link** and send it to your friends. Opening the link takes them straight into the room.
 - **Chat** tab: talk while you work.

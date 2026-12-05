@@ -903,3 +903,8 @@ body[data-view="ambient"] .island { grid-column: 3; justify-self: end; }
 .s-idle { background: rgba(255,255,255,.1); color: var(--muted); }
 .small-dots { margin: 0; }
 .room-card .btn .ic { width: 15px; height: 15px; display: inline-block; vertical-align: -3px; margin-right: 4px; }
+.room-main { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-top: 2px; }
+.av.sm { width: 22px; height: 22px; font-size: 11px; }
+#rMain { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#rMain .ic { width: 17px; height: 17px; }
+.invite-bar .btn { padding: 8px 12px; }

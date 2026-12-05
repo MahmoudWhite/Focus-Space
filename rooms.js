@@ -29,11 +29,13 @@ let lastBeat = 0;
 let roomMusicUrl = null;  // music we started because of the room
 let lastTimerSeq = null;
 let publicRooms = null;
+let browsing = false; // looking at the room list instead of being in a room
 let follow = store.get("roomFollow", true);  // my timer follows the room
 let listen = store.get("roomListen", true);  // play the room's music
 let lastRead = store.get("roomLastRead", 0);
 
 const ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const MAIN = "COMMON"; // everyone lands here after signing in
 const myName = () => (FS.settings.name || user?.displayName || "Friend").trim();
 const firstName = (n) => (n || "").split(" ")[0];
 const ms = (ts) => (ts?.toMillis ? ts.toMillis() : typeof ts === "number" ? ts : Date.now());
@@ -69,10 +71,12 @@ async function init() {
     await loadFirebase();
     fb.A.onAuthStateChanged(fb.auth, async (u) => {
       user = u; authKnown = true;
-      if (u) {
-        const code = pendingCode || store.get("roomCode", null);
+      if (u && !room && !browsing) {
+        const code = pendingCode || store.get("roomCode", null) || MAIN;
         pendingCode = null;
-        if (code && !room) await join(code, { quiet: true });
+        if (code === MAIN) await ensureMain();
+        await join(code, { quiet: code !== MAIN || !!store.get("joinedMainBefore") });
+        if (code === MAIN) store.set("joinedMainBefore", true);
       }
       render();
     });
@@ -82,7 +86,7 @@ async function signIn() {
   try { await fb.A.signInWithPopup(fb.auth, new fb.A.GoogleAuthProvider()); }
   catch (err) { fail(err, "Sign-in failed"); }
 }
-async function signOut() { await leave(); await fb.A.signOut(fb.auth); }
+async function signOut() { browsing = false; await leave({ silent: true }); await fb.A.signOut(fb.auth); }
 
 /* ---------------- rooms ---------------- */
 const roomRef = (code) => fb.F.doc(fb.db, "rooms", code);
@@ -106,6 +110,20 @@ async function createRoom(name, isPublic) {
     });
     await join(code);
   } catch (err) { fail(err, "Couldn't create room"); }
+}
+
+async function ensureMain() {
+  const { F } = fb, s = FS.settings;
+  try {
+    if ((await F.getDoc(roomRef(MAIN))).exists()) return;
+    await F.setDoc(roomRef(MAIN), {
+      name: "Main room", code: MAIN, public: false, main: true,
+      ownerUid: user.uid, ownerName: myName(), createdAt: F.serverTimestamp(),
+      durations: { focus: s.focus, short: s.short, long: s.long }, interval: s.interval, autoContinue: true,
+      timer: { mode: "focus", running: false, endAt: 0, remaining: s.focus * 60, total: s.focus * 60, seq: 0, cycleDone: 0, by: myName(), action: "create" },
+      music: { url: null, on: false, by: null },
+    });
+  } catch (err) { fail(err, "Couldn't open the main room"); }
 }
 
 async function join(code, { quiet = false } = {}) {
@@ -302,7 +320,7 @@ function render() {
     el.innerHTML = `<div class="room-empty">
       <div class="big-ic">${icon("users")}</div>
       <h4>Focus together</h4>
-      <p class="muted">Sign in to create a room or join your friends.</p>
+      <p class="muted">Sign in and you're in. Chat, see who's focusing and share a timer and music with your friends.</p>
       <button class="btn primary google-btn" id="rSignIn"><span class="g">G</span> Sign in with Google</button>
     </div>`;
     $("#rSignIn").onclick = signIn;
@@ -317,8 +335,9 @@ function renderLobby() {
   body().innerHTML = `
     <div class="me-row">${avatar(user.photoURL, myName())}<div><b>${esc(myName())}</b><small class="muted">${esc(user.email || "")}</small></div>
       <button class="link-btn" id="rSignOut">${icon("signout")} Sign out</button></div>
+    <button class="btn primary" id="rMain">${icon("chat")} Back to the main room</button>
     <div class="room-card">
-      <h5>Create a room</h5>
+      <h5>Create your own room</h5>
       <input id="rName" type="text" maxlength="40" placeholder="${esc(firstName(myName()))}'s room" />
       <div class="vis-toggle" id="rVis">
         <button class="active" data-pub="0">${icon("lock")}<span><b>Private</b><small>Invite link or code</small></span></button>
@@ -339,6 +358,7 @@ function renderLobby() {
   $("#rCreate").onclick = () => createRoom($("#rName").value.trim(), pub);
   $("#rJoinForm").onsubmit = (e) => { e.preventDefault(); join($("#rCode").value); };
   $("#rSignOut").onclick = signOut;
+  $("#rMain").onclick = async () => { browsing = false; await ensureMain(); join(MAIN, { quiet: true }); };
   $("#rRefresh").onclick = loadPublic;
   loadPublic();
 }
@@ -357,11 +377,13 @@ async function loadPublic() {
 }
 
 function renderRoom() {
+  const isMain = room.code === MAIN;
   body().innerHTML = `
     <div class="invite-bar">
-      <div><small class="muted">Room code</small><b class="room-code">${room.code}</b></div>
-      <button class="btn ghost small" id="rCopy">${icon("copy")} Copy invite link</button>
-      <button class="icon-btn" id="rLeave" title="Leave room" aria-label="Leave room">${icon("signout")}</button>
+      <div>${isMain ? `<small class="muted">Signed in as</small><b class="room-main">${avatar(user.photoURL, myName(), "sm")} ${esc(firstName(myName()))}</b>`
+        : `<small class="muted">Room code</small><b class="room-code">${room.code}</b>`}</div>
+      <button class="btn ghost small" id="rCopy">${icon("copy")} Invite</button>
+      <button class="btn ghost small" id="rSwitch" title="Other rooms">${icon("users")} Rooms</button>
     </div>
     <div class="seg tabs" id="rTabs"><span class="seg-thumb"></span>
       <button data-t="chat" class="${tab === "chat" ? "active" : ""}">Chat</button>
@@ -370,10 +392,10 @@ function renderRoom() {
     </div>
     <div id="rPane" class="r-pane"></div>`;
   $("#rCopy").onclick = () => {
-    const link = `${location.origin}${location.pathname}?room=${room.code}`;
+    const link = room.code === MAIN ? `${location.origin}${location.pathname}?room=${MAIN}` : `${location.origin}${location.pathname}?room=${room.code}`;
     navigator.clipboard?.writeText(link).then(() => toast("Invite link copied"), () => toast(link));
   };
-  $("#rLeave").onclick = () => leave();
+  $("#rSwitch").onclick = async () => { browsing = true; await leave({ silent: true }); render(); };
   $("#rTabs").onclick = (e) => { const b = e.target.closest("button[data-t]"); if (b) { tab = b.dataset.t; renderRoom(); } };
   setTimeout(() => placeThumb($("#rTabs")), 0);
   renderRoomHeader();
