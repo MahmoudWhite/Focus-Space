@@ -16,6 +16,10 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **Coloured tags**: pick a tag above the timer. Its colour shows on the timer, the mini timer pill and your stats
 - **Calendar**: add events, import `.ics` files (Apple Calendar or Outlook), connect Google Calendar (see `GOOGLE-SETUP.md`), get reminders, see "Up next" on Home, and start a focus session from any event
 
+- **Animated backgrounds**: real moving scenes (Lofi Girl rooms, a yule log, fire and rain, rain and thunder), plus falling leaves and cherry petals effects
+- **Paste to play**: copy any YouTube, Spotify or Apple Music link and press Ctrl+V anywhere on the page
+- **Desktop app** (Windows and Mac): focuspace in its own window with the **real YouTube inside**. See `DESKTOP-APP.md`
+- **Open YouTube**: opens the real youtube.com in a window next to focuspace
 - **Lofi Girl live streams** (Music → Lofi): pick a stream, and choose whether it becomes your background, your music, or both
 - **New mini player**: a slim control bar with previous, play/pause, next, the current song, an up-next queue and volume. Tap the middle to show the video
 - **YouTube window in Ambient mode**: a browser-style window with the video, Up next, Lofi live, your playlists, liked videos and search

@@ -1230,14 +1230,16 @@
       const hasId = /\.apps\.googleusercontent\.com$/.test(settings.gClientId || "");
       box.innerHTML = `<div class="yt-signin">
         <div class="yt-logo">${icon("play")}</div>
-        <h4>${store.get("ytConnected") ? "Reconnect YouTube" : "Your YouTube, inside Focus Space"}</h4>
+        <h4>${store.get("ytConnected") ? "Reconnect YouTube" : "Your YouTube, inside focuspace"}</h4>
         <p class="muted small">Sign in to play your own playlists and liked videos, and search YouTube, without leaving the page.</p>
         ${hasId ? "" : `<label class="field">Google Client ID <input id="ytClientId" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" /></label>
           <p class="muted small">One-time setup. See <b>GOOGLE-SETUP.md</b>. It's the same ID as Calendar sync.</p>`}
         <button class="btn primary" id="ytConnectBtn">Sign in with YouTube</button>
+        <button class="${isDesktop ? "btn ghost" : "link-btn"}" id="ytOpenSite">${isDesktop ? "Open the real YouTube here" : "or open the real YouTube in a window ↗"}</button>
       </div>`;
       $("#ytClientId")?.addEventListener("change", (e) => { settings.gClientId = e.target.value.trim(); saveSettings(); $("#gClientId").value = settings.gClientId; ytClient = null; renderYt(); });
       $("#ytConnectBtn").onclick = ytConnect;
+      $("#ytOpenSite").onclick = () => openYouTubeWindow();
       return;
     }
     const ch = ytData.channel;
@@ -1257,11 +1259,12 @@
     }
     box.innerHTML = `
       <div class="yt-head">${ch?.thumbnails?.default?.url ? `<img src="${escapeHtml(ch.thumbnails.default.url)}" alt="" referrerpolicy="no-referrer" />` : ""}
-        <b>${escapeHtml(ch?.title || "YouTube")}</b><button class="link-btn" id="ytOut">Sign out</button></div>
+        <b>${escapeHtml(ch?.title || "YouTube")}</b><button class="link-btn" id="ytSite" title="Open the real YouTube in a window">youtube.com ↗</button><button class="link-btn" id="ytOut">Sign out</button></div>
       <form class="row" id="ytSearchForm"><input id="ytQ" type="search" placeholder="Search YouTube…" value="${escapeHtml($("#ytQ")?.value || "")}" /><button class="btn primary small">Search</button></form>
       <div class="chips"><button class="chip ${ytView === "playlists" ? "active" : ""}" data-v="playlists">My playlists</button><button class="chip ${ytView === "liked" ? "active" : ""}" data-v="liked">Liked</button>${ytData.results ? `<button class="chip ${ytView === "search" ? "active" : ""}" data-v="search">Results</button>` : ""}</div>
       ${list}`;
     $("#ytOut").onclick = ytSignOut;
+    $("#ytSite").onclick = () => openYouTubeWindow();
     $("#ytSearchForm").onsubmit = (e) => { e.preventDefault(); const q = $("#ytQ").value.trim(); if (q) ytSearch(q); };
     $$(".chips .chip[data-v]", box).forEach((c) => (c.onclick = () => { ytView = c.dataset.v; renderYt(); }));
     $("#ytPlayLiked")?.addEventListener("click", () => loadMusic("https://www.youtube.com/playlist?list=LL", true, "Liked videos"));
@@ -1392,6 +1395,99 @@
   });
   document.addEventListener("click", (e) => { if (!e.target.closest("#pQueue, #pbQueue")) $("#pQueue").classList.add("hidden"); });
 
+
+  // ----- desktop app: the REAL youtube.com inside focuspace -----
+  const isDesktop = !!window.focuspaceDesktop?.isDesktop;
+  if (isDesktop) document.body.classList.add("is-desktop");
+  let yaView = null, yaPoll = null;
+  const YT_HOME = "https://www.youtube.com/";
+  function openYtApp(url) {
+    const app = $("#ytApp");
+    closePanels();
+    if (ytReady() && ytPlayer.getPlayerState?.() === 1) ytPlayer.pauseVideo(); // don't play two things at once
+    if (!yaView) {
+      yaView = document.createElement("webview");
+      yaView.id = "yaView";
+      yaView.setAttribute("partition", "persist:youtube");
+      yaView.setAttribute("allowpopups", "");
+      yaView.setAttribute("src", url || YT_HOME);
+      yaView.addEventListener("page-title-updated", (e) => {
+        const t = (e.title || "YouTube").replace(/ - YouTube$/, "");
+        $("#yaTitle").textContent = t; $("#yaPillTitle").textContent = t;
+      });
+      $("#yaBody").appendChild(yaView);
+    } else if (url) yaView.loadURL(url);
+    app.classList.remove("hidden", "ya-min");
+    $("#yaPill").classList.add("hidden");
+    clearInterval(yaPoll);
+  }
+  const yaExec = (code) => (yaView?.executeJavaScript ? yaView.executeJavaScript(code).catch(() => null) : Promise.resolve(null));
+  const YA_STATE = `(() => { const v = document.querySelector("video"); return v ? { paused: v.paused, has: true } : { has: false }; })()`;
+  async function yaUpdatePill() {
+    const st = await yaExec(YA_STATE);
+    $("#yaPill").classList.toggle("is-playing", !!(st && st.has && !st.paused));
+  }
+  function minimiseYtApp() {
+    $("#ytApp").classList.add("ya-min");
+    $("#yaPill").classList.remove("hidden");
+    yaUpdatePill(); clearInterval(yaPoll); yaPoll = setInterval(yaUpdatePill, 2000);
+  }
+  function closeYtApp() {
+    clearInterval(yaPoll);
+    yaView?.remove(); yaView = null;
+    $("#ytApp").classList.add("hidden"); $("#ytApp").classList.remove("ya-min", "ya-max");
+    $("#yaPill").classList.add("hidden");
+  }
+  $("#ytApp").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const a = b.dataset.act;
+    if (a === "close") closeYtApp();
+    else if (a === "min") minimiseYtApp();
+    else if (a === "max") $("#ytApp").classList.toggle("ya-max");
+    else if (a === "back") yaView?.canGoBack?.() && yaView.goBack();
+    else if (a === "fwd") yaView?.canGoForward?.() && yaView.goForward();
+    else if (a === "reload") yaView?.reload?.();
+    else if (a === "home") yaView?.loadURL?.(YT_HOME);
+  });
+  $("#yaPlay").addEventListener("click", async () => {
+    await yaExec(`(() => { const v = document.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); })()`);
+    setTimeout(yaUpdatePill, 150);
+  });
+  $("#yaOpen").addEventListener("click", () => openYtApp());
+  $("#yaClose").addEventListener("click", closeYtApp);
+  $("#ytAppBtn").addEventListener("click", () => {
+    const app = $("#ytApp");
+    if (app.classList.contains("hidden") || app.classList.contains("ya-min")) openYtApp(); else minimiseYtApp();
+  });
+  if (isDesktop) {
+    window.focuspaceDesktop.onOpenYouTube?.((url) => openYtApp(url));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) minimiseYtApp(); });
+  }
+
+  // ----- real youtube.com in its own window (YouTube doesn't allow itself inside other sites) -----
+  let ytWin = null;
+  function openYouTubeWindow(url = "https://www.youtube.com") {
+    if (isDesktop) { openYtApp(url); return; } // in the desktop app: the real YouTube opens inside focuspace
+    const w = Math.min(1180, Math.round(screen.availWidth * 0.62)), h = Math.min(860, Math.round(screen.availHeight * 0.86));
+    const left = Math.round((screen.availLeft || 0) + screen.availWidth - w - 24), top = Math.round((screen.availTop || 0) + (screen.availHeight - h) / 2);
+    ytWin = window.open(url, "focuspace-youtube", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+    if (!ytWin) { toast("Your browser blocked the window. Allow pop-ups for this site"); return; }
+    ytWin.focus();
+    if (!store.get("ytPasteTip")) { store.set("ytPasteTip", true); setTimeout(() => toast("Tip: on YouTube press Share → Copy, then press Ctrl+V here to play it in focuspace"), 1200); }
+  }
+  $("#pwOpenYt")?.addEventListener("click", () => openYouTubeWindow($("#pwQ").value.trim() ? `https://www.youtube.com/results?search_query=${encodeURIComponent($("#pwQ").value.trim())}` : undefined));
+  // paste any YouTube / Spotify / Apple Music link anywhere (outside a text box) to play it
+  document.addEventListener("paste", (e) => {
+    if (e.target.closest?.("input, textarea, [contenteditable='true']")) return;
+    const text = (e.clipboardData?.getData("text") || "").trim();
+    if (!/^https?:\/\//.test(text)) return;
+    const em = embedUrl(text);
+    if (em.error) return;
+    e.preventDefault();
+    loadMusic(text);
+    toast("🎵 Playing the link you pasted");
+  });
+
   // ----- Lofi Girl live streams -----
   const LOFI_CHANNEL = "UCSJ4gkVC6NrvII8umztf0Ow";
   const LOFI_BASE = [
@@ -1430,7 +1526,7 @@
     const s = lofiList().find((x) => x.id === id); if (!s) return;
     if (!settings.lofiBg && !settings.lofiMusic) { toast("Turn on “background” or “music” first"); return; }
     store.set("lofiCurrent", id);
-    if (settings.lofiBg) { settings.videoBg = lofiUrl(id); saveSettings(); applyVideo(); $("#videoInput").value = settings.videoBg; }
+    if (settings.lofiBg) { settings.videoBg = lofiUrl(id); store.set("videoFromLib", true); saveSettings(); applyVideo(); $("#videoInput").value = settings.videoBg; }
     if (settings.lofiMusic) loadMusic(lofiUrl(id), true, s.name);
     toast(`📻 ${s.name.split(/ [-–] | beats| music/)[0]}`);
     renderLofi(); if (pwSideTab === "live") renderSide();
@@ -1523,12 +1619,14 @@
       if (mode === "snow") return { x: rnd(0, W), y: rnd(-H, H), r: rnd(1, 3.5) * dpr, s: rnd(0.3, 1), p: rnd(0, 6.28) };
       if (mode === "fireflies") return { x: rnd(0, W), y: rnd(H * 0.3, H), a: rnd(0, 6.28), p: rnd(0, 6.28), v: rnd(0.2, 0.6) };
       if (mode === "stars") return { x: rnd(0, W), y: rnd(0, H * 0.75), r: rnd(0.4, 1.6) * dpr, p: rnd(0, 6.28), f: rnd(0.5, 2) };
+      if (mode === "leaves") return { x: rnd(-W * 0.1, W), y: rnd(-H, 0), s: rnd(10, 18) * dpr, v: rnd(0.6, 1.4) * dpr, a: rnd(0, 6.28), va: rnd(-0.03, 0.03), p: rnd(0, 6.28), c: ["#d9622b", "#e8a33d", "#b8401f", "#f0c05a", "#8c3a1c"][Math.floor(rnd(0, 5))] };
+      if (mode === "petals") return { x: rnd(-W * 0.2, W), y: rnd(-H, 0), s: rnd(6, 11) * dpr, v: rnd(0.5, 1.1) * dpr, a: rnd(0, 6.28), va: rnd(-0.04, 0.04), p: rnd(0, 6.28), c: ["#ffd1dc", "#ffb7c9", "#ffe4ec", "#f8a5bd"][Math.floor(rnd(0, 4))] };
       if (mode === "embers") return { x: rnd(W * 0.05, W * 0.95), y: rnd(H * 0.55, H * 1.1), v: rnd(0.4, 1.3) * dpr, r: rnd(0.8, 2.4) * dpr, p: rnd(0, 6.28), life: rnd(0.4, 1) };
       if (mode === "fog") return { x: rnd(-W * 0.3, W), y: rnd(H * 0.35, H), r: rnd(0.25, 0.5) * W, v: rnd(0.05, 0.2) * dpr, o: rnd(0.05, 0.12) };
     }
     function count() {
       const area = (innerWidth * innerHeight) / (1400 * 850);
-      return Math.round(area * ({ rain: 900, snow: 220, fireflies: 45, stars: 260, fog: 7, embers: 70 }[mode] || 0));
+      return Math.round(area * ({ rain: 900, snow: 220, fireflies: 45, stars: 260, fog: 7, embers: 70, leaves: 45, petals: 70 }[mode] || 0));
     }
     function seed() { parts = Array.from({ length: count() }, make); }
     function frame(t) {
@@ -1581,6 +1679,22 @@
           c.moveTo(s.x + k, s.y + k * 0.45); c.lineTo(s.x + k - 120 * dpr, s.y + k * 0.45 - 54 * dpr); c.stroke();
           if (s.l > 40) shooting = null;
         }
+      } else if (mode === "leaves" || mode === "petals") {
+        const petal = mode === "petals";
+        for (const d of parts) {
+          d.p += 0.02 * dt; d.a += d.va * dt;
+          d.y += d.v * dt; d.x += (Math.sin(d.p) * 0.9 + (petal ? 0.6 : 0.25)) * dpr * dt;
+          if (d.y > H + 30 || d.x > W + 30) { Object.assign(d, make()); d.y = -20; }
+          c.save(); c.translate(d.x, d.y); c.rotate(d.a); c.scale(1, 0.55 + 0.45 * Math.sin(d.p * 1.7)); // tumbling
+          c.fillStyle = d.c; c.globalAlpha = petal ? 0.9 : 0.85;
+          c.beginPath();
+          if (petal) { c.ellipse(0, 0, d.s, d.s * 0.62, 0, 0, 6.28); }
+          else { c.moveTo(0, -d.s); c.quadraticCurveTo(d.s * 0.8, 0, 0, d.s); c.quadraticCurveTo(-d.s * 0.8, 0, 0, -d.s); }
+          c.fill();
+          if (!petal) { c.strokeStyle = "rgba(60,25,10,.35)"; c.lineWidth = 1 * dpr; c.beginPath(); c.moveTo(0, -d.s); c.lineTo(0, d.s); c.stroke(); }
+          c.restore();
+        }
+        c.globalAlpha = 1;
       } else if (mode === "embers") {
         c.globalCompositeOperation = "lighter";
         for (let i = 0; i < parts.length; i++) {
@@ -1623,6 +1737,15 @@
   const U = (id, w) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
   // Scene library: free photos from Unsplash, grouped by category. fx = moving effect on top.
   const sceneLib = [
+    { cat: "Animated", items: [
+      { name: "Lofi Girl · study",    video: "jfKfPfyJRdk" },
+      { name: "Lofi Girl · sleep",    video: "rUxyKA_-grg" },
+      { name: "Synthwave room",       video: "4xDzrJKXOOY" },
+      { name: "Peaceful piano",       video: "nWjC1RnLYbM" },
+      { name: "Holiday yule log",     video: "ZHWKqspZZHM" },
+      { name: "Fire & rain",          video: "DxEvuQrp7R0" },
+      { name: "Rain & thunder",       video: "BSmYxnvUDHw" },
+    ] },
     { cat: "Cozy", items: [
       { name: "Fireside",          id: "1761319914911-71b059a655d8", fx: "embers" },
       { name: "Crackling fire",    id: "1543393470-b2c833b98dce",    fx: "embers" },
@@ -1634,6 +1757,13 @@
       { name: "Firepit night",     id: "1579761804843-f997ade7fa35", fx: "embers" },
       { name: "Cozy bedroom",      id: "1541004995602-b3e898709909" },
       { name: "Plant corner",      id: "1499916078039-922301b0eb9b" },
+      { name: "Fireside chairs",   id: "1763633923520-56fd6071246b", fx: "embers" },
+      { name: "Fireplace room",    id: "1727707185480-a50e6090b58c", fx: "embers" },
+      { name: "Rocking chairs",    id: "1773061865077-12120d59a217" },
+      { name: "Armchair & cake",   id: "1780317307778-a853511d11e7" },
+      { name: "Candles & sweater", id: "1632927126546-e3e051a0ba6e" },
+      { name: "Cocoa & book",      id: "1574376407492-c3cf78231def" },
+      { name: "Reading by window", id: "1495640452828-3df6795cf69b" },
     ] },
     { cat: "Christmas", items: [
       { name: "Christmas living room", id: "1766145366660-a92d5c0efb31" },
@@ -1645,6 +1775,15 @@
       { name: "Hot cocoa",             id: "1607196707151-2db8b71294ba" },
       { name: "Snowy cabin",           id: "1510798831971-661eb04b3739", fx: "snow" },
       { name: "Cabin at night",        id: "1741948924635-13a7ddbc6a05", fx: "snow" },
+      { name: "Tree by the fire",      id: "1640101128550-cfb12d3d1f43", fx: "embers" },
+      { name: "Glowing tree",          id: "1765896938903-3c2acddfeb0d" },
+      { name: "Tree lights bokeh",     id: "1766734205359-80f011ba6c80", fx: "snow" },
+      { name: "Festive living room",   id: "1766145506540-2dcb1da20552" },
+      { name: "Advent candles",        id: "1765990153173-73d1b12dc18d" },
+      { name: "Baubles",               id: "1482517967863-00e15c9b44be" },
+      { name: "Snowy lamp post",       id: "1779114690607-57d5b0a2c562", fx: "snow" },
+      { name: "Snowy street",          id: "1768817158433-996252a724e4", fx: "snow" },
+      { name: "Lantern in the woods",  id: "1771780381425-377055add090", fx: "snow" },
     ] },
     { cat: "Café", items: [
       { name: "Café lights",       id: "1511081692775-05d0f180a065" },
@@ -1655,6 +1794,10 @@
       { name: "Morning latte",     id: "1509042239860-f550ce710b93" },
       { name: "Tokyo coffee shop", id: "1612741389124-b659f38b528e" },
       { name: "Rainy window",      id: "1501691223387-dd0500403074", fx: "rain", level: 0.4 },
+      { name: "Rainy café street", id: "1706710741343-4e795f33615a", fx: "rain", level: 0.5 },
+      { name: "Umbrella walk",     id: "1699902578996-d21c121818d3", fx: "rain", level: 0.6 },
+      { name: "Sidewalk café",     id: "1515113699494-7a591b91b994" },
+      { name: "Coffee & blanket",  id: "1636140820128-7e9d29ccd6cf" },
     ] },
     { cat: "Study", items: [
       { name: "Library lights",    id: "1481627834876-b7833e8f5570" },
@@ -1663,14 +1806,20 @@
       { name: "Sunlit library",    id: "1764728671460-34931d8261f5" },
       { name: "Desk with plants",  id: "1775513999069-318837c9b21b" },
       { name: "Wooden desk",       id: "1614624532983-4ce03382d63d" },
+      { name: "Candlelit desk",    id: "1764096534686-68091ce5ab45" },
+      { name: "Late-night study",  id: "1764096534662-a194a348c4a0" },
+      { name: "Desk with a view",  id: "1779444480590-9bf6f021d5d4" },
+      { name: "Lamp & laptop",     id: "1779444480529-7df3c5645991" },
+      { name: "Dim workspace",     id: "1751200065697-4461cc2b43cb" },
+      { name: "Grand library",     id: "1533327325824-76bc4e62d560" },
     ] },
     { cat: "Nature", items: [
       { name: "Mountain lake",     id: "1465056836041-7f43ac27dcb5" },
       { name: "Dolomites",         id: "1615729947596-a598e5de0ab3" },
       { name: "Golden ridges",     id: "1604223190546-a43e4c7f29d7" },
-      { name: "Golden larches",    id: "1508255139162-e1f7b7288ab7" },
-      { name: "Autumn path",       id: "1445855743215-296f71d4b49c" },
-      { name: "Autumn lake cabin", id: "1759675001595-7b1e5ff997f0" },
+      { name: "Golden larches",    id: "1508255139162-e1f7b7288ab7", fx: "leaves" },
+      { name: "Autumn path",       id: "1445855743215-296f71d4b49c", fx: "leaves" },
+      { name: "Autumn lake cabin", id: "1759675001595-7b1e5ff997f0", fx: "leaves" },
       { name: "Misty river",       id: "1759892588920-b449913d0ffd", fx: "fog" },
       { name: "Misty lake",        id: "1473448912268-2022ce9509d8", fx: "fog" },
       { name: "Firefly forest",    id: "1511497584788-876760111969", fx: "fireflies" },
@@ -1678,7 +1827,11 @@
       { name: "Golden beach",      id: "1507525428034-b723cf961d3e" },
       { name: "Waves",             id: "1475924156734-496f6cac6ec1" },
       { name: "Mount Fuji",        id: "1528164344705-47542687000d" },
-      { name: "Cherry blossoms",   id: "1542931287-023b922fa89b" },
+      { name: "Cherry blossoms",   id: "1542931287-023b922fa89b", fx: "petals" },
+      { name: "Blossom river",     id: "1493589976221-c2357c31ad77", fx: "petals" },
+      { name: "Blossom path",      id: "1551272744-19456affaa89", fx: "petals" },
+      { name: "Blossom canal",     id: "1524413840807-0c3cb6fa808d", fx: "petals" },
+      { name: "Blossom lake",      id: "1526344966-89049886b28d", fx: "petals" },
     ] },
     { cat: "Night", items: [
       { name: "Aurora forest",     id: "1483347756197-71ef80e95f73", fx: "stars" },
@@ -1690,12 +1843,20 @@
       { name: "Lantern alley",     id: "1573455494060-c5595004fb6c", fx: "rain", level: 0.35 },
       { name: "City rain",         id: "1511634829096-045a111727eb", fx: "rain", level: 0.8 },
       { name: "City skyline",      id: "1611416457332-946853cc75d6" },
+      { name: "Tokyo in the rain", id: "1617869884925-f8f0a51b2374", fx: "rain", level: 0.5 },
+      { name: "Neon towers",       id: "1618397806621-290788301ced" },
+      { name: "Night window rain", id: "1622577109810-4ba900e9dbe3", fx: "rain", level: 0.45 },
+      { name: "Umbrella at night", id: "1707176651899-57e65a371a1c", fx: "rain", level: 0.7 },
+      { name: "Foggy lamplight",   id: "1773547775137-113e29e71c41", fx: "fog" },
+      { name: "Starry lake",       id: "1505322101000-19457cff32ba", fx: "stars" },
+      { name: "Snowy pines",       id: "1530577912333-0edf2f7864f7", fx: "snow" },
     ] },
   ];
   const allScenes = sceneLib.flatMap((c) => c.items);
+  const ytWatch = (id) => `https://www.youtube.com/watch?v=${id}`;
   // kept for the ambient scene switcher
-  const liveThemes = allScenes.filter((t) => t.fx);
-  const photoThemes = allScenes.filter((t) => !t.fx);
+  const liveThemes = allScenes.filter((t) => t.fx && t.id);
+  const photoThemes = allScenes.filter((t) => !t.fx && t.id);
   // Your own photos: put images in /images with these names (missing ones are hidden)
   const localPhotos = ["mountains", "lake", "forest", "beach", "city", "room", "cafe", "snow", "desert"]
     .map((n) => ({ name: n[0].toUpperCase() + n.slice(1), file: `images/${n}.jpg` }));
@@ -1723,8 +1884,9 @@
   }
   let themeCat = store.get("themeCat", "Cozy");
   function renderThemes() {
-    const tile = (t) =>
-      `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
+    const tile = (t) => t.video
+      ? `<button class="theme photo ${settings.videoBg && settings.videoBg.includes(t.video) ? "active" : ""}" data-video="${t.video}" style="background-image:url('https://i.ytimg.com/vi/${t.video}/mqdefault.jpg')"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
+      : `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
     const cats = [...sceneLib.map((c) => c.cat), "Colors"];
     let html = `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
     if (themeCat === "Colors") {
@@ -1747,12 +1909,21 @@
   });
   $("#themeGrid").addEventListener("click", (e) => {
     const t = e.target.closest(".theme"); if (!t) return;
+    if (t.dataset.video) { setVideoBg(t.dataset.video); renderThemes(); return; }
+    if (settings.videoBg && store.get("videoFromLib")) { settings.videoBg = null; applyVideo(); }
     settings.theme = t.dataset.theme;
     settings.fx = t.dataset.fx || "none";
     if (t.dataset.level) setRainLevel(+t.dataset.level);
     $("#fxSelect").value = settings.fx;
     saveSettings(); applyBg();
   });
+  // animated (video) backgrounds from the library
+  function setVideoBg(id) {
+    settings.videoBg = ytWatch(id); store.set("videoFromLib", true);
+    settings.fx = "none"; $("#fxSelect").value = "none";
+    saveSettings(); applyBg(); applyVideo();
+    $("#videoInput").value = settings.videoBg;
+  }
   $("#fxSelect").addEventListener("change", (e) => { settings.fx = e.target.value; saveSettings(); applyBg(); });
   $("#motionCheck").addEventListener("change", (e) => { settings.motion = e.target.checked; saveSettings(); applyBg(); });
   $("#fxSelect").value = settings.fx;
@@ -1808,9 +1979,9 @@
     e.preventDefault();
     const url = $("#videoInput").value.trim();
     if (!ytId(url)) return toast("Please paste a YouTube video link");
-    settings.videoBg = url; saveSettings(); applyVideo();
+    settings.videoBg = url; store.set("videoFromLib", false); saveSettings(); applyVideo();
   });
-  $("#videoOff").addEventListener("click", () => { settings.videoBg = null; saveSettings(); applyVideo(); });
+  $("#videoOff").addEventListener("click", () => { settings.videoBg = null; saveSettings(); applyVideo(); renderThemes(); });
   $("#videoInput").value = settings.videoBg || "";
   applyVideo();
 
@@ -2064,7 +2235,10 @@
 
   // ---------- ambient scene switcher ----------
   const scenes = allScenes;
-  function sceneIndex() { return scenes.findIndex((t) => "u:" + t.id === settings.theme); }
+  function sceneIndex() {
+    if (settings.videoBg) { const v = scenes.findIndex((t) => t.video && settings.videoBg.includes(t.video)); if (v >= 0) return v; }
+    return scenes.findIndex((t) => t.id && "u:" + t.id === settings.theme);
+  }
   function updateSceneName() {
     const sc = scenes[sceneIndex()];
     let name = sc ? sc.name : (themes[settings.theme]?.name || "Custom");
@@ -2074,6 +2248,8 @@
     let i = sceneIndex();
     i = i < 0 ? 0 : (i + d + scenes.length) % scenes.length;
     const sc = scenes[i];
+    if (sc.video) { setVideoBg(sc.video); updateSceneName(); return; }
+    if (settings.videoBg) { settings.videoBg = null; applyVideo(); }
     settings.theme = "u:" + sc.id;
     settings.fx = sc.fx || "none";
     if (sc.level) setRainLevel(sc.level);

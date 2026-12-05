@@ -1103,3 +1103,78 @@ body[data-view="ambient"] .player { bottom: 50%; left: 50%; }
   .player { left: 56px; bottom: 64px; }
 }
 .views button.active, .views button.active:hover, .modes button.active:hover, .tabs button.active:hover { color: var(--on-ui); }
+
+/* ---- animated backgrounds badge ---- */
+.live-badge.anim { background: rgba(0,0,0,.6); backdrop-filter: blur(6px); letter-spacing: .05em; }
+.pw-open { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); white-space: nowrap; transition: background .2s; margin-left: auto; }
+.pw-open:hover { background: rgba(255,255,255,.16); }
+body[data-view="ambient"] .player[data-kind="youtube"] .pw-search { margin-left: 0; }
+
+/* ---- decluttered: the mini player sits in the empty space at the bottom centre ---- */
+@media (min-width: 1180px) {
+  .player { left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); width: 400px; transform: translateX(-50%); border-radius: 16px; }
+  .pbar { height: 52px; padding: 0 6px; gap: 4px; }
+  .pb-btn { width: 32px; height: 32px; border-radius: 9px; }
+  .pb-btn .ic { width: 16px; height: 16px; }
+  #pbPlay .ic { width: 18px; height: 18px; }
+  .pb-art { width: 34px; height: 34px; border-radius: 8px; }
+  .pb-center { padding: 4px 6px; gap: 9px; }
+  .pb-text b { font-size: 12.5px; }
+  .pb-text .kind-badge { display: none; }
+  .player[data-kind="youtube"] .player-body iframe { height: 210px; }
+  .pqueue { right: auto; left: 50%; translate: -50% 0; }
+  /* keep it out of the way when a side panel is open */
+  body.left-open .player { opacity: 1; pointer-events: auto; }
+  body[data-view="focus"] .view-focus { padding-bottom: 40px; }
+}
+body[data-view="ambient"] .player { left: 50%; bottom: 50%; transform: translate(-50%, 50%); }
+body[data-view="ambient"] .player:not([data-kind="youtube"]) { width: min(620px, calc(100vw - 40px)); border-radius: 22px; }
+body[data-view="ambient"] .player:not([data-kind="youtube"]) .pbar { height: 60px; }
+
+/* =====================================================
+   Desktop app: the real YouTube inside focuspace
+   ===================================================== */
+.ytapp {
+  position: fixed; z-index: 8; left: 50%; top: 50%; transform: translate(-50%, calc(-50% - 24px));
+  width: min(1240px, calc(100vw - 80px)); height: min(780px, calc(100vh - 150px));
+  display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
+  background: #0f0f12; border: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  transition: opacity .3s var(--ease), transform .45s var(--spring), width .45s var(--ease), height .45s var(--ease);
+  animation: popIn .5s var(--spring);
+}
+.ytapp.ya-max { width: calc(100vw - 24px); height: calc(100vh - 92px); transform: translate(-50%, calc(-50% - 30px)); }
+/* minimised: hidden but still alive, so the music keeps playing */
+.ytapp.ya-min { opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -30%) scale(.92); }
+.ya-bar { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 12px; flex-shrink: 0; background: #16161b; border-bottom: 1px solid rgba(255,255,255,.07); }
+.ya-dots i { cursor: pointer; position: relative; }
+.ya-dots i::after { position: absolute; inset: 0; display: grid; place-items: center; font: 700 8px/1 system-ui; color: rgba(0,0,0,.6); opacity: 0; }
+.ya-dots:hover i::after { opacity: 1; }
+.ya-dots i:nth-child(1)::after { content: "×"; font-size: 10px; } .ya-dots i:nth-child(2)::after { content: "–"; } .ya-dots i:nth-child(3)::after { content: "+"; }
+.ya-nav { display: flex; gap: 2px; }
+.ya-nav button { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: rgba(255,255,255,.75); }
+.ya-nav button:hover { background: rgba(255,255,255,.1); color: #fff; }
+.ya-nav .ic { width: 16px; height: 16px; }
+.ya-tab { margin-top: 12px; max-width: 360px; }
+.ya-bar .pw-open { margin-left: auto; }
+.ya-body { flex: 1; min-height: 0; background: #0f0f0f; }
+.ya-body webview, .ya-body #yaView { display: flex; width: 100%; height: 100%; border: 0; }
+
+.ya-pill {
+  position: fixed; z-index: 7; left: 50%; bottom: 84px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 8px; border-radius: 999px;
+  background: rgba(22,22,28,.75); border: 1px solid rgba(255,255,255,.12);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 12px 30px rgba(0,0,0,.4);
+  animation: popIn .45s var(--spring);
+}
+.ya-yt { width: 30px; height: 22px; border-radius: 7px; background: #ff0033; display: grid; place-items: center; flex-shrink: 0; }
+.ya-yt .ic { width: 11px; height: 11px; color: #fff; }
+.ya-pill-title { max-width: 260px; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.ya-pill .pb-btn { width: 30px; height: 30px; }
+.ya-pill .ic { width: 15px; height: 15px; }
+#yaPlay .i-pause, .ya-pill.is-playing #yaPlay .i-play { display: none; }
+.ya-pill.is-playing #yaPlay .i-pause { display: block; }
+body.has-music .ya-pill { bottom: 88px; }
+.desktop-only { display: none !important; }
+body.is-desktop .desktop-only { display: grid !important; }
+#ytAppBtn:hover { color: #ff4d6d; }

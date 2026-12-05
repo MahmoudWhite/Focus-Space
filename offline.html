@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>focuspace</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; background: #0b0b0f; color: #fff; font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; text-align: center; }
+    .brand { font-size: 32px; letter-spacing: -0.04em; margin-bottom: 8px; }
+    .brand b { font-weight: 700; } .brand i { font-style: normal; font-weight: 600; } .brand span { font-weight: 300; opacity: .75; }
+    p { color: #a8a8b3; max-width: 380px; margin: 6px auto 22px; }
+    button { padding: 12px 28px; border-radius: 999px; border: 0; background: #fff; color: #111; font: 600 15px inherit; cursor: pointer; }
+    button:hover { transform: scale(1.04); }
+  </style>
+</head>
+<body>
+  <div>
+    <div class="brand"><b>focu</b><i>s</i><span>pace</span></div>
+    <p>Can't reach focuspace right now. Check your internet connection. If it's the first open in a while, the site may be waking up, which takes up to a minute.</p>
+    <button id="retry">Try again</button>
+  </div>
+  <script>
+    const url = new URLSearchParams(location.search).get("url");
+    document.getElementById("retry").onclick = () => { if (url) location.href = url; };
+    setTimeout(() => { if (url) location.href = url; }, 20000);
+  </script>
+</body>
+</html>

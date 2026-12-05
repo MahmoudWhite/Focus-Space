@@ -1,0 +1,49 @@
+# Builds the focuspace desktop app on GitHub's computers.
+# Go to your repo → Actions → "Build focuspace desktop app" → Run workflow.
+# When it finishes, download the installer from the run's "Artifacts" section.
+name: Build focuspace desktop app
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - "desktop/**"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focuspace-windows-installer
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focuspace-mac-installer
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
