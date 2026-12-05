@@ -725,6 +725,42 @@
   }, true);
   renderWorking();
 
+  // ---------- focuspace menu (click the name) ----------
+  const MENU = [
+    { panel: "tasksPanel", label: "Tasks", key: "T", ic: "tasks" },
+    { panel: "calendarPanel", label: "Calendar", key: "C", ic: "calendar" },
+    { panel: "soundsPanel", label: "Ambient sounds", key: "S", ic: "sounds" },
+    { btn: "#ytAppBtn", label: "YouTube", ic: "yt", needs: "is-desktop" },
+    { panel: "statsPanel", label: "Stats", ic: "stats" },
+    { sep: true },
+    { panel: "themesPanel", label: "Backgrounds", key: "B", ic: "bg" },
+    { panel: "settingsPanel", label: "Settings", ic: "settings" },
+  ];
+  const menuIcon = (m) => {
+    const src = m.btn ? $(m.btn) : $(`.cbtn[data-panel="${m.panel}"]`);
+    return src?.querySelector("svg")?.outerHTML || "";
+  };
+  function renderBrandMenu() {
+    let i = 0;
+    $("#brandMenu").innerHTML = MENU.filter((m) => !m.needs || document.body.classList.contains(m.needs)).map((m) => m.sep ? `<hr>` :
+      `<button class="bm-item" role="menuitem" style="--i:${i++}" ${m.panel ? `data-panel-open="${m.panel}"` : `data-btn="${m.btn}"`}>${menuIcon(m)}<span>${m.label}</span>${m.key ? `<kbd>${m.key}</kbd>` : ""}</button>`).join("");
+  }
+  function toggleBrandMenu(open) {
+    const menu = $("#brandMenu"), btn = $("#brandBtn");
+    open = open ?? menu.classList.contains("hidden");
+    if (open) { renderBrandMenu(); menu.classList.remove("hidden", "closing"); }
+    else if (!menu.classList.contains("hidden")) { menu.classList.add("closing"); setTimeout(() => menu.classList.add("hidden"), 180); }
+    btn.setAttribute("aria-expanded", open); document.body.classList.toggle("brand-open", open);
+  }
+  $("#brandBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleBrandMenu(); });
+  $("#brandMenu").addEventListener("click", (e) => {
+    const b = e.target.closest(".bm-item"); if (!b) return;
+    toggleBrandMenu(false);
+    if (b.dataset.panelOpen) openPanel(b.dataset.panelOpen); else $(b.dataset.btn)?.click();
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#brandWrap")) toggleBrandMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleBrandMenu(false); });
+
   // ---------- ambient sounds (generated with Web Audio) ----------
   function noiseBuffer(ac, type, seconds = 6) {
     const len = ac.sampleRate * seconds;
@@ -1434,7 +1470,7 @@
   $("#pbNext").addEventListener("click", () => ytReady() && ytPlayer.nextVideo());
   $("#pbCenter").addEventListener("click", () => {
     const pl = $("#player");
-    if (document.body.dataset.view === "ambient") return;
+    if (document.body.dataset.view === "ambient" && pl.dataset.kind !== "youtube") return;
     pl.classList.toggle("min");
     if (pl.dataset.kind === "youtube") store.set("videoOpen", !pl.classList.contains("min"));
   });
@@ -1488,7 +1524,6 @@
   $("#pQueue").addEventListener("click", (e) => { onQueueClick(e); $("#pQueue").classList.add("hidden"); });
   $("#pbQueue").addEventListener("click", (e) => {
     e.stopPropagation();
-    if (document.body.dataset.view === "ambient" && $("#player").dataset.kind === "youtube") { pwSideTab = "next"; renderSide(); return; }
     $("#pQueue").classList.toggle("hidden"); renderQueue();
   });
   document.addEventListener("click", (e) => { if (!e.target.closest("#pQueue, #pbQueue")) $("#pQueue").classList.add("hidden"); });
@@ -1598,6 +1633,14 @@
     ytWin.focus();
     if (!store.get("ytPasteTip")) { store.set("ytPasteTip", true); setTimeout(() => toast("Tip: on YouTube press Share → Copy, then press Ctrl+V here to play it in focuspace"), 1200); }
   }
+  // the helper tells us when a video is clicked inside the real YouTube: play it in the bar, shrink YouTube to the pill
+  window.addEventListener("message", (e) => {
+    if (!/^https:\/\/(www|m|music)\.youtube\.com$/.test(e.origin)) return;
+    const d = e.data; if (!d || d.type !== "focuspace-yt-play" || !/^[\w-]{11}$/.test(d.v || "")) return;
+    const url = `https://www.youtube.com/watch?v=${d.v}` + (d.list && /^[\w-]+$/.test(d.list) ? `&list=${d.list}` : "");
+    loadMusic(url, true, d.title || null);
+    minimiseYtApp();
+  });
   $("#pwOpenYt")?.addEventListener("click", () => openYouTubeWindow($("#pwQ").value.trim() ? `https://www.youtube.com/results?search_query=${encodeURIComponent($("#pwQ").value.trim())}` : undefined));
   // paste any YouTube / Spotify / Apple Music link anywhere (outside a text box) to play it
   document.addEventListener("paste", (e) => {
@@ -2383,7 +2426,7 @@
     if (!already) {
       $("#" + id).classList.add("open");
       document.body.classList.toggle("left-open", $("#" + id).classList.contains("left"));
-      $(`.cbtn[data-panel="${id}"]`).classList.add("active");
+      $(`.cbtn[data-panel="${id}"]`)?.classList.add("active");
       if (id === "statsPanel") renderStats();
       if (id === "musicPanel") placeThumb($("#musicTabs"));
       if (id === "calendarPanel") { renderCalendar(); setTimeout(() => placeThumb($("#calTabs")), 30); }

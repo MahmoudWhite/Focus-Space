@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4f74f"/><stop offset=".55" stop-color="#3ed598"/><stop offset="1" stop-color="#0fa3b1"/></linearGradient>
-    <radialGradient id="glow" cx=".25" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0b45a"/><stop offset="1" stop-color="#c8862f"/>
+    </linearGradient>
+    <mask id="gap"><rect width="64" height="64" fill="#fff"/><circle cx="32" cy="32" r="14.5" fill="#000"/></mask>
   </defs>
-  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
-  <rect width="64" height="64" rx="15" fill="url(#glow)"/>
-  <circle cx="24" cy="24" r="11" fill="url(#sun)"/>
-  <path d="M52 52 H29 A23 23 0 0 1 52 29 Z" fill="#ffffff"/>
-  <rect x="38" y="13" width="12" height="12" rx="3.5" fill="#ffffff" fill-opacity=".55"/>
-  <circle cx="18" cy="46" r="4" fill="#ffffff" fill-opacity=".85"/>
+  <path mask="url(#gap)" fill="url(#g)" d="M32 1 Q39 25 63 32 Q39 39 32 63 Q25 39 1 32 Q25 25 32 1Z"/>
+  <circle cx="32" cy="32" r="10.5" fill="none" stroke="#6150d6" stroke-width="4"/>
+  <circle cx="32" cy="32" r="4" fill="#6150d6"/>
 </svg>
