@@ -2052,9 +2052,16 @@
         const n = Math.max(2, Math.round((x1 - x0) / COL) + 1);
         const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.height / 2) * dpr;
         const cap = Math.min(11, r.width * 0.16 + 3) * dpr;
-        const max = new Float32Array(n);
-        for (let i = 0; i < n; i++) { const e = Math.min(i * COL, x1 - x0 - i * COL); max[i] = cap * Math.sqrt(Math.max(0, Math.min(1, (e - rad * 0.35) / (rad * 0.65 + 3)))); }
-        next.push({ el, x0, x1, top, n, map: new Float32Array(n), max });
+        // the top edge as it really is: flat in the middle, curving down around the rounded corners
+        const prof = new Float32Array(n), slope = new Float32Array(n), max = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          const e = Math.max(0, Math.min(i * COL, x1 - x0 - i * COL));
+          prof[i] = e < rad ? rad - Math.sqrt(Math.max(0, rad * rad - (rad - e) * (rad - e))) : 0;
+        }
+        for (let i = 0; i < n; i++) slope[i] = ((prof[Math.min(n - 1, i + 1)] - prof[Math.max(0, i - 1)]) / (2 * COL)) * (i * COL < (x1 - x0) / 2 ? 1 : 1);
+        // snow only stays where it isn't too steep, and thins out as the curve drops away
+        for (let i = 0; i < n; i++) { const k = Math.abs(slope[i]); max[i] = k > 1.6 ? 0 : cap * Math.pow(1 / (1 + k * k), 1.4); }
+        next.push({ el, x0, x1, top, n, rad, prof, slope, map: new Float32Array(n), max });
       });
       cols.forEach((c) => { if (!next.includes(c)) c.dead = true; });
       cols = next;
@@ -2064,13 +2071,17 @@
       for (const c of cols) {
         if (x < c.x0 || x > c.x1) continue;
         const i = Math.max(0, Math.min(c.n - 1, Math.round((x - c.x0) / COL)));
-        const surf = c.top - c.map[i];
+        if (Math.abs(c.slope[i]) > 2.2) continue; // the near-vertical sides don't catch anything
+        const surf = c.top + c.prof[i] - c.map[i];
         if (py <= surf && y >= surf) return { c, i, y: surf };
       }
       const gs = groundSurf(x);
       if (y >= gs) return { y: gs };
       return null;
     }
+    const roofIdx = (c, x) => Math.max(0, Math.min(c.n - 1, (x - c.x0) / COL));
+    const roofY = (c, x) => { const f = roofIdx(c, x), a = Math.floor(f), b = Math.min(c.n - 1, a + 1), t = f - a; return c.top + c.prof[a] * (1 - t) + c.prof[b] * t; };
+    const roofSlope = (c, x) => c.slope[Math.round(roofIdx(c, x))];
     function addCap(c, i, amt) {
       for (let k = -2; k <= 2; k++) { const j = i + k; if (j < 0 || j >= c.n) continue; c.map[j] = Math.min(c.max[j], c.map[j] + amt * Math.exp(-(k * k) / 2)); }
     }
@@ -2163,7 +2174,13 @@
           d.y += sp * dt; d.x += wind * dt;
           const hit = landing(px, py, d.x, d.y);
           if (hit) {
-            if (hit.c) { if (beads.length < 45 && Math.random() < 0.1) beads.push({ c: hit.c, x: d.x, y: hit.y, r: rnd(1.8, 3.4) * dpr, st: 0, wait: rnd(15, 90), vx: 0, vy: 0, dir: d.x < (hit.c.x0 + hit.c.x1) / 2 ? -1 : 1 }); }
+            if (hit.c) {
+              // the drop joins a bead it lands on (which grows and, once heavy, starts to roll) or starts a new tiny one
+              const near = beads.find((b) => b.c === hit.c && b.st < 2 && Math.abs(b.x - d.x) < b.R + 3 * dpr);
+              if (near) { near.R = Math.min(3.8 * dpr, Math.hypot(near.R, 0.8 * dpr)); if (near.R > 2.5 * dpr) near.st = 1; }
+              else if (beads.length < 80 && Math.random() < 0.3) beads.push({ c: hit.c, x: d.x, y: hit.y, r: 0.2 * dpr, R: rnd(0.9, 1.5) * dpr, st: 0, wait: rnd(240, 700), vx: 0, vy: 0, dir: Math.random() < 0.5 ? -1 : 1 });
+              if (Math.random() < 0.25) splash(d.x, hit.y, 2);
+            }
             else if (Math.random() < 0.22) splash(d.x, H);
             d.y = rnd(-80, 0) * dpr; d.x = rnd(-W * 0.2, W); continue;
           }
@@ -2227,7 +2244,7 @@
           d.y += d.v * dt; d.x += (Math.sin(d.p) * 0.9 + (petal ? 0.6 : 0.25)) * dpr * dt;
           const hit = d.y > 0 && landing(px, py, d.x, d.y);
           if (hit && Math.random() < (hit.c ? 0.9 : 0.6)) {
-            rested.push({ x: d.x, y: hit.y - (hit.c ? d.s * 0.25 : rnd(0, 4) * dpr), a: rnd(-0.5, 0.5) + (Math.random() < 0.5 ? 0 : Math.PI / 2), s: d.s, c: d.c, petal, roof: hit.c || null, life: 1 });
+            rested.push({ x: d.x, y: hit.y - (hit.c ? d.s * 0.25 : rnd(0, 4) * dpr), a: rnd(-0.35, 0.35), s: d.s, c: d.c, petal, roof: hit.c || null, st: 0, vx: 0, vy: 0, spin: rnd(-0.05, 0.05) });
             if (rested.length > 220) rested.shift();
             Object.assign(d, make()); d.y = -20; continue;
           }
@@ -2284,8 +2301,17 @@
           const cg = c.createLinearGradient(0, k.top - hMax, 0, k.top + 2 * dpr);
           cg.addColorStop(0, "#ffffff"); cg.addColorStop(0.7, "#eef4fb"); cg.addColorStop(1, "#c9d8ea");
           c.fillStyle = cg; c.shadowColor = "rgba(10,20,40,.28)"; c.shadowBlur = 4 * dpr; c.shadowOffsetY = 1 * dpr;
-          snowPath(k.x0, k.top + 1.5 * dpr, k.map, (a, i) => (a[i] > 0.4 ? a[i] + 1.5 * dpr + bump[(i * 7) & 4095] * 0.35 * dpr : 0));
-          c.fill();
+          // top: the snow surface; bottom: the button's own curved outline
+          c.beginPath();
+          let px = k.x0, py = k.top + k.prof[0] - k.map[0];
+          c.moveTo(px, py);
+          for (let i = 1; i < k.n; i++) {
+            const x = k.x0 + i * COL, y = k.top + k.prof[i] + 1 * dpr - (k.map[i] > 0.3 ? k.map[i] + 1.2 * dpr + bump[(i * 7) & 4095] * 0.3 * dpr : 0);
+            c.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); px = x; py = y;
+          }
+          c.lineTo(px, py);
+          for (let i = k.n - 1; i >= 0; i--) c.lineTo(k.x0 + i * COL, k.top + k.prof[i] + 1.2 * dpr);
+          c.closePath(); c.fill();
           c.shadowBlur = 0; c.shadowOffsetY = 0;
         }
         // the drift at the bottom
@@ -2313,23 +2339,35 @@
         if (!snowTipShown && ground[ground.length >> 1] + ground[ground.length >> 2] > 40 * dpr) { snowTipShown = true; store.set("snowmanTip", true); toast("❄ The snow is piling up. Drag along it to roll a snowball, then stack three to build a snowman"); }
       }
       if (mode === "rain") {
-        // beads sit on a button for a moment, roll to the edge, then drip down its side
-        c.fillStyle = "rgba(215,232,255,.85)";
+        // beads sit on a button, grow as more drops join, then roll along its curve and drip off the side
         for (let i = beads.length - 1; i >= 0; i--) {
           const b = beads[i];
+          b.r += (b.R - b.r) * Math.min(1, 0.25 * dt);
           if (b.st < 2 && b.c.dead) { b.st = 2; b.vy = 0.5 * dpr; }
-          if (b.st === 0) { b.wait -= dt; if (b.wait <= 0) b.st = 1; b.y = b.c.top - b.r * 0.55; }
-          else if (b.st === 1) {
-            b.vx += b.dir * 0.03 * dpr * dt; b.x += b.vx * dt; b.y = b.c.top - b.r * 0.55;
-            if (b.x < b.c.x0 + 2 * dpr || b.x > b.c.x1 - 2 * dpr) { b.st = 2; b.x = b.dir < 0 ? b.c.x0 - b.r * 0.6 : b.c.x1 + b.r * 0.6; b.vy = 0.4 * dpr; }
+          if (b.st < 2) {
+            const k = roofSlope(b.c, b.x);
+            if (b.st === 0) { b.wait -= dt; if (b.wait <= 0 || Math.abs(k) > 0.3) b.st = 1; }
+            if (b.st === 1) {
+              // gravity pulls it along the curve: harder where it's steeper
+              const g = 0.22 * dpr, downhill = (g * k) / (1 + k * k);
+              b.vx += (downhill + (Math.abs(k) < 0.05 ? b.dir * 0.008 * dpr : 0)) * dt;
+              b.vx *= 0.985; b.x += b.vx * dt;
+              const k2 = roofSlope(b.c, b.x);
+              if (Math.abs(k2) > 1.7 || b.x <= b.c.x0 || b.x >= b.c.x1) { b.st = 2; b.vy = Math.abs(b.vx) * Math.min(2, Math.abs(k2)); b.vx *= 0.35; }
+            }
+            if (b.st < 2) {
+              // sit on the surface, tilted by the slope
+              const k3 = roofSlope(b.c, b.x), nx = -k3 / Math.hypot(1, k3), ny = -1 / Math.hypot(1, k3);
+              b.y = roofY(b.c, b.x) + ny * b.r * 0.75; b.dx = nx * b.r * 0.75;
+            }
           } else {
-            b.vy += 0.32 * dpr * dt; b.y += b.vy * dt;
+            b.vy += 0.3 * dpr * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.dx = 0;
             if (b.y > H) { splash(b.x, H, 2); beads.splice(i, 1); continue; }
           }
+          const bx = b.x + (b.dx || 0), stretch = b.st === 2 ? 1.35 : 1;
           c.fillStyle = "rgba(200,222,255,.55)"; c.beginPath();
-          if (b.st === 2) c.ellipse(b.x, b.y, b.r * 0.8, b.r * 1.35, 0, 0, 6.28); else c.ellipse(b.x, b.y, b.r * 1.15, b.r * 0.85, 0, 0, 6.28);
-          c.fill();
-          c.fillStyle = "rgba(255,255,255,.95)"; c.beginPath(); c.arc(b.x - b.r * 0.35, b.y - b.r * 0.3, b.r * 0.3, 0, 6.28); c.fill();
+          c.ellipse(bx, b.y, b.r * (b.st === 2 ? 0.8 : 1.12), b.r * (b.st === 2 ? stretch : 0.86), 0, 0, 6.28); c.fill();
+          c.fillStyle = "rgba(255,255,255,.95)"; c.beginPath(); c.arc(bx - b.r * 0.35, b.y - b.r * 0.3, b.r * 0.3, 0, 6.28); c.fill();
         }
       }
       if (splashes.length) {
@@ -2343,8 +2381,25 @@
       if (mode === "leaves" || mode === "petals") {
         for (let i = rested.length - 1; i >= 0; i--) {
           const d = rested[i];
-          if (d.roof && d.roof.dead) { rested.splice(i, 1); continue; } // the button moved: it falls off
-          c.save(); c.translate(d.x, d.y); c.rotate(d.a); c.scale(1, 0.5);
+          if (d.roof && d.roof.dead && d.st < 2) { d.st = 2; d.vy = 0.3 * dpr; } // the button moved: it falls off
+          const flat = d.petal ? 0 : Math.PI / 2; // leaves are drawn upright; lying down means turning them
+          let tilt = d.a + flat;
+          if (d.roof && d.st < 2) {
+            const k = roofSlope(d.roof, d.x);
+            if (d.st === 0 && Math.abs(k) > 0.45) d.st = 1;
+            if (d.st === 1) { // slides down the curve
+              d.vx += ((0.12 * dpr * k) / (1 + k * k)) * dt; d.vx *= 0.97; d.x += d.vx * dt;
+              const k2 = roofSlope(d.roof, d.x);
+              if (Math.abs(k2) > 1.5 || d.x <= d.roof.x0 || d.x >= d.roof.x1) { d.st = 2; d.vy = 0.4 * dpr; d.vx *= 0.5; }
+            }
+            if (d.st < 2) { const k4 = roofSlope(d.roof, d.x); d.y = roofY(d.roof, d.x) - d.s * 0.22; tilt = Math.atan(k4) + d.a * 0.4 + flat; }
+          }
+          if (d.st === 2) { // tumbles down to the ground and lands there
+            d.vy = Math.min(1.6 * dpr, d.vy + 0.05 * dpr * dt); d.y += d.vy * dt; d.x += d.vx * dt; d.a += d.spin * dt; tilt = d.a;
+            const gy = groundSurf(d.x) - rnd(0, 3) * dpr;
+            if (d.y >= gy) { d.y = gy; d.st = 3; d.roof = null; }
+          }
+          c.save(); c.translate(d.x, d.y); c.rotate(tilt); c.scale(1, d.st === 2 ? 0.75 : 0.5);
           c.fillStyle = d.c; c.globalAlpha = 0.9; c.beginPath();
           if (d.petal) c.ellipse(0, 0, d.s, d.s * 0.62, 0, 0, 6.28);
           else { c.moveTo(0, -d.s); c.quadraticCurveTo(d.s * 0.8, 0, 0, d.s); c.quadraticCurveTo(-d.s * 0.8, 0, 0, -d.s); }
