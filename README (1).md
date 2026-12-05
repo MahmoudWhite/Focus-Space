@@ -16,6 +16,8 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **Coloured tags**: pick a tag above the timer. Its colour shows on the timer, the mini timer pill and your stats
 - **Calendar**: add events, import `.ics` files (Apple Calendar or Outlook), connect Google Calendar (see `CALENDAR-SETUP.md`), get reminders, see "Up next" on Home, and start a focus session from any event
 
+- **Rooms** (focus with friends): live chat, a shared timer, a list of who's focusing and on what, shared music each person can turn on or off, private rooms with an invite link or code, and public rooms. Uses Google sign-in; needs a one-time free Firebase setup (see `ROOMS-SETUP.md`)
+
 ### Everything else
 
 - **Three modes** (switch in the bottom-right corner, or press `1` `2` `3`):

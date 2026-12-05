@@ -435,13 +435,21 @@
       if (!skipped) { toast("Break over. Back to focus ✨"); notify("Break is over", "Ready for the next session?"); }
     }
     saveCycle(); saveStats(); renderStats();
+    if (window.FS?.inRoomTimer?.()) { renderTimer(); window.FS.onTimerComplete(timer.mode, skipped); return; }
     setMode(next, !!settings.modeCfg[next]?.auto);
   }
 
-  $("#startBtn").addEventListener("click", () => (timer.running ? stopTimer() : startTimer()));
-  $("#resetBtn").addEventListener("click", () => setMode(timer.mode));
-  $("#skipBtn").addEventListener("click", () => { stopTimer(); complete(true); });
-  $$(".modes .mode").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  // tell an open Room (if any) about timer changes the user made
+  const timerState = () => ({ mode: timer.mode, running: timer.running, endAt: timer.endAt, remaining: Math.max(0, timer.remaining), total: timer.total });
+  const pushTimer = (action) => window.FS?.onTimerAction?.(action, timerState());
+  $("#startBtn").addEventListener("click", () => { timer.running ? stopTimer() : startTimer(); pushTimer(timer.running ? "start" : "pause"); });
+  $("#resetBtn").addEventListener("click", () => { setMode(timer.mode); pushTimer("reset"); });
+  $("#skipBtn").addEventListener("click", () => {
+    stopTimer();
+    if (window.FS?.inRoomTimer?.()) { window.FS.onTimerComplete(timer.mode, true); return; }
+    complete(true);
+  });
+  $$(".modes .mode").forEach((b) => b.addEventListener("click", () => { setMode(b.dataset.mode); pushTimer("mode"); }));
 
   // quick add minutes
   $$(".quick-add button").forEach((b) => b.addEventListener("click", () => {
@@ -450,6 +458,7 @@
     timer.total += add;
     if (timer.running) timer.endAt += add * 1000;
     renderTimer();
+    pushTimer("add");
   }));
 
   // working on
@@ -929,9 +938,9 @@
       if (id) {
         // a video that is part of a playlist: start at that video and continue the list
         const keepList = list && !/^(RD(?!CLAK)|LL|WL)/.test(list);
-        return { src: `https://www.youtube.com/embed/${id}?${p}${keepList ? "&list=" + list : ""}`, h: 210, kind: "youtube" };
+        return { src: `https://www.youtube.com/embed/${id}?${p}${keepList ? "&list=" + list : ""}`, h: 210, kind: "youtube", vid: id, list: keepList ? list : null };
       }
-      if (list) return { src: `https://www.youtube.com/embed/videoseries?list=${list}&${p}`, h: 210, kind: "youtube" };
+      if (list) return { src: `https://www.youtube.com/embed/videoseries?list=${list}&${p}`, h: 210, kind: "youtube", vid: null, list };
       return { error: "That YouTube link has no video or playlist in it" };
     }
     if (host === "open.spotify.com") {
@@ -1028,13 +1037,88 @@
     if (b.dataset.tab === "history") renderHistory();
   });
 
+  // YouTube: use the official IFrame Player API so we can see *why* something won't play
+  let ytApi = null, ytPlayer = null, ytSkips = 0;
+  function loadYtApi() {
+    if (ytApi) return ytApi;
+    ytApi = new Promise((res, rej) => {
+      if (window.YT?.Player) return res();
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { prev?.(); res(); };
+      const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api";
+      sc.onerror = () => { ytApi = null; rej(new Error("Couldn't reach YouTube. Check your internet connection")); };
+      document.head.appendChild(sc);
+    });
+    return ytApi;
+  }
+  function playerNote(html) {
+    let n = $("#playerNote");
+    if (!n) { n = document.createElement("p"); n.id = "playerNote"; n.className = "player-note"; $("#musicEmbed").appendChild(n); }
+    n.innerHTML = html; n.classList.toggle("hidden", !html);
+  }
+  function ytWatchUrl(e) {
+    return e.vid ? `https://www.youtube.com/watch?v=${e.vid}${e.list ? "&list=" + e.list : ""}` : `https://www.youtube.com/playlist?list=${e.list}`;
+  }
+  function showYouTube(e, autoplay) {
+    if (location.protocol === "file:") {
+      $("#musicEmbed").innerHTML = `<p class="player-note">YouTube only plays on your live website (GitHub Pages / Render), not when the page is opened as a file.</p>`;
+      return;
+    }
+    $("#musicEmbed").innerHTML = `<div id="ytHost"></div>`;
+    ytSkips = 0;
+    if (e.list && /^PL/.test(e.list) && e.list.length !== 18 && e.list.length !== 34) {
+      playerNote(`This playlist link looks shorter than usual and may have been cut off. If nothing plays, copy the link again from YouTube using <b>Share → Copy</b>.`);
+    }
+    loadYtApi().then(() => {
+      try { ytPlayer?.destroy?.(); } catch {}
+      const vars = { autoplay: autoplay ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin };
+      if (e.list) { vars.listType = "playlist"; vars.list = e.list; }
+      ytPlayer = new YT.Player("ytHost", {
+        width: "100%", videoId: e.vid || undefined, playerVars: vars,
+        events: {
+          onReady: () => { if (autoplay) ytPlayer.playVideo?.(); },
+          onStateChange: (ev) => {
+            if (ev.data === YT.PlayerState.PLAYING) {
+              ytSkips = 0;
+              const t = ytPlayer.getVideoData?.().title;
+              if (t) $("#playerTitle").textContent = t;
+              if (!/cut off/.test($("#playerNote")?.textContent || "")) playerNote("");
+            }
+          },
+          onError: (ev) => {
+            const code = ev.data;
+            const open = `<a href="${ytWatchUrl(e)}" target="_blank" rel="noopener">Open on YouTube</a>`;
+            if ((code === 101 || code === 150 || code === 100) && e.list && ytSkips < 25) {
+              ytSkips++; // skip videos whose owner blocks embedding (or that were removed)
+              playerNote(`Skipped a video that can't play here (${ytSkips})…`);
+              setTimeout(() => ytPlayer.nextVideo?.(), 400);
+              return;
+            }
+            const why = {
+              2: "This link doesn't point to a valid video or playlist. It may have been cut off, so copy it again from YouTube (Share → Copy).",
+              5: "This video can't be played in the browser player.",
+              100: "This video or playlist wasn't found. It may be private or deleted. Playlists need to be <b>Public</b> or <b>Unlisted</b>.",
+              101: "The owner of this video doesn't allow it to play on other websites.",
+              150: "The owner of this video doesn't allow it to play on other websites.",
+              153: "YouTube blocked the player on this page. Open your site from its normal web address (not a preview or file).",
+            }[code] || `YouTube couldn't play this (error ${code}).`;
+            playerNote(`${why} ${open}`);
+          },
+        },
+      });
+    }).catch((err) => playerNote(err.message));
+  }
+
   function showPlayer(e, url, autoplay) {
-    const src = autoplay ? e.src : e.src.replace("autoplay=1", "autoplay=0");
-    $("#musicEmbed").innerHTML = `<iframe src="${src}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>` +
-      (e.kind === "youtube" && location.protocol === "file:" ? `<p class="muted small pad">YouTube only plays on your live site, not when the page is opened as a file.</p>` : "");
     const pl = $("#player");
     pl.dataset.kind = e.kind;
     pl.classList.remove("hidden", "min");
+    if (e.kind === "youtube") showYouTube(e, autoplay);
+    else {
+      try { ytPlayer?.destroy?.(); } catch {} ytPlayer = null;
+      const src = autoplay ? e.src : e.src.replace("autoplay=1", "autoplay=0");
+      $("#musicEmbed").innerHTML = `<iframe src="${src}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    }
     $("#playerKind").textContent = kindNames[e.kind];
     $("#playerKind").className = "kind-badge k-" + e.kind;
     const h = history.find((x) => x.url === url);
@@ -1051,6 +1135,7 @@
     renderHistory();
   }
   function stopMusic() {
+    try { ytPlayer?.destroy?.(); } catch {} ytPlayer = null;
     $("#musicEmbed").innerHTML = "";
     $("#player").classList.add("hidden");
     document.body.classList.remove("has-music");
@@ -1672,7 +1757,7 @@
     }
     const k = e.key.toLowerCase();
     if (e.code === "Space") { e.preventDefault(); $("#startBtn").click(); }
-    else if (k === "r") setMode(timer.mode);
+    else if (k === "r") $("#resetBtn").click();
     else if (k === "t") openPanel("tasksPanel");
     else if (k === "s") openPanel("soundsPanel");
     else if (k === "b") openPanel("themesPanel");
@@ -1948,6 +2033,31 @@
     $("#welcomeForm").addEventListener("submit", (e) => { e.preventDefault(); done(true); });
     $("#welcomeSkip").addEventListener("click", () => done(false));
   }
+
+  // ---------- API for rooms.js ----------
+  window.FS = Object.assign(window.FS || {}, {
+    $, $$, toast, escapeHtml, icon: window.icon, openPanel, closePanels, playSound, store,
+    settings, saveSettings, tagColor, modeLabels,
+    timerState,
+    applyRemoteTimer(st) { // set the local timer from the room, without echoing back
+      clearInterval(timer.handle);
+      timer.mode = st.mode; timer.total = st.total;
+      if (st.running) {
+        timer.running = true; timer.endAt = st.endAt; timer.lastTick = Date.now();
+        timer.remaining = (st.endAt - Date.now()) / 1000;
+        timer.handle = setInterval(tick, 250);
+      } else { timer.running = false; timer.remaining = st.remaining; }
+      renderTimer();
+    },
+    profile() {
+      const status = timer.running ? (timer.mode === "focus" ? "focus" : "break") : (timer.remaining < timer.total ? "paused" : "idle");
+      return { name: settings.name || "", task: $("#workingOn").value.trim(), tag: settings.currentTag || "", tagColor: settings.currentTag ? tagColor(settings.currentTag) : "", status, mode: timer.mode };
+    },
+    loadMusic, stopMusic,
+    currentMusic: () => ($("#player").classList.contains("hidden") ? null : store.get("music", null)),
+    setView,
+  });
+  window.dispatchEvent(new Event("fs-ready"));
 
   setView(new URLSearchParams(location.search).has("embed") ? "focus" : store.get("view", "home"));
   window.addEventListener("beforeunload", saveStats);

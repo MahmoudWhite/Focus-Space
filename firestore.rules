@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// Security rules for Focus Space Rooms.
+// Copy all of this into Firebase console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMember(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid));
+    }
+
+    match /rooms/{roomId} {
+      // Signed-in people can look up a room by its code (needed to join).
+      allow read: if signedIn();
+      // Only you can create a room in your own name.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && roomId.size() == 6;
+      // Members can change the shared timer, music and settings, but not the owner.
+      allow update: if signedIn() && isMember(roomId)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+      // Only the owner can delete the room.
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if signedIn();
+        // You can only add, update or remove yourself.
+        allow create, update, delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /messages/{msgId} {
+        // Only people in the room can read and send messages.
+        allow read: if signedIn() && isMember(roomId);
+        allow create: if signedIn() && isMember(roomId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 500;
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      }
+    }
+  }
+}
