@@ -16,7 +16,9 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **"What are you working on?"** plus **tags** (Study, Work and more, editable in Settings), with time per tag and a recent-sessions log in Stats
 - **More sounds**: birds, night crickets, water drops, bubbles, coffee shop, city, train, airplane cabin, keyboard typing and pencil writing
 - **Video background**: paste any YouTube link to use it as a muted, looping background
-- **Photo backgrounds**: drop photos into the `images/` folder (see `images/README.md`)
+- **Photo backgrounds**: 19 free photos from [Unsplash](https://unsplash.com/license) built in, plus your own photos in the `images/` folder (see `images/README.md`)
+- **Live backgrounds**: photos with moving rain, snow, fireflies, twinkling and shooting stars, or drifting fog, plus a slow camera-motion effect
+- **Rain control**: one slider goes from drizzle to downpour and changes both the rain sound and the falling rain on screen
 - **Zen mode** (`Z`): hides everything except a big timer
 - **Notion embed**: add `?embed=1` to your site link and paste it into a Notion `/embed` block to show only the timer
 - **Daily quote**

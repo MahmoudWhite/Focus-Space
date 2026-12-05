@@ -32,8 +32,9 @@
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4,
     h24: false, autoStart: false, chime: true, showQuote: true, notify: false,
-    theme: "dusk", customBg: null, dim: 0.25,
+    theme: "u:1465056836041-7f43ac27dcb5", customBg: null, dim: 0.25,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
+    fx: "none", motion: true, rainLevel: 0.5,
   };
   const settings = Object.assign({}, defaults, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
@@ -490,11 +491,23 @@
   // Each builder connects its sources to `out` and returns things with a stop() method
   const soundDefs = [
     { id: "rain", icon: "🌧", name: "Rain", build(ac, out) {
-      const s = ac.createBufferSource(); s.buffer = noiseBuffer(ac, "pink"); s.loop = true;
-      const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 600;
-      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7000;
-      s.connect(hp).connect(lp).connect(out); s.start(); return [s];
-    } },
+      // two layers crossfaded by the rain level: soft patter and heavy roar
+      const light = ac.createGain(); const heavy = ac.createGain();
+      light.connect(out); heavy.connect(out);
+      const a = bed(ac, light, "pink", "highpass", 1200, 0.55);
+      const b = bed(ac, heavy, "pink", "lowpass", 6000, 0.7);
+      const c = bed(ac, heavy, "brown", "lowpass", 700, 0.9);
+      const drops = every(20, 90, () => {
+        if (Math.random() < 0.25 + 0.6 * (1 - settings.rainLevel))
+          burst(ac, light, ac.currentTime, 0.02 + Math.random() * 0.03, 0.12 + Math.random() * 0.15, 2500 + Math.random() * 4000);
+      });
+      rainCtl = (lvl) => {
+        light.gain.setTargetAtTime(0.5 + 0.5 * (1 - lvl), ac.currentTime, 0.4);
+        heavy.gain.setTargetAtTime(Math.pow(lvl, 1.4) * 1.1, ac.currentTime, 0.4);
+      };
+      rainCtl(settings.rainLevel);
+      return [a, b, c, drops, { stop: () => { rainCtl = null; } }];
+    }, extra: true },
     { id: "storm", icon: "⛈", name: "Thunderstorm", build(ac, out) {
       const s = ac.createBufferSource(); s.buffer = noiseBuffer(ac, "brown", 8); s.loop = true;
       const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 400;
@@ -628,6 +641,16 @@
     } },
   ];
 
+  let rainCtl = null;
+  const rainNames = ["Drizzle", "Light rain", "Rain", "Heavy rain", "Downpour"];
+  function setRainLevel(v) {
+    settings.rainLevel = v; saveSettings();
+    if (rainCtl) rainCtl(v);
+    const label = rainNames[Math.min(4, Math.floor(v * 5))];
+    $$(".rain-level").forEach((el) => { el.value = v; });
+    $$(".rain-label").forEach((el) => { el.textContent = label; });
+  }
+
   const soundVols = store.get("soundVols", {});
   const active = {}; // id -> { gain, nodes }
   let master = null;
@@ -662,7 +685,10 @@
       <button title="Play / stop">${d.icon}</button>
       <b>${d.name}</b>
       <input type="range" min="0" max="1" step="0.01" value="${soundVols[d.id] ?? 0.5}" />
+      ${d.extra ? `<div class="rain-ctl"><span>☂ <b class="rain-label"></b></span><input class="rain-level" type="range" min="0" max="1" step="0.01" title="Light ⟷ Heavy" /><span class="muted small">Light ⟷ Heavy</span></div>` : ""}
     </div>`).join("");
+  $$(".rain-level").forEach((el) => el.addEventListener("input", (e) => setRainLevel(+e.target.value)));
+  setRainLevel(settings.rainLevel);
   $$(".sound").forEach((row) => {
     const def = soundDefs.find((d) => d.id === row.dataset.id);
     $("button", row).addEventListener("click", () => toggleSound(def, row));
@@ -729,45 +755,182 @@
     matcha:   { name: "Matcha",    css: "radial-gradient(ellipse at 20% 80%, #e2f0cb 0%, transparent 50%), linear-gradient(140deg, #8fb996 0%, #4f7c63 100%)" },
   };
 
-  // Photo themes: put your own images in the /images folder with these names
-  // (or edit this list). Tiles for missing files are hidden automatically.
-  const photoThemes = [
-    { name: "Mountains", file: "images/mountains.jpg" },
-    { name: "Lake",      file: "images/lake.jpg" },
-    { name: "Forest",    file: "images/forest.jpg" },
-    { name: "Beach",     file: "images/beach.jpg" },
-    { name: "City",      file: "images/city.jpg" },
-    { name: "Cozy room", file: "images/room.jpg" },
-    { name: "Café",      file: "images/cafe.jpg" },
-    { name: "Snow",      file: "images/snow.jpg" },
-    { name: "Desert",    file: "images/desert.jpg" },
-  ];
+  // ---------- live effects (canvas) ----------
+  const fx = (() => {
+    const cv = document.getElementById("fx");
+    const c = cv.getContext("2d");
+    let W = 0, H = 0, dpr = 1, mode = "none", parts = [], raf = 0, last = 0, shooting = null;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr;
+      cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px";
+      if (mode !== "none") seed();
+    }
+    function make() {
+      if (mode === "rain") return { x: rnd(-W * 0.2, W), y: rnd(-H, H), z: rnd(0.4, 1) };
+      if (mode === "snow") return { x: rnd(0, W), y: rnd(-H, H), r: rnd(1, 3.5) * dpr, s: rnd(0.3, 1), p: rnd(0, 6.28) };
+      if (mode === "fireflies") return { x: rnd(0, W), y: rnd(H * 0.3, H), a: rnd(0, 6.28), p: rnd(0, 6.28), v: rnd(0.2, 0.6) };
+      if (mode === "stars") return { x: rnd(0, W), y: rnd(0, H * 0.75), r: rnd(0.4, 1.6) * dpr, p: rnd(0, 6.28), f: rnd(0.5, 2) };
+      if (mode === "fog") return { x: rnd(-W * 0.3, W), y: rnd(H * 0.35, H), r: rnd(0.25, 0.5) * W, v: rnd(0.05, 0.2) * dpr, o: rnd(0.05, 0.12) };
+    }
+    function count() {
+      const area = (innerWidth * innerHeight) / (1400 * 850);
+      return Math.round(area * ({ rain: 900, snow: 220, fireflies: 45, stars: 260, fog: 7 }[mode] || 0));
+    }
+    function seed() { parts = Array.from({ length: count() }, make); }
+    function frame(t) {
+      const dt = Math.min(50, t - (last || t)) / 16.67; last = t;
+      c.clearRect(0, 0, W, H);
+      if (mode === "rain") {
+        const lvl = settings.rainLevel;
+        const n = Math.round(parts.length * (0.12 + 0.88 * lvl));
+        const wind = (0.5 + lvl * 2.5) * dpr;
+        c.strokeStyle = `rgba(200,215,235,${0.25 + lvl * 0.25})`;
+        c.lineWidth = 1 * dpr; c.beginPath();
+        for (let i = 0; i < n; i++) {
+          const d = parts[i];
+          const sp = (14 + lvl * 16) * d.z * dpr, len = (10 + lvl * 22) * d.z * dpr;
+          d.y += sp * dt; d.x += wind * dt;
+          if (d.y > H) { d.y = rnd(-80, 0) * dpr; d.x = rnd(-W * 0.2, W); }
+          c.moveTo(d.x, d.y); c.lineTo(d.x - wind * len / sp, d.y - len);
+        }
+        c.stroke();
+      } else if (mode === "snow") {
+        c.fillStyle = "rgba(255,255,255,0.85)"; c.beginPath();
+        for (const d of parts) {
+          d.p += 0.01 * dt; d.y += d.s * d.r * 0.35 * dt; d.x += Math.sin(d.p) * 0.4 * dpr * dt;
+          if (d.y > H + 5) { d.y = -5; d.x = rnd(0, W); }
+          c.moveTo(d.x + d.r, d.y); c.arc(d.x, d.y, d.r, 0, 6.28);
+        }
+        c.fill();
+      } else if (mode === "fireflies") {
+        for (const d of parts) {
+          d.a += rnd(-0.08, 0.08) * dt; d.p += 0.03 * dt;
+          d.x += Math.cos(d.a) * d.v * dpr * dt; d.y += Math.sin(d.a) * d.v * dpr * dt;
+          if (d.x < 0 || d.x > W || d.y < H * 0.2 || d.y > H) d.a += Math.PI;
+          const glow = (Math.sin(d.p) + 1) / 2, r = 14 * dpr;
+          const g = c.createRadialGradient(d.x, d.y, 0, d.x, d.y, r);
+          g.addColorStop(0, `rgba(255,236,140,${0.9 * glow})`); g.addColorStop(1, "rgba(255,220,100,0)");
+          c.fillStyle = g; c.fillRect(d.x - r, d.y - r, r * 2, r * 2);
+        }
+      } else if (mode === "stars") {
+        for (const d of parts) {
+          d.p += 0.02 * d.f * dt;
+          c.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * Math.abs(Math.sin(d.p))})`;
+          c.fillRect(d.x, d.y, d.r, d.r);
+        }
+        if (!shooting && Math.random() < 0.004 * dt) shooting = { x: rnd(W * 0.1, W * 0.9), y: rnd(0, H * 0.3), l: 0 };
+        if (shooting) {
+          const s = shooting; s.l += dt; const k = s.l * 14 * dpr;
+          const g = c.createLinearGradient(s.x + k, s.y + k * 0.45, s.x + k - 120 * dpr, s.y + k * 0.45 - 54 * dpr);
+          g.addColorStop(0, `rgba(255,255,255,${Math.max(0, 1 - s.l / 40)})`); g.addColorStop(1, "rgba(255,255,255,0)");
+          c.strokeStyle = g; c.lineWidth = 2 * dpr; c.beginPath();
+          c.moveTo(s.x + k, s.y + k * 0.45); c.lineTo(s.x + k - 120 * dpr, s.y + k * 0.45 - 54 * dpr); c.stroke();
+          if (s.l > 40) shooting = null;
+        }
+      } else if (mode === "fog") {
+        for (const d of parts) {
+          d.x += d.v * dt; if (d.x - d.r > W) d.x = -d.r;
+          const g = c.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
+          g.addColorStop(0, `rgba(235,240,245,${d.o})`); g.addColorStop(1, "rgba(235,240,245,0)");
+          c.fillStyle = g; c.fillRect(d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) cancelAnimationFrame(raf);
+      else if (mode !== "none") { last = 0; raf = requestAnimationFrame(frame); }
+    });
+    resize();
+    return {
+      set(m) {
+        if (m === mode) return;
+        mode = m || "none"; cancelAnimationFrame(raf); c.clearRect(0, 0, W, H);
+        if (mode !== "none") { seed(); last = 0; raf = requestAnimationFrame(frame); }
+      },
+    };
+  })();
 
+  // Free photos from Unsplash (unsplash.com/license: free to use, no attribution required)
+  const U = (id, w) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
+  const liveThemes = [
+    { name: "Rainy window",   id: "1501691223387-dd0500403074", fx: "rain",      level: 0.4 },
+    { name: "Rainy Tokyo",    id: "1601042879364-f3947d3f9c16", fx: "rain",      level: 0.6 },
+    { name: "City rain",      id: "1511634829096-045a111727eb", fx: "rain",      level: 0.8 },
+    { name: "Snowy cabin",    id: "1510798831971-661eb04b3739", fx: "snow" },
+    { name: "Cabin at night", id: "1741948924635-13a7ddbc6a05", fx: "snow" },
+    { name: "Firefly forest", id: "1511497584788-876760111969", fx: "fireflies" },
+    { name: "Milky Way",      id: "1488866022504-f2584929ca5f", fx: "stars" },
+    { name: "Starry peaks",   id: "1606247357835-d27fe83fc6a3", fx: "stars" },
+    { name: "Misty lake",     id: "1473448912268-2022ce9509d8", fx: "fog" },
+  ];
+  const photoThemes = [
+    { name: "Mountain lake",  id: "1465056836041-7f43ac27dcb5" },
+    { name: "Dolomites",      id: "1615729947596-a598e5de0ab3" },
+    { name: "Golden ridges",  id: "1604223190546-a43e4c7f29d7" },
+    { name: "Sunlit forest",  id: "1448375240586-882707db888b" },
+    { name: "Golden beach",   id: "1507525428034-b723cf961d3e" },
+    { name: "Waves",          id: "1475924156734-496f6cac6ec1" },
+    { name: "Cozy bedroom",   id: "1541004995602-b3e898709909" },
+    { name: "Plant corner",   id: "1499916078039-922301b0eb9b" },
+    { name: "Café lights",    id: "1511081692775-05d0f180a065" },
+    { name: "City skyline",   id: "1611416457332-946853cc75d6" },
+  ];
+  // Your own photos: put images in /images with these names (missing ones are hidden)
+  const localPhotos = ["mountains", "lake", "forest", "beach", "city", "room", "cafe", "snow", "desert"]
+    .map((n) => ({ name: n[0].toUpperCase() + n.slice(1), file: `images/${n}.jpg` }));
+
+  function themeSrc(key) {
+    if (key.startsWith("u:")) return U(key.slice(2), 2400);
+    if (key.startsWith("photo:")) return key.slice(6);
+    if (key === "custom") return settings.customBg;
+    return null;
+  }
   function applyBg() {
     const bg = $("#bg");
-    if (settings.theme.startsWith("photo:")) {
-      bg.style.background = `url("${settings.theme.slice(6)}") center/cover no-repeat, #222`;
-    } else if (settings.theme === "custom" && settings.customBg) {
-      bg.style.background = `url("${settings.customBg}") center/cover no-repeat`;
-    } else {
-      bg.style.background = (themes[settings.theme] || themes.dusk).css;
+    const src = themeSrc(settings.theme);
+    if (src) {
+      bg.style.background = `url("${src}") center/cover no-repeat, #222`;
+      const probe = new Image();
+      probe.onerror = () => { if (themeSrc(settings.theme) === src) bg.style.background = themes.dusk.css; };
+      probe.src = src;
     }
+    else bg.style.background = (themes[settings.theme] || themes.dusk).css;
+    bg.classList.toggle("kenburns", !!settings.motion);
     document.documentElement.style.setProperty("--dim", settings.dim);
     $$(".theme").forEach((t) => t.classList.toggle("active", t.dataset.theme === settings.theme));
+    fx.set(settings.fx);
   }
   function renderThemes() {
-    let html = photoThemes.map((p) =>
-      `<button class="theme photo hidden" data-theme="photo:${p.file}" style="background-image:url('${p.file}')"><img src="${p.file}" alt="" hidden onload="this.parentElement.classList.remove('hidden')" /><small>${p.name}</small></button>`).join("");
-    html += Object.entries(themes).map(([k, t]) =>
+    const tile = (key, thumb, name, extra = "") =>
+      `<button class="theme photo" data-theme="${key}" ${extra} style="background-image:url('${thumb}')"><img src="${thumb}" alt="" hidden onerror="this.parentElement.remove()" /><small>${name}</small></button>`;
+    let html = `<h5>Live <span class="muted small">(moving effects)</span></h5><div class="theme-grid">` +
+      liveThemes.map((t) => tile("u:" + t.id, U(t.id, 400), "✦ " + t.name, `data-fx="${t.fx}" data-level="${t.level ?? ""}"`)).join("") + `</div>`;
+    html += `<h5>Photos</h5><div class="theme-grid">` + photoThemes.map((t) => tile("u:" + t.id, U(t.id, 400), t.name)).join("") + `</div>`;
+    html += `<div class="local-wrap hidden"><h5>Your photos</h5><div class="theme-grid">` + localPhotos.map((p) =>
+      `<button class="theme photo hidden" data-theme="photo:${p.file}" style="background-image:url('${p.file}')"><img src="${p.file}" alt="" hidden onload="this.parentElement.classList.remove('hidden');this.closest('.local-wrap').classList.remove('hidden')" /><small>${p.name}</small></button>`).join("") + `</div></div>`;
+    html += `<h5>Colors</h5><div class="theme-grid">` + Object.entries(themes).map(([k, t]) =>
       `<button class="theme" data-theme="${k}" style="background:${t.css}"><small>${t.name}</small></button>`).join("");
     if (settings.customBg) html += `<button class="theme" data-theme="custom" style="background:url('${settings.customBg}') center/cover"><small>Custom</small></button>`;
+    html += `</div>`;
     $("#themeGrid").innerHTML = html;
     applyBg();
   }
   $("#themeGrid").addEventListener("click", (e) => {
     const t = e.target.closest(".theme"); if (!t) return;
-    settings.theme = t.dataset.theme; saveSettings(); applyBg();
+    settings.theme = t.dataset.theme;
+    settings.fx = t.dataset.fx || "none";
+    if (t.dataset.level) setRainLevel(+t.dataset.level);
+    $("#fxSelect").value = settings.fx;
+    saveSettings(); applyBg();
   });
+  $("#fxSelect").addEventListener("change", (e) => { settings.fx = e.target.value; saveSettings(); applyBg(); });
+  $("#motionCheck").addEventListener("change", (e) => { settings.motion = e.target.checked; saveSettings(); applyBg(); });
+  $("#fxSelect").value = settings.fx;
+  $("#motionCheck").checked = settings.motion;
   function setCustomBg(src) {
     settings.customBg = src; settings.theme = "custom";
     if (!saveSettings()) { toast("Image too large to save. It will reset on reload"); }

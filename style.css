@@ -305,3 +305,29 @@ body.embed .topbar, body.embed .clock, body.embed .greeting, body.embed .focus-w
 body.embed .quote, body.embed .dock, body.embed .panel, body.embed .bg-overlay, body.embed .bg-video { display: none !important; }
 body.embed .home { padding: 10px; }
 body.embed .timer { width: 100%; max-width: 440px; }
+
+/* ---- v3: live effects, photo themes, rain control ---- */
+.fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.home, .topbar { position: relative; z-index: 1; }
+.topbar { position: fixed; }
+.bg.kenburns { animation: kenburns 60s ease-in-out infinite alternate; }
+@keyframes kenburns {
+  from { transform: scale(1) translate(0, 0); }
+  to   { transform: scale(1.12) translate(-1.5%, -1%); }
+}
+.bg { transform-origin: center; will-change: transform; }
+#themeGrid h5 { font-size: 13px; font-weight: 600; margin: 10px 0 6px; }
+#themeGrid h5 .small { font-weight: 400; }
+#themeGrid .theme-grid { margin-bottom: 4px; }
+.theme.photo { background-size: cover; background-position: center; }
+.fx-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: end; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.fx-controls .check { grid-column: 1 / -1; }
+.fx-controls select, .fx-controls input[type="range"] { width: 100%; }
+.panel select {
+  background: rgba(255,255,255,.1); border: 1px solid var(--glass-border); border-radius: 10px;
+  padding: 7px 10px; color: #fff; outline: none;
+}
+.panel select option { color: #222; }
+.sound[data-id="rain"] { grid-column: 1 / -1; }
+.rain-ctl { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding-top: 4px; }
+.rain-ctl b { font-weight: 600; color: var(--accent); }
