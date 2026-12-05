@@ -1446,3 +1446,5 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !impo
 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 /* the page itself never scrolls (only panels do), so no page scrollbar */
 html, body { overflow: hidden !important; height: 100%; }
+/* frozen behind the big music window */
+body.app-open .bg, body.app-open .bg .art-svg * { animation-play-state: paused !important; }

@@ -1652,6 +1652,13 @@
     } else if (url) yaView.loadURL(url);
     app.classList.remove("hidden", "ya-min");
     clearInterval(yaPoll);
+    setAppOpen(true);
+  }
+  // while the big window covers the screen, freeze what's behind it (it's only seen blurred),
+  // so the computer's power goes to the music app and nothing stutters
+  function setAppOpen(on) {
+    document.body.classList.toggle("app-open", on);
+    $$("#bgVideo video").forEach((v) => { if (on) v.pause(); else if (v.classList.contains("on") && v.classList.contains("top")) v.play().catch(() => {}); });
   }
   function openMusicApp(key) {
     if (detectHelper()) { openYtApp(undefined, key); return; }
@@ -1664,6 +1671,7 @@
   function yaUpdatePill() {}
   function minimiseYtApp() {
     $("#ytApp").classList.add("ya-min");
+    setAppOpen(false);
   }
   function closeYtApp() {
     clearInterval(yaPoll);
@@ -1671,6 +1679,7 @@
     Object.keys(frames).forEach((k) => { frames[k].remove(); delete frames[k]; });
     yaView?.remove(); yaView = null;
     $("#ytApp").classList.add("hidden"); $("#ytApp").classList.remove("ya-min", "ya-max");
+    setAppOpen(false);
   }
   $("#yaApps").addEventListener("click", (e) => { const b = e.target.closest("[data-app]"); if (b) showApp(b.dataset.app); });
   // Music panel → open an app
@@ -1813,7 +1822,7 @@
     if (barSrc !== "ytw") return;
     const b = e.target.closest("#pbPlay, #pbPrev, #pbNext, #playerClose, #pbVolBtn, #pbCenter, #pbQueue"); if (!b) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    if (b.id === "pbPlay") ytwCmd("toggle");
+    if (b.id === "pbPlay") { $("#player").classList.toggle("is-playing"); ytwCmd("toggle"); }
     else if (b.id === "pbPrev") ytwCmd("prev");
     else if (b.id === "pbNext") ytwCmd("next");
     else if (b.id === "pbVolBtn") ytwCmd("volume", ytw && !ytw.muted && ytw.volume ? 0 : (lastVol || 60));
@@ -1932,10 +1941,10 @@
   $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("");
   $("#musicPresets").addEventListener("click", (e) => { if (e.target.dataset.url) loadMusic(e.target.dataset.url); });
   const savedMusic = store.get("music", null);
-  if (savedMusic) {
+  if (savedMusic && !appForUrl(savedMusic)) {
     const e = embedUrl(savedMusic);
     if (!e.error) showPlayer(e, savedMusic, false); // ready, waiting for you to press play
-  }
+  } else if (savedMusic) store.set("music", null); // Spotify / Apple Music / SoundCloud live in the big window, not the small player
   renderHistory();
 
   // ---------- backgrounds ----------
@@ -1958,7 +1967,7 @@
     let W = 0, H = 0, dpr = 1, mode = "none", parts = [], raf = 0, last = 0, shooting = null;
     const rnd = (a, b) => a + Math.random() * (b - a);
     function resize() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(1.25, window.devicePixelRatio || 1); // rain/snow look the same, far less work
       W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr;
       cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px";
       if (mode !== "none") seed();
@@ -1979,6 +1988,7 @@
     }
     function seed() { parts = Array.from({ length: count() }, make); }
     function frame(t) {
+      if (document.body.classList.contains("app-open") || document.hidden) { last = 0; raf = requestAnimationFrame(frame); return; }
       const dt = Math.min(50, t - (last || t)) / 16.67; last = t;
       c.clearRect(0, 0, W, H);
       if (mode === "rain") {
@@ -2460,6 +2470,7 @@
     };
     loopTimer = setInterval(() => {
       if (!cur.isConnected) { clearInterval(loopTimer); return; }
+      if (document.body.classList.contains("app-open")) return;
       const d = cur.duration;
       if (d && isFinite(d) && d > FADE * 2 && cur.currentTime >= d - FADE - 0.2) swap();
     }, 100);
@@ -2467,7 +2478,7 @@
     // save power: stop the video while the tab is in the background
     document.addEventListener("visibilitychange", () => {
       if (!cur.isConnected) return;
-      if (document.hidden) cur.pause(); else cur.play().catch(() => {});
+      if (document.hidden) cur.pause(); else if (!document.body.classList.contains("app-open")) cur.play().catch(() => {});
     });
   }
   function applyVideo() {
