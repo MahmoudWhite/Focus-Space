@@ -2226,7 +2226,7 @@
   let themeCat = store.get("themeCat", "Animated");
   function renderThemes() {
     const tile = (t) => t.mk
-      ? `<button class="theme photo vid-tile ${settings.videoBg === "mixkit:" + t.mk ? "active" : ""}" data-mk="${t.mk}"><video muted loop playsinline preload="metadata" src="${MK(t.mk, 360)}#t=1"></video><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
+      ? `<button class="theme photo vid-tile ${settings.videoBg === "mixkit:" + t.mk ? "active" : ""}" data-mk="${t.mk}"><img class="vt-poster" alt="" loading="lazy" src="${MKT(t.mk, 0)}" data-n="0" onerror="fsThumbErr(this)"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
       : t.video
       ? `<button class="theme photo ${settings.videoBg && settings.videoBg.includes(t.video) ? "active" : ""}" data-video="${t.video}" style="background-image:url('https://i.ytimg.com/vi/${t.video}/mqdefault.jpg')"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
       : `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
@@ -2250,8 +2250,17 @@
     $("#themeGrid").innerHTML = html;
     applyBg();
   }
-  $("#themeGrid").addEventListener("mouseover", (e) => { const v = e.target.closest(".vid-tile")?.querySelector("video"); if (v && v.paused) v.play().catch(() => {}); });
-  $("#themeGrid").addEventListener("mouseout", (e) => { const t = e.target.closest(".vid-tile"); if (t && !t.contains(e.relatedTarget)) t.querySelector("video")?.pause(); });
+  // hover a moving tile to preview it (only one small preview video at a time)
+  $("#themeGrid").addEventListener("mouseover", (e) => {
+    const t = e.target.closest(".vid-tile"); if (!t || t.querySelector("video.vt-prev")) return;
+    const src = t.dataset.mk ? MK(t.dataset.mk, 360) : t.dataset.local; if (!src) return;
+    $$("#themeGrid video.vt-prev").forEach((v) => v.remove());
+    const v = document.createElement("video");
+    v.className = "vt-prev"; v.muted = true; v.loop = true; v.playsInline = true; v.src = src;
+    v.addEventListener("playing", () => v.classList.add("on"), { once: true });
+    t.prepend(v); v.play().catch(() => {});
+  });
+  $("#themeGrid").addEventListener("mouseout", (e) => { const t = e.target.closest(".vid-tile"); if (t && !t.contains(e.relatedTarget)) t.querySelector("video.vt-prev")?.remove(); });
   $("#themeGrid").addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
     if (chip) { themeCat = chip.dataset.cat; store.set("themeCat", themeCat); renderThemes(); }
@@ -2259,7 +2268,7 @@
   $("#themeGrid").addEventListener("click", (e) => {
     const t = e.target.closest(".theme"); if (!t) return;
     if (t.dataset.video) { setVideoBg(t.dataset.video); renderThemes(); return; }
-    if (t.dataset.mk) { setVideoBg("mixkit:" + t.dataset.mk); renderThemes(); return; }
+    if (t.dataset.mk) { settings.fx = "none"; $("#fxSelect").value = "none"; fx.set("none"); setVideoBg("mixkit:" + t.dataset.mk); renderThemes(); return; }
     if (t.dataset.local) { setVideoBg(t.dataset.local); renderThemes(); return; }
     if (settings.videoBg && store.get("videoFromLib")) { settings.videoBg = null; applyVideo(); }
     settings.theme = t.dataset.theme;
@@ -2323,8 +2332,51 @@
   $("#vidQuality").addEventListener("change", (e) => { settings.vidQuality = e.target.value; saveSettings(); applyVideo(); });
   // video backgrounds: Mixkit loops ("mixkit:ID"), your own files (videos/…), any .mp4 link, or YouTube
   const MK = (id, q) => `https://assets.mixkit.co/videos/${id}/${id}-${q}.mp4`;
+  const MKT = (id, n) => `https://assets.mixkit.co/videos/${id}/${id}-thumb-360-${n}.jpg`;
+  // Mixkit names its preview images …-thumb-360-0/3/4.jpg; try each, then fall back to the clip's first frame
+  window.fsThumbErr = (img) => {
+    const order = [0, 3, 4, 1, 2], i = order.indexOf(+img.dataset.n) + 1;
+    const id = img.closest("[data-mk]")?.dataset.mk; if (!id) return;
+    if (i < order.length) { img.dataset.n = order[i]; img.src = MKT(id, order[i]); }
+    else { img.remove(); }
+  };
   const qualityChain = () => ({ "2160": [2160, 1080, 720, 360], "1080": [1080, 720, 360], "720": [720, 360] }[settings.vidQuality || "1080"]);
   const isFileVideo = (v) => /^mixkit:\d+$/.test(v) || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(v) || /^videos\//.test(v);
+  // Seamless loop: two copies of the clip; near the end the second one fades in from the start,
+  // so you never see the jump back to the beginning.
+  let loopTimer = null;
+  function startLoop(box, sources) {
+    clearInterval(loopTimer);
+    box.innerHTML = "";
+    const make = () => {
+      const el = document.createElement("video");
+      el.className = "bg-vid"; el.muted = true; el.defaultMuted = true; el.playsInline = true; el.preload = "auto";
+      el.setAttribute("muted", ""); el.setAttribute("playsinline", ""); el.disablePictureInPicture = true;
+      el.innerHTML = sources; box.appendChild(el); return el;
+    };
+    let cur = make(), nxt = make(), fading = false;
+    const FADE = 1.4;
+    cur.addEventListener("loadeddata", () => cur.classList.add("on", "top"), { once: true });
+    cur.play().catch(() => {});
+    const swap = () => {
+      if (fading) return; fading = true;
+      try { nxt.currentTime = 0; } catch {}
+      nxt.play().catch(() => {});
+      nxt.classList.add("top", "on"); cur.classList.remove("top");
+      setTimeout(() => { cur.pause(); cur.classList.remove("on"); [cur, nxt] = [nxt, cur]; fading = false; }, FADE * 1000 + 120);
+    };
+    loopTimer = setInterval(() => {
+      if (!cur.isConnected) { clearInterval(loopTimer); return; }
+      const d = cur.duration;
+      if (d && isFinite(d) && d > FADE * 2 && cur.currentTime >= d - FADE - 0.2) swap();
+    }, 100);
+    [cur, nxt].forEach((el) => el.addEventListener("ended", () => { if (el === cur) swap(); }));
+    // save power: stop the video while the tab is in the background
+    document.addEventListener("visibilitychange", () => {
+      if (!cur.isConnected) return;
+      if (document.hidden) cur.pause(); else cur.play().catch(() => {});
+    });
+  }
   function applyVideo() {
     const v = settings.videoBg;
     const box = $("#bgVideo");
@@ -2333,11 +2385,8 @@
         ? qualityChain().map((q) => `<source src="${MK(v.slice(7), q)}" type="video/mp4" />`).join("")
         : `<source src="${escapeHtml(v)}" />`;
       if (box.dataset.v !== v + (settings.vidQuality || "")) {
-        box.innerHTML = `<video class="bg-vid" autoplay muted loop playsinline preload="auto">${sources}</video>`;
         box.dataset.v = v + (settings.vidQuality || "");
-        const vid = $("video", box);
-        vid.addEventListener("loadeddata", () => vid.classList.add("ready"), { once: true });
-        vid.play?.().catch(() => {});
+        startLoop(box, sources);
       }
     } else {
       const id = v && ytId(v);
@@ -2624,7 +2673,7 @@
     let i = sceneIndex();
     i = i < 0 ? 0 : (i + d + scenes.length) % scenes.length;
     const sc = scenes[i];
-    if (sc.mk) { setVideoBg("mixkit:" + sc.mk); updateSceneName(); return; }
+    if (sc.mk) { settings.fx = "none"; $("#fxSelect").value = "none"; fx.set("none"); setVideoBg("mixkit:" + sc.mk); updateSceneName(); return; }
     if (sc.video) { setVideoBg(sc.video); updateSceneName(); return; }
     if (settings.videoBg) { settings.videoBg = null; applyVideo(); }
     settings.theme = "u:" + sc.id;
