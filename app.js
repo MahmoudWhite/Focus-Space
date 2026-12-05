@@ -44,6 +44,7 @@
     tagList: null,
   };
   const settings = Object.assign({}, defaults, store.get("settings", {}));
+  if (window.GOOGLE_CLIENT_ID) settings.gClientId = window.GOOGLE_CLIENT_ID.trim(); // set by the site owner in firebase-config.js
   settings.modeCfg = Object.assign({}, defaults.modeCfg, settings.modeCfg || {});
   if (!Array.isArray(settings.tagList)) { // migrate old comma-separated tags
     const palette = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a"];
