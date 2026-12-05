@@ -33,6 +33,7 @@
     name: "", focus: 25, short: 5, long: 15, interval: 4,
     h24: false, autoStart: false, chime: true, showQuote: true, notify: false,
     theme: "dusk", customBg: null, dim: 0.25,
+    tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
   };
   const settings = Object.assign({}, defaults, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
@@ -137,13 +138,24 @@
   }
 
   // ---------- stats ----------
-  const stats = Object.assign({ days: {}, totalSec: 0 }, store.get("stats", {}));
+  const stats = Object.assign({ days: {}, totalSec: 0, history: [] }, store.get("stats", {}));
+  stats.history = stats.history || [];
   const saveStats = () => store.set("stats", stats);
+  const currentTag = () => $("#tagSelect")?.value || "None";
   function addFocusSeconds(sec) {
     const k = todayKey();
     stats.days[k] = stats.days[k] || { sec: 0, sessions: 0 };
     stats.days[k].sec += sec;
+    stats.days[k].tags = stats.days[k].tags || {};
+    const tag = currentTag();
+    stats.days[k].tags[tag] = (stats.days[k].tags[tag] || 0) + sec;
     stats.totalSec += sec;
+  }
+  function logSession(sec) {
+    if (sec < 60) return;
+    stats.history.unshift({ t: Date.now(), sec: Math.round(sec), tag: currentTag(), text: $("#workingOn").value.trim() });
+    stats.history = stats.history.slice(0, 50);
+    saveStats();
   }
   function addSession() {
     const k = todayKey();
@@ -181,10 +193,27 @@
         <div class="bar" style="height:${(vals[i] / max) * 100}%"></div>
         <small>${d.toLocaleDateString(undefined, { weekday: "short" })}</small>
       </div>`).join("");
+
+    const byTag = {};
+    days.forEach((d) => {
+      const tg = stats.days[todayKey(d)]?.tags || {};
+      for (const [k, v] of Object.entries(tg)) byTag[k] = (byTag[k] || 0) + v;
+    });
+    const entries = Object.entries(byTag).filter(([, v]) => v >= 30).sort((a, b) => b[1] - a[1]);
+    const tmax = Math.max(1, ...entries.map((e) => e[1]));
+    $("#tagStats").innerHTML = entries.length ? entries.map(([k, v]) => `
+      <div class="tag-row"><span>${escapeHtml(k)}</span><div class="track"><div class="fill" style="width:${(v / tmax) * 100}%"></div></div><span>${fmtMin(v)}</span></div>`).join("")
+      : `<p class="muted small">No tagged focus time yet.</p>`;
+
+    $("#history").innerHTML = stats.history.length ? stats.history.slice(0, 15).map((h) => {
+      const d = new Date(h.t);
+      const when = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      return `<li><span><span class="tag-chip">${escapeHtml(h.tag)}</span>${escapeHtml(h.text || "Focus session")}</span><em>${fmtMin(h.sec)} · ${when}</em></li>`;
+    }).join("") : `<li class="muted small">Finish a focus session to see it here.</li>`;
   }
   $("#resetStats").addEventListener("click", () => {
     if (!confirm("Reset all focus stats? This cannot be undone.")) return;
-    stats.days = {}; stats.totalSec = 0; saveStats(); renderStats();
+    stats.days = {}; stats.totalSec = 0; stats.history = []; saveStats(); renderStats();
   });
   renderStats();
 
@@ -268,6 +297,7 @@
     let next;
     if (timer.mode === "focus") {
       addSession();
+      logSession(timer.total - Math.max(0, timer.remaining));
       next = timer.session % settings.interval === 0 ? "long" : "short";
       toast(next === "long" ? "Session done! Time for a long break 🌿" : "Session done! Take a short break ☕");
       notify("Focus session complete", "Time for a break.");
@@ -285,8 +315,36 @@
 
   $("#startBtn").addEventListener("click", () => (timer.running ? stopTimer() : startTimer()));
   $("#resetBtn").addEventListener("click", () => setMode(timer.mode));
-  $("#skipBtn").addEventListener("click", () => { stopTimer(); timer.remaining = 0; complete(); });
+  $("#skipBtn").addEventListener("click", () => {
+    stopTimer();
+    if (timer.mode === "focus") {
+      // count a skipped focus session only in history, not as a completed session
+      logSession(timer.total - timer.remaining);
+      renderStats();
+      setMode(timer.session % settings.interval === 0 ? "long" : "short");
+    } else { timer.remaining = 0; complete(); }
+  });
   $$(".mode").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+  // quick add minutes
+  $$(".quick-add button").forEach((b) => b.addEventListener("click", () => {
+    const add = +b.dataset.add * 60;
+    timer.remaining += add;
+    timer.total += add;
+    if (timer.running) timer.endAt += add * 1000;
+    renderTimer();
+  }));
+
+  // working on + tags
+  $("#workingOn").value = store.get("workingOn", "");
+  $("#workingOn").addEventListener("input", (e) => store.set("workingOn", e.target.value));
+  function renderTags() {
+    const list = ["None", ...settings.tags.split(",").map((s) => s.trim()).filter(Boolean)];
+    const saved = store.get("tag", "None");
+    $("#tagSelect").innerHTML = list.map((t) => `<option ${t === saved ? "selected" : ""}>${escapeHtml(t)}</option>`).join("");
+  }
+  $("#tagSelect").addEventListener("change", (e) => store.set("tag", e.target.value));
+  renderTags();
   renderTimer();
 
   // ---------- tasks ----------
@@ -391,7 +449,45 @@
     return o;
   }
 
-  // Each builder returns { output, nodes[] } and connects source → filters → output
+  // continuous filtered noise bed; returns the source so it can be stopped
+  const bufCache = {};
+  function bed(ac, out, type, filter, freq, vol, q = 1) {
+    const s = ac.createBufferSource();
+    s.buffer = bufCache[type] || (bufCache[type] = noiseBuffer(ac, type));
+    s.loop = true;
+    const f = ac.createBiquadFilter(); f.type = filter; f.frequency.value = freq; f.Q.value = q;
+    const g = ac.createGain(); g.gain.value = vol;
+    s.connect(f).connect(g).connect(out); s.start();
+    return s;
+  }
+  // short pitched blip
+  function tone(ac, out, f1, f2, t, dur, vol, type) {
+    const o = ac.createOscillator(); const g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  // short filtered noise click/scratch
+  function burst(ac, out, t, dur, vol, freq) {
+    const s = ac.createBufferSource();
+    s.buffer = bufCache.white || (bufCache.white = noiseBuffer(ac, "white"));
+    const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 1.5;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(out);
+    s.start(t, Math.random() * 4); s.stop(t + dur + 0.02);
+  }
+  // run fn at random intervals; returns an object with stop()
+  function every(minMs, maxMs, fn) {
+    let id;
+    const loop = () => { fn(); id = setTimeout(loop, minMs + Math.random() * (maxMs - minMs)); };
+    id = setTimeout(loop, Math.random() * minMs);
+    return { stop: () => clearTimeout(id) };
+  }
+
+  // Each builder connects its sources to `out` and returns things with a stop() method
   const soundDefs = [
     { id: "rain", icon: "🌧", name: "Rain", build(ac, out) {
       const s = ac.createBufferSource(); s.buffer = noiseBuffer(ac, "pink"); s.loop = true;
@@ -435,6 +531,87 @@
       const o = lfo(ac, bp.frequency, 0.7, 500, 1800);
       const g = ac.createGain(); g.gain.value = 0.6;
       s.connect(bp).connect(g).connect(out); s.start(); return [s, o];
+    } },
+    { id: "birds", icon: "🐦", name: "Birds", build(ac, out) {
+      const amb = bed(ac, out, "pink", "bandpass", 3000, 0.05);
+      const ev = every(400, 2200, () => {
+        const t = ac.currentTime; const base = 2200 + Math.random() * 2200; const n = 1 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < n; i++) {
+          const s = t + i * (0.09 + Math.random() * 0.06);
+          tone(ac, out, base * (0.9 + Math.random() * 0.3), base * (1.2 + Math.random() * 0.4), s, 0.07 + Math.random() * 0.06, 0.12, "sine");
+        }
+      });
+      return [amb, ev];
+    } },
+    { id: "night", icon: "🌙", name: "Night crickets", build(ac, out) {
+      const amb = bed(ac, out, "brown", "lowpass", 300, 0.4);
+      const ev = every(250, 900, () => {
+        const t = ac.currentTime; const f = 4200 + Math.random() * 600;
+        for (let i = 0; i < 3; i++) tone(ac, out, f, f, t + i * 0.045, 0.03, 0.05, "sine");
+      });
+      return [amb, ev];
+    } },
+    { id: "drops", icon: "💦", name: "Water drops", build(ac, out) {
+      const ev = every(150, 900, () => {
+        const f = 900 + Math.random() * 1400;
+        tone(ac, out, f * 1.6, f, ac.currentTime, 0.12, 0.18, "sine");
+      });
+      return [ev];
+    } },
+    { id: "bubbles", icon: "🫧", name: "Bubbles", build(ac, out) {
+      const amb = bed(ac, out, "brown", "lowpass", 500, 0.3);
+      const ev = every(60, 400, () => {
+        const f = 300 + Math.random() * 700;
+        tone(ac, out, f, f * 2.2, ac.currentTime, 0.06, 0.12, "sine");
+      });
+      return [amb, ev];
+    } },
+    { id: "cafe", icon: "☕", name: "Coffee shop", build(ac, out) {
+      const murmur = bed(ac, out, "pink", "bandpass", 500, 0.6, 0.6);
+      const ev = every(1500, 6000, () => {
+        const f = 2500 + Math.random() * 2500;
+        tone(ac, out, f, f, ac.currentTime, 0.4, 0.04, "triangle");
+        tone(ac, out, f * 1.5, f * 1.5, ac.currentTime, 0.3, 0.02, "sine");
+      });
+      return [murmur, ev];
+    } },
+    { id: "city", icon: "🏙", name: "City", build(ac, out) {
+      const s = ac.createBufferSource(); s.buffer = noiseBuffer(ac, "brown", 8); s.loop = true;
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 700;
+      const g = ac.createGain(); const o = lfo(ac, g.gain, 0.12, 0.25, 0.7);
+      s.connect(lp).connect(g).connect(out); s.start();
+      const ev = every(5000, 14000, () => {
+        const f = 380 + Math.random() * 120;
+        tone(ac, out, f, f, ac.currentTime, 0.35, 0.03, "sawtooth");
+      });
+      return [s, o, ev];
+    } },
+    { id: "train", icon: "🚆", name: "Train", build(ac, out) {
+      const rumble = bed(ac, out, "brown", "lowpass", 250, 0.8);
+      let n = 0;
+      const ev = every(260, 260, () => {
+        n++; if (n % 4 === 2 || n % 4 === 0) return;
+        burst(ac, out, ac.currentTime, 0.05, 0.35, 1500);
+      });
+      return [rumble, ev];
+    } },
+    { id: "plane", icon: "✈", name: "Airplane cabin", build(ac, out) {
+      const a = bed(ac, out, "brown", "lowpass", 450, 0.9);
+      const b = bed(ac, out, "pink", "bandpass", 180, 0.3, 2);
+      return [a, b];
+    } },
+    { id: "keyboard", icon: "⌨", name: "Keyboard", build(ac, out) {
+      const ev = every(70, 260, () => {
+        if (Math.random() < 0.08) return; // small pauses
+        burst(ac, out, ac.currentTime, 0.025, 0.4, 2500 + Math.random() * 2000);
+      });
+      return [ev];
+    } },
+    { id: "pencil", icon: "✏", name: "Pencil writing", build(ac, out) {
+      const ev = every(120, 500, () => {
+        burst(ac, out, ac.currentTime, 0.08 + Math.random() * 0.2, 0.12, 4000 + Math.random() * 2000);
+      });
+      return [ev];
     } },
     { id: "brown", icon: "🟤", name: "Brown noise", build(ac, out) {
       const s = ac.createBufferSource(); s.buffer = noiseBuffer(ac, "brown"); s.loop = true;
@@ -552,9 +729,25 @@
     matcha:   { name: "Matcha",    css: "radial-gradient(ellipse at 20% 80%, #e2f0cb 0%, transparent 50%), linear-gradient(140deg, #8fb996 0%, #4f7c63 100%)" },
   };
 
+  // Photo themes: put your own images in the /images folder with these names
+  // (or edit this list). Tiles for missing files are hidden automatically.
+  const photoThemes = [
+    { name: "Mountains", file: "images/mountains.jpg" },
+    { name: "Lake",      file: "images/lake.jpg" },
+    { name: "Forest",    file: "images/forest.jpg" },
+    { name: "Beach",     file: "images/beach.jpg" },
+    { name: "City",      file: "images/city.jpg" },
+    { name: "Cozy room", file: "images/room.jpg" },
+    { name: "Café",      file: "images/cafe.jpg" },
+    { name: "Snow",      file: "images/snow.jpg" },
+    { name: "Desert",    file: "images/desert.jpg" },
+  ];
+
   function applyBg() {
     const bg = $("#bg");
-    if (settings.theme === "custom" && settings.customBg) {
+    if (settings.theme.startsWith("photo:")) {
+      bg.style.background = `url("${settings.theme.slice(6)}") center/cover no-repeat, #222`;
+    } else if (settings.theme === "custom" && settings.customBg) {
       bg.style.background = `url("${settings.customBg}") center/cover no-repeat`;
     } else {
       bg.style.background = (themes[settings.theme] || themes.dusk).css;
@@ -563,7 +756,9 @@
     $$(".theme").forEach((t) => t.classList.toggle("active", t.dataset.theme === settings.theme));
   }
   function renderThemes() {
-    let html = Object.entries(themes).map(([k, t]) =>
+    let html = photoThemes.map((p) =>
+      `<button class="theme photo hidden" data-theme="photo:${p.file}" style="background-image:url('${p.file}')"><img src="${p.file}" alt="" hidden onload="this.parentElement.classList.remove('hidden')" /><small>${p.name}</small></button>`).join("");
+    html += Object.entries(themes).map(([k, t]) =>
       `<button class="theme" data-theme="${k}" style="background:${t.css}"><small>${t.name}</small></button>`).join("");
     if (settings.customBg) html += `<button class="theme" data-theme="custom" style="background:url('${settings.customBg}') center/cover"><small>Custom</small></button>`;
     $("#themeGrid").innerHTML = html;
@@ -604,6 +799,32 @@
     };
     reader.readAsDataURL(file);
   });
+  // video background (YouTube, muted, looping)
+  function ytId(url) {
+    try {
+      const u = new URL(url);
+      if (u.hostname.includes("youtu.be")) return u.pathname.slice(1);
+      const m = u.pathname.match(/^\/(live|embed|shorts)\/([\w-]+)/);
+      return m ? m[2] : u.searchParams.get("v");
+    } catch { return null; }
+  }
+  function applyVideo() {
+    const id = settings.videoBg && ytId(settings.videoBg);
+    $("#bgVideo").innerHTML = id
+      ? `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&modestbranding=1&playsinline=1&rel=0" allow="autoplay; encrypted-media"></iframe>`
+      : "";
+    $("#videoOff").classList.toggle("hidden", !id);
+  }
+  $("#videoForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const url = $("#videoInput").value.trim();
+    if (!ytId(url)) return toast("Please paste a YouTube video link");
+    settings.videoBg = url; saveSettings(); applyVideo();
+  });
+  $("#videoOff").addEventListener("click", () => { settings.videoBg = null; saveSettings(); applyVideo(); });
+  $("#videoInput").value = settings.videoBg || "";
+  applyVideo();
+
   $("#dimRange").value = settings.dim;
   $("#dimRange").addEventListener("input", (e) => { settings.dim = +e.target.value; saveSettings(); applyBg(); });
   renderThemes();
@@ -620,6 +841,7 @@
     });
   };
   function onSettingChange(key) {
+    if (key === "tags") renderTags();
     if (key === "name" || key === "h24") updateClock();
     if (key === "showQuote") renderQuote();
     if (["focus", "short", "long"].includes(key) && !timer.running && timer.remaining === timer.total) setMode(timer.mode);
@@ -637,6 +859,7 @@
   bind("#setChime", "chime", "check");
   bind("#setQuote", "showQuote", "check");
   bind("#setNotify", "notify", "check");
+  bind("#tagsInput", "tags");
 
   // ---------- panels / dock ----------
   function openPanel(id) {
@@ -661,6 +884,13 @@
   }
   $("#fullscreenBtn").addEventListener("click", toggleFullscreen);
 
+  // zen mode: only the timer stays visible (move the mouse to the top-right to exit)
+  const toggleZen = () => { closePanels(); document.body.classList.toggle("zen"); };
+  $("#zenBtn").addEventListener("click", toggleZen);
+
+  // Notion embed mode: ?embed=1 shows only the timer
+  if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
+
   // keyboard shortcuts
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) {
@@ -674,7 +904,8 @@
     else if (k === "s") openPanel("soundsPanel");
     else if (k === "b") openPanel("themesPanel");
     else if (k === "f") toggleFullscreen();
-    else if (k === "escape") closePanels();
+    else if (k === "z") toggleZen();
+    else if (k === "escape") { closePanels(); document.body.classList.remove("zen"); }
   });
 
   // refresh date-based things after midnight

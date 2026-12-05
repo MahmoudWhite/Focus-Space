@@ -12,6 +12,7 @@
 </head>
 <body>
   <div id="bg" class="bg"></div>
+  <div id="bgVideo" class="bg-video"></div>
   <div class="bg-overlay"></div>
 
   <!-- Top bar -->
@@ -19,6 +20,7 @@
     <div class="brand">◐ Focus Space</div>
     <div class="top-actions">
       <span id="streakBadge" class="pill" title="Daily streak">🔥 0</span>
+      <button class="icon-btn" id="zenBtn" title="Zen mode: hide everything but the timer (Z)">◎</button>
       <button class="icon-btn" id="fullscreenBtn" title="Fullscreen (F)">⛶</button>
     </div>
   </header>
@@ -46,7 +48,14 @@
         <button class="mode" data-mode="long">Long break</button>
       </div>
       <div class="time" id="time">25:00</div>
+      <div class="quick-add">
+        <button data-add="1">+1</button><button data-add="5">+5</button><button data-add="10">+10</button>
+      </div>
       <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="session-meta">
+        <input id="workingOn" type="text" maxlength="60" placeholder="What are you working on?" autocomplete="off" />
+        <select id="tagSelect" title="Tag this session"></select>
+      </div>
       <div class="timer-controls">
         <button class="btn primary" id="startBtn">Start</button>
         <button class="icon-btn" id="resetBtn" title="Reset">↺</button>
@@ -106,7 +115,13 @@
   <aside class="panel glass wide" id="themesPanel">
     <div class="panel-head"><h3>Backgrounds</h3><button class="icon-btn close">✕</button></div>
     <div id="themeGrid" class="theme-grid"></div>
-    <h4>Custom</h4>
+    <h4>Video background</h4>
+    <form id="videoForm" class="row">
+      <input id="videoInput" type="url" placeholder="YouTube link for a moving background" />
+      <button class="btn primary small" type="submit">Play</button>
+    </form>
+    <button class="link-btn hidden" id="videoOff">Turn off video background</button>
+    <h4>Custom image</h4>
     <form id="bgUrlForm" class="row">
       <input id="bgUrlInput" type="url" placeholder="Image URL (https://…)" />
       <button class="btn primary small" type="submit">Use</button>
@@ -125,6 +140,10 @@
     </div>
     <h4>Last 7 days</h4>
     <div class="chart" id="weekChart"></div>
+    <h4>Time by tag (7 days)</h4>
+    <div id="tagStats" class="tag-stats"></div>
+    <h4>Recent sessions</h4>
+    <ul id="history" class="history"></ul>
     <button class="link-btn danger" id="resetStats">Reset stats</button>
   </aside>
 
@@ -142,7 +161,9 @@
     <label class="check"><input type="checkbox" id="setChime" /> Play chime when timer ends</label>
     <label class="check"><input type="checkbox" id="setQuote" /> Show daily quote</label>
     <label class="check"><input type="checkbox" id="setNotify" /> Browser notifications</label>
-    <p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> close</p>
+    <label class="field">Tags (comma separated) <input id="tagsInput" type="text" maxlength="200" /></label>
+    <p class="muted small">Embed in Notion: add an <b>/embed</b> block with your site link ending in <code>?embed=1</code> to show only the timer.</p>
+    <p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>Z</kbd> zen mode · <kbd>Esc</kbd> close</p>
   </aside>
 
   <div class="toast" id="toast"></div>
