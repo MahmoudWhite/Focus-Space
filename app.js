@@ -34,7 +34,7 @@
     h24: false, autoStart: false, chime: true, showQuote: true, notify: false,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
-    fx: "none", motion: true, rainLevel: 0.5,
+    fx: "none", motion: true, rainLevel: 0.5, accent: "white",
   };
   const settings = Object.assign({}, defaults, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
@@ -50,7 +50,9 @@
     $("#clock").textContent = text;
 
     const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night";
-    $("#greeting").textContent = settings.name ? `${part}, ${settings.name}.` : `${part}.`;
+    $("#greeting").textContent = settings.name ? `${part}, ${settings.name.split(" ")[0]}.` : `${part}.`;
+    const fl = $(".focus-label");
+    if (fl) fl.textContent = settings.name ? `What are you working towards today, ${settings.name.split(" ")[0]}?` : "What's your one focus today?";
   }
   updateClock();
   setInterval(updateClock, 1000);
@@ -239,7 +241,8 @@
     const text = `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
     $("#time").textContent = text;
     $("#progressBar").style.width = `${(1 - timer.remaining / timer.total) * 100}%`;
-    $("#startBtn").textContent = timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start";
+    $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start";
+    $("#startBtn").classList.toggle("is-running", timer.running);
     $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
     placeThumb($(".modes"));
     updateIsland(text);
@@ -717,42 +720,66 @@
   });
 
   // ---------- music embeds ----------
+  // Turns a YouTube / YouTube Music / Spotify / Apple Music link into an embeddable player
   function embedUrl(url) {
-    try {
-      const u = new URL(url);
-      const host = u.hostname.replace(/^www\.|^m\./, "");
-      if (host === "youtube.com" || host === "youtu.be" || host === "music.youtube.com") {
-        const list = u.searchParams.get("list");
-        let id = u.searchParams.get("v");
-        if (host === "youtu.be") id = u.pathname.slice(1);
-        const m = u.pathname.match(/^\/(live|embed|shorts)\/([\w-]+)/);
-        if (m) id = m[2];
-        if (id) return { src: `https://www.youtube.com/embed/${id}?autoplay=1${list ? "&list=" + list : ""}`, h: 210 };
-        if (list) return { src: `https://www.youtube.com/embed/videoseries?list=${list}&autoplay=1`, h: 210 };
+    let u;
+    try { u = new URL(url.trim()); } catch { return { error: "Please paste a full link (starting with https://)" }; }
+    const host = u.hostname.replace(/^(www|m)\./, "");
+    if (["youtube.com", "youtu.be", "music.youtube.com", "youtube-nocookie.com"].includes(host)) {
+      const list = u.searchParams.get("list");
+      let id = u.searchParams.get("v");
+      if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+      const m = u.pathname.match(/^\/(live|embed|shorts|v)\/([\w-]{6,})/);
+      if (m && m[2] !== "videoseries") id = m[2];
+      const p = `autoplay=1&rel=0&modestbranding=1&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+      if (list && /^(RD(?!CLAK)|LL|WL)/.test(list) && !id) {
+        return { error: "YouTube Mixes, Liked videos and Watch Later can't be embedded. Use a normal public playlist" };
       }
-      if (host === "open.spotify.com") {
-        const m = u.pathname.match(/(track|album|playlist|episode|show|artist)\/([\w]+)/);
-        if (m) return { src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`, h: m[1] === "track" ? 152 : 380 };
+      if (id) {
+        // a video that is part of a playlist: start at that video and continue the list
+        const keepList = list && !/^(RD(?!CLAK)|LL|WL)/.test(list);
+        return { src: `https://www.youtube.com/embed/${id}?${p}${keepList ? "&list=" + list : ""}`, h: 210, kind: "youtube" };
       }
-    } catch {}
-    return null;
+      if (list) return { src: `https://www.youtube.com/embed/videoseries?list=${list}&${p}`, h: 210, kind: "youtube" };
+      return { error: "That YouTube link has no video or playlist in it" };
+    }
+    if (host === "open.spotify.com") {
+      const m = u.pathname.match(/(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/);
+      if (m) return { src: `https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator`, h: m[1] === "track" || m[1] === "episode" ? 152 : 380, kind: "spotify" };
+    }
+    if (host === "music.apple.com" || host === "embed.music.apple.com") {
+      // https://music.apple.com/us/album/name/123?i=456  →  https://embed.music.apple.com/us/album/name/123?i=456
+      const isSong = u.searchParams.has("i") || /\/song\//.test(u.pathname);
+      return { src: `https://embed.music.apple.com${u.pathname}${u.search}`, h: isSong ? 175 : 450, kind: "apple" };
+    }
+    return { error: "Paste a YouTube, Spotify or Apple Music link" };
   }
-  function loadMusic(url, quiet) {
+  function playerHtml(e, autoplay = true) {
+    const src = autoplay ? e.src : e.src.replace("autoplay=1", "autoplay=0");
+    return `<iframe src="${src}" height="${e.h}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>` +
+      (e.kind === "apple" ? `<p class="muted small">Sign in to Apple Music in this browser to hear full songs (otherwise you get previews).</p>` : "") +
+      (e.kind === "youtube" && location.protocol === "file:" ? `<p class="muted small">YouTube won't play when the page is opened as a file. Open it from your live site (GitHub Pages / Render) instead.</p>` : "");
+  }
+  function loadMusic(url) {
     const e = embedUrl(url);
-    if (!e) { if (!quiet) toast("That link isn't a YouTube or Spotify link"); return; }
-    $("#musicEmbed").innerHTML = `<iframe src="${e.src}" height="${e.h}" allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+    if (e.error) { toast(e.error); return; }
+    $("#musicEmbed").innerHTML = playerHtml(e);
     store.set("music", url);
+    $('[data-panel="musicPanel"]').classList.add("playing");
   }
-  $("#musicForm").addEventListener("submit", (e) => { e.preventDefault(); loadMusic($("#musicInput").value.trim()); });
+  $("#musicForm").addEventListener("submit", (e) => { e.preventDefault(); loadMusic($("#musicInput").value); });
   const presets = [["Lofi beats (live)", "https://www.youtube.com/watch?v=jfKfPfyJRdk"]];
-  $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("");
-  $("#musicPresets").addEventListener("click", (e) => { if (e.target.dataset.url) { $("#musicInput").value = e.target.dataset.url; loadMusic(e.target.dataset.url); } });
+  $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("") +
+    `<button id="musicStop">Stop music</button>`;
+  $("#musicPresets").addEventListener("click", (e) => {
+    if (e.target.id === "musicStop") { $("#musicEmbed").innerHTML = ""; $('[data-panel="musicPanel"]').classList.remove("playing"); return; }
+    if (e.target.dataset.url) { $("#musicInput").value = e.target.dataset.url; loadMusic(e.target.dataset.url); }
+  });
   const savedMusic = store.get("music", null);
   if (savedMusic) {
     $("#musicInput").value = savedMusic;
-    // load without autoplay until opened
     const e = embedUrl(savedMusic);
-    if (e) $("#musicEmbed").innerHTML = `<iframe src="${e.src.replace("autoplay=1", "autoplay=0")}" height="${e.h}" allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+    if (!e.error) $("#musicEmbed").innerHTML = playerHtml(e, false); // loaded, but waits for you to press play
   }
 
   // ---------- backgrounds ----------
@@ -785,11 +812,12 @@
       if (mode === "snow") return { x: rnd(0, W), y: rnd(-H, H), r: rnd(1, 3.5) * dpr, s: rnd(0.3, 1), p: rnd(0, 6.28) };
       if (mode === "fireflies") return { x: rnd(0, W), y: rnd(H * 0.3, H), a: rnd(0, 6.28), p: rnd(0, 6.28), v: rnd(0.2, 0.6) };
       if (mode === "stars") return { x: rnd(0, W), y: rnd(0, H * 0.75), r: rnd(0.4, 1.6) * dpr, p: rnd(0, 6.28), f: rnd(0.5, 2) };
+      if (mode === "embers") return { x: rnd(W * 0.05, W * 0.95), y: rnd(H * 0.55, H * 1.1), v: rnd(0.4, 1.3) * dpr, r: rnd(0.8, 2.4) * dpr, p: rnd(0, 6.28), life: rnd(0.4, 1) };
       if (mode === "fog") return { x: rnd(-W * 0.3, W), y: rnd(H * 0.35, H), r: rnd(0.25, 0.5) * W, v: rnd(0.05, 0.2) * dpr, o: rnd(0.05, 0.12) };
     }
     function count() {
       const area = (innerWidth * innerHeight) / (1400 * 850);
-      return Math.round(area * ({ rain: 900, snow: 220, fireflies: 45, stars: 260, fog: 7 }[mode] || 0));
+      return Math.round(area * ({ rain: 900, snow: 220, fireflies: 45, stars: 260, fog: 7, embers: 70 }[mode] || 0));
     }
     function seed() { parts = Array.from({ length: count() }, make); }
     function frame(t) {
@@ -842,6 +870,19 @@
           c.moveTo(s.x + k, s.y + k * 0.45); c.lineTo(s.x + k - 120 * dpr, s.y + k * 0.45 - 54 * dpr); c.stroke();
           if (s.l > 40) shooting = null;
         }
+      } else if (mode === "embers") {
+        c.globalCompositeOperation = "lighter";
+        for (let i = 0; i < parts.length; i++) {
+          const d = parts[i];
+          d.p += 0.05 * dt; d.y -= d.v * dt; d.x += Math.sin(d.p) * 0.6 * dpr * dt; d.life -= 0.0025 * dt;
+          if (d.life <= 0 || d.y < H * 0.15) { parts[i] = make(); parts[i].y = H + rnd(0, 40) * dpr; continue; }
+          const a = Math.min(1, d.life * 1.6) * (0.6 + 0.4 * Math.sin(d.p * 3));
+          const r = d.r * 5;
+          const g = c.createRadialGradient(d.x, d.y, 0, d.x, d.y, r);
+          g.addColorStop(0, `rgba(255,210,140,${a})`); g.addColorStop(0.25, `rgba(255,140,40,${a * 0.6})`); g.addColorStop(1, "rgba(255,80,0,0)");
+          c.fillStyle = g; c.fillRect(d.x - r, d.y - r, r * 2, r * 2);
+        }
+        c.globalCompositeOperation = "source-over";
       } else if (mode === "fog") {
         for (const d of parts) {
           d.x += d.v * dt; if (d.x - d.r > W) d.x = -d.r;
@@ -869,31 +910,81 @@
 
   // Free photos from Unsplash (unsplash.com/license: free to use, no attribution required)
   const U = (id, w) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
-  const liveThemes = [
-    { name: "Rainy window",   id: "1501691223387-dd0500403074", fx: "rain",      level: 0.4 },
-    { name: "Rainy Tokyo",    id: "1601042879364-f3947d3f9c16", fx: "rain",      level: 0.6 },
-    { name: "City rain",      id: "1511634829096-045a111727eb", fx: "rain",      level: 0.8 },
-    { name: "Snowy cabin",    id: "1510798831971-661eb04b3739", fx: "snow" },
-    { name: "Cabin at night", id: "1741948924635-13a7ddbc6a05", fx: "snow" },
-    { name: "Firefly forest", id: "1511497584788-876760111969", fx: "fireflies" },
-    { name: "Milky Way",      id: "1488866022504-f2584929ca5f", fx: "stars" },
-    { name: "Starry peaks",   id: "1606247357835-d27fe83fc6a3", fx: "stars" },
-    { name: "Misty lake",     id: "1473448912268-2022ce9509d8", fx: "fog" },
+  // Scene library: free photos from Unsplash, grouped by category. fx = moving effect on top.
+  const sceneLib = [
+    { cat: "Cozy", items: [
+      { name: "Fireside",          id: "1761319914911-71b059a655d8", fx: "embers" },
+      { name: "Crackling fire",    id: "1543393470-b2c833b98dce",    fx: "embers" },
+      { name: "Stone hearth",      id: "1773847408152-4e06dec54cf4", fx: "embers" },
+      { name: "Armchairs by fire", id: "1773847400278-3b409bd5aa76", fx: "embers" },
+      { name: "Fire in the dark",  id: "1697834158336-705dbfa2cc9a", fx: "embers" },
+      { name: "Fireplace lounge",  id: "1696814543693-31fcf942ccb7" },
+      { name: "Forest lounge",     id: "1762545112336-646c69e4888b" },
+      { name: "Firepit night",     id: "1579761804843-f997ade7fa35", fx: "embers" },
+      { name: "Cozy bedroom",      id: "1541004995602-b3e898709909" },
+      { name: "Plant corner",      id: "1499916078039-922301b0eb9b" },
+    ] },
+    { cat: "Christmas", items: [
+      { name: "Christmas living room", id: "1766145366660-a92d5c0efb31" },
+      { name: "Reading by the tree",   id: "1701848734617-192d502be55a" },
+      { name: "Book & tree lights",    id: "1765723822143-6820604c22cc" },
+      { name: "Festive restaurant",    id: "1764276680194-0bcbaa3eb8be" },
+      { name: "Christmas trees",       id: "1766391374856-eccaa085b661", fx: "snow" },
+      { name: "Snowy string lights",   id: "1768209911426-48cadde4b9c9", fx: "snow" },
+      { name: "Hot cocoa",             id: "1607196707151-2db8b71294ba" },
+      { name: "Snowy cabin",           id: "1510798831971-661eb04b3739", fx: "snow" },
+      { name: "Cabin at night",        id: "1741948924635-13a7ddbc6a05", fx: "snow" },
+    ] },
+    { cat: "Café", items: [
+      { name: "Café lights",       id: "1511081692775-05d0f180a065" },
+      { name: "Latte & book",      id: "1542372147193-a7aca54189cd" },
+      { name: "Rustic café",       id: "1600093463592-8e36ae95ef56" },
+      { name: "Sunlit barista",    id: "1769114474398-a7aef0625ef0" },
+      { name: "Coffee bar",        id: "1567880905822-56f8e06fe630" },
+      { name: "Morning latte",     id: "1509042239860-f550ce710b93" },
+      { name: "Tokyo coffee shop", id: "1612741389124-b659f38b528e" },
+      { name: "Rainy window",      id: "1501691223387-dd0500403074", fx: "rain", level: 0.4 },
+    ] },
+    { cat: "Study", items: [
+      { name: "Library lights",    id: "1481627834876-b7833e8f5570" },
+      { name: "Old library",       id: "1535905557558-afc4877a26fc" },
+      { name: "Bookshelf",         id: "1568667256549-094345857637" },
+      { name: "Sunlit library",    id: "1764728671460-34931d8261f5" },
+      { name: "Desk with plants",  id: "1775513999069-318837c9b21b" },
+      { name: "Wooden desk",       id: "1614624532983-4ce03382d63d" },
+    ] },
+    { cat: "Nature", items: [
+      { name: "Mountain lake",     id: "1465056836041-7f43ac27dcb5" },
+      { name: "Dolomites",         id: "1615729947596-a598e5de0ab3" },
+      { name: "Golden ridges",     id: "1604223190546-a43e4c7f29d7" },
+      { name: "Golden larches",    id: "1508255139162-e1f7b7288ab7" },
+      { name: "Autumn path",       id: "1445855743215-296f71d4b49c" },
+      { name: "Autumn lake cabin", id: "1759675001595-7b1e5ff997f0" },
+      { name: "Misty river",       id: "1759892588920-b449913d0ffd", fx: "fog" },
+      { name: "Misty lake",        id: "1473448912268-2022ce9509d8", fx: "fog" },
+      { name: "Firefly forest",    id: "1511497584788-876760111969", fx: "fireflies" },
+      { name: "Sunlit forest",     id: "1448375240586-882707db888b" },
+      { name: "Golden beach",      id: "1507525428034-b723cf961d3e" },
+      { name: "Waves",             id: "1475924156734-496f6cac6ec1" },
+      { name: "Mount Fuji",        id: "1528164344705-47542687000d" },
+      { name: "Cherry blossoms",   id: "1542931287-023b922fa89b" },
+    ] },
+    { cat: "Night", items: [
+      { name: "Aurora forest",     id: "1483347756197-71ef80e95f73", fx: "stars" },
+      { name: "Aurora peaks",      id: "1531366936337-7c912a4589a7", fx: "stars" },
+      { name: "Lofoten aurora",    id: "1593378026483-2a1fd46a35bd", fx: "snow" },
+      { name: "Milky Way",         id: "1488866022504-f2584929ca5f", fx: "stars" },
+      { name: "Starry peaks",      id: "1606247357835-d27fe83fc6a3", fx: "stars" },
+      { name: "Rainy Tokyo",       id: "1601042879364-f3947d3f9c16", fx: "rain", level: 0.6 },
+      { name: "Lantern alley",     id: "1573455494060-c5595004fb6c", fx: "rain", level: 0.35 },
+      { name: "City rain",         id: "1511634829096-045a111727eb", fx: "rain", level: 0.8 },
+      { name: "City skyline",      id: "1611416457332-946853cc75d6" },
+    ] },
   ];
-  const photoThemes = [
-    { name: "Fireside",       id: "1761319914911-71b059a655d8" },
-    { name: "Forest lounge",  id: "1762545112336-646c69e4888b" },
-    { name: "Mountain lake",  id: "1465056836041-7f43ac27dcb5" },
-    { name: "Dolomites",      id: "1615729947596-a598e5de0ab3" },
-    { name: "Golden ridges",  id: "1604223190546-a43e4c7f29d7" },
-    { name: "Sunlit forest",  id: "1448375240586-882707db888b" },
-    { name: "Golden beach",   id: "1507525428034-b723cf961d3e" },
-    { name: "Waves",          id: "1475924156734-496f6cac6ec1" },
-    { name: "Cozy bedroom",   id: "1541004995602-b3e898709909" },
-    { name: "Plant corner",   id: "1499916078039-922301b0eb9b" },
-    { name: "Café lights",    id: "1511081692775-05d0f180a065" },
-    { name: "City skyline",   id: "1611416457332-946853cc75d6" },
-  ];
+  const allScenes = sceneLib.flatMap((c) => c.items);
+  // kept for the ambient scene switcher
+  const liveThemes = allScenes.filter((t) => t.fx);
+  const photoThemes = allScenes.filter((t) => !t.fx);
   // Your own photos: put images in /images with these names (missing ones are hidden)
   const localPhotos = ["mountains", "lake", "forest", "beach", "city", "room", "cafe", "snow", "desert"]
     .map((n) => ({ name: n[0].toUpperCase() + n.slice(1), file: `images/${n}.jpg` }));
@@ -919,21 +1010,30 @@
     $$(".theme").forEach((t) => t.classList.toggle("active", t.dataset.theme === settings.theme));
     fx.set(settings.fx);
   }
+  let themeCat = store.get("themeCat", "Cozy");
   function renderThemes() {
-    const tile = (key, thumb, name, extra = "") =>
-      `<button class="theme photo" data-theme="${key}" ${extra} style="background-image:url('${thumb}')"><img src="${thumb}" alt="" hidden onerror="this.parentElement.remove()" /><small>${name}</small></button>`;
-    let html = `<h5>Live <span class="muted small">(moving effects)</span></h5><div class="theme-grid">` +
-      liveThemes.map((t) => tile("u:" + t.id, U(t.id, 400), "✦ " + t.name, `data-fx="${t.fx}" data-level="${t.level ?? ""}"`)).join("") + `</div>`;
-    html += `<h5>Photos</h5><div class="theme-grid">` + photoThemes.map((t) => tile("u:" + t.id, U(t.id, 400), t.name)).join("") + `</div>`;
+    const tile = (t) =>
+      `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
+    const cats = [...sceneLib.map((c) => c.cat), "Colors"];
+    let html = `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
+    if (themeCat === "Colors") {
+      html += `<div class="theme-grid">` + Object.entries(themes).map(([k, t]) =>
+        `<button class="theme" data-theme="${k}" style="background:${t.css}"><small>${t.name}</small></button>`).join("");
+      if (settings.customBg) html += `<button class="theme" data-theme="custom" style="background:url('${settings.customBg}') center/cover"><small>Custom</small></button>`;
+      html += `</div>`;
+    } else {
+      const c = sceneLib.find((x) => x.cat === themeCat) || sceneLib[0];
+      html += `<div class="theme-grid">` + c.items.map(tile).join("") + `</div>`;
+    }
     html += `<div class="local-wrap hidden"><h5>Your photos</h5><div class="theme-grid">` + localPhotos.map((p) =>
       `<button class="theme photo hidden" data-theme="photo:${p.file}" style="background-image:url('${p.file}')"><img src="${p.file}" alt="" hidden onload="this.parentElement.classList.remove('hidden');this.closest('.local-wrap').classList.remove('hidden')" /><small>${p.name}</small></button>`).join("") + `</div></div>`;
-    html += `<h5>Colors</h5><div class="theme-grid">` + Object.entries(themes).map(([k, t]) =>
-      `<button class="theme" data-theme="${k}" style="background:${t.css}"><small>${t.name}</small></button>`).join("");
-    if (settings.customBg) html += `<button class="theme" data-theme="custom" style="background:url('${settings.customBg}') center/cover"><small>Custom</small></button>`;
-    html += `</div>`;
     $("#themeGrid").innerHTML = html;
     applyBg();
   }
+  $("#themeGrid").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (chip) { themeCat = chip.dataset.cat; store.set("themeCat", themeCat); renderThemes(); }
+  });
   $("#themeGrid").addEventListener("click", (e) => {
     const t = e.target.closest(".theme"); if (!t) return;
     settings.theme = t.dataset.theme;
@@ -1027,6 +1127,28 @@
       Notification.requestPermission().then((p) => { if (p !== "granted") { settings.notify = false; $("#setNotify").checked = false; saveSettings(); toast("Notifications blocked by browser"); } });
     }
   }
+  // accent colour for selected buttons
+  const accents = {
+    white:  ["#ffffff", "#111111", "rgba(255,255,255,.35)"],
+    violet: ["#8b5cf6", "#ffffff", "rgba(139,92,246,.55)"],
+    blue:   ["#0a84ff", "#ffffff", "rgba(10,132,255,.5)"],
+    mint:   ["#30d158", "#06240f", "rgba(48,209,88,.45)"],
+    amber:  ["#ffb340", "#2a1600", "rgba(255,179,64,.5)"],
+    rose:   ["#ff375f", "#ffffff", "rgba(255,55,95,.5)"],
+  };
+  function applyAccent() {
+    const [ui, on, glow] = accents[settings.accent] || accents.white;
+    const r = document.documentElement.style;
+    r.setProperty("--ui", ui); r.setProperty("--on-ui", on); r.setProperty("--ui-glow", glow);
+    $$("#swatches button").forEach((b) => b.classList.toggle("active", b.dataset.accent === settings.accent));
+  }
+  $("#swatches").innerHTML = Object.entries(accents).map(([k, [c]]) => `<button data-accent="${k}" style="--c:${c}" title="${k}" aria-label="${k}"></button>`).join("");
+  $("#swatches").addEventListener("click", (e) => {
+    const k = e.target.dataset.accent; if (!k) return;
+    settings.accent = k; saveSettings(); applyAccent();
+  });
+  applyAccent();
+
   bind("#nameInput", "name");
   bind("#setFocus", "focus", "num");
   bind("#setShort", "short", "num");
@@ -1061,6 +1183,11 @@
     else document.exitFullscreen?.();
   }
   $("#fullscreenBtn").addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", () => {
+    const on = !!document.fullscreenElement;
+    document.body.classList.toggle("is-fs", on);
+    $("#fullscreenBtn").dataset.tip = on ? "Exit fullscreen" : "Fullscreen";
+  });
 
   // ---------- views: ambient / home / focus ----------
   function placeThumb(seg) {
@@ -1098,7 +1225,7 @@
   });
 
   // ---------- ambient scene switcher ----------
-  const scenes = [...liveThemes.map((t) => ({ ...t, live: true })), ...photoThemes];
+  const scenes = allScenes;
   function sceneIndex() { return scenes.findIndex((t) => "u:" + t.id === settings.theme); }
   function updateSceneName() {
     const sc = scenes[sceneIndex()];
@@ -1148,6 +1275,22 @@
   setInterval(() => {
     if (todayKey() !== lastDay) { lastDay = todayKey(); renderFocus(); renderQuote(); renderStats(); }
   }, 60000);
+
+  // ---------- welcome (asks for your name the first time) ----------
+  if (!settings.name && !store.get("welcomed", false) && !new URLSearchParams(location.search).has("embed")) {
+    const w = $("#welcome");
+    w.classList.remove("hidden");
+    setTimeout(() => $("#welcomeName").focus(), 400);
+    const done = (save) => {
+      const v = $("#welcomeName").value.trim();
+      if (save && v) { settings.name = v; saveSettings(); $("#nameInput").value = v; updateClock(); toast(`Nice to meet you, ${v.split(" ")[0]} 👋`); }
+      store.set("welcomed", true);
+      w.classList.add("leaving");
+      setTimeout(() => w.classList.add("hidden"), 500);
+    };
+    $("#welcomeForm").addEventListener("submit", (e) => { e.preventDefault(); done(true); });
+    $("#welcomeSkip").addEventListener("click", () => done(false));
+  }
 
   setView(new URLSearchParams(location.search).has("embed") ? "focus" : store.get("view", "home"));
   window.addEventListener("beforeunload", saveStats);

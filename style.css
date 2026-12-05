@@ -364,3 +364,154 @@ body.embed .time { font-size: clamp(64px, 20vw, 140px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* =====================================================
+   v5: Phosphor icons + refined controls
+   ===================================================== */
+:root {
+  --ui: #ffffff;        /* active fill (changed by the Accent setting) */
+  --on-ui: #111111;     /* icon colour on the active fill */
+  --ui-glow: rgba(255,255,255,.35);
+}
+.ph { width: 22px; height: 22px; fill: currentColor; stroke: none; display: block; }
+.ph path { transition: opacity .25s var(--ease); }
+.ph .f { opacity: 0; }
+.ph.solid .o { opacity: 0; }
+.ph.solid .f { opacity: 1; }
+/* line icon normally → filled icon when hovered or selected */
+.cbtn:hover .ph .o, .cbtn.active .ph .o,
+.view-btn:hover .ph .o, .view-btn.active .ph .o { opacity: 0; }
+.cbtn:hover .ph .f, .cbtn.active .ph .f,
+.view-btn:hover .ph .f, .view-btn.active .ph .f { opacity: 1; }
+
+/* Corner buttons: layered glass tiles */
+.cbtn {
+  position: relative; width: 52px; height: 52px; border-radius: 17px;
+  color: rgba(255,255,255,.92);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.03) 100%),
+    rgba(18,18,24,.42);
+  border: 1px solid rgba(255,255,255,.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.22),
+    inset 0 -1px 0 rgba(0,0,0,.25),
+    0 10px 30px -8px rgba(0,0,0,.55),
+    0 2px 6px rgba(0,0,0,.2);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  transition: transform .35s var(--spring), background .25s, box-shadow .3s, color .25s;
+}
+.cbtn::before { /* soft specular sheen */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 80% at 30% 0%, rgba(255,255,255,.18), transparent 55%);
+  opacity: .7; transition: opacity .3s;
+}
+.cbtn:hover { transform: translateY(-3px); background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.06)), rgba(18,18,24,.42); }
+.cbtn:hover::before { opacity: 1; }
+.cbtn:active { transform: translateY(0) scale(.92); transition-duration: .12s; }
+.cbtn.active {
+  color: var(--on-ui); background: var(--ui); border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 12px 32px -6px var(--ui-glow), 0 2px 6px rgba(0,0,0,.25);
+}
+.cbtn.active::before { opacity: 0; }
+.cbtn.playing { color: #4ade80; }
+.cbtn.playing .ph { filter: drop-shadow(0 0 6px rgba(74,222,128,.7)); animation: pulse 2.4s ease-in-out infinite; }
+.cbtn.playing { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(74,222,128,.35), 0 10px 30px -8px rgba(0,0,0,.55); }
+
+/* Mode switch: one glass capsule with a sliding lens */
+.views {
+  padding: 5px; gap: 2px;
+  background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)), rgba(18,18,24,.42);
+  border: 1px solid rgba(255,255,255,.13);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 10px 30px -8px rgba(0,0,0,.55);
+  border-radius: 20px;
+}
+.views button { width: 46px; height: 42px; border-radius: 15px; color: rgba(255,255,255,.75); }
+.views button:hover { color: #fff; }
+.views button.active { color: var(--on-ui); }
+.views .seg-thumb {
+  top: 5px; bottom: 5px; left: 5px; border-radius: 15px; background: var(--ui);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 6px 20px -4px var(--ui-glow);
+}
+.views button .ph { transition: transform .35s var(--spring); }
+.views button.active .ph { transform: scale(1.08); }
+
+/* Hover labels */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 12px);
+  translate: -50% 4px; white-space: nowrap; pointer-events: none;
+  padding: 6px 10px; border-radius: 9px; font-size: 12px; font-weight: 600; letter-spacing: -.01em;
+  color: #fff; background: rgba(20,20,26,.85); border: 1px solid rgba(255,255,255,.1);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  opacity: 0; transition: opacity .18s, translate .3s var(--spring); transition-delay: 0s;
+}
+[data-tip]:hover::after { opacity: 1; translate: -50% 0; transition-delay: .35s; }
+.corner.left .cbtn:first-child[data-tip]::after { left: 0; translate: 0 4px; }
+.corner.left .cbtn:first-child[data-tip]:hover::after { translate: 0 0; }
+.corner.right #fullscreenBtn[data-tip]::after { left: auto; right: 0; translate: 0 4px; }
+.corner.right #fullscreenBtn[data-tip]:hover::after { translate: 0 0; }
+#fullscreenBtn .exit { display: none; }
+body.is-fs #fullscreenBtn .enter { display: none; }
+body.is-fs #fullscreenBtn .exit { display: block; }
+
+/* Timer controls */
+.round {
+  width: 54px; height: 54px; color: #fff;
+  background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04)), rgba(18,18,24,.35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 26px -8px rgba(0,0,0,.5);
+}
+.round .ph { width: 22px; height: 22px; }
+.round:hover .ph .o { opacity: 0; } .round:hover .ph .f { opacity: 1; }
+.round.sm .ph { width: 16px; height: 16px; }
+#startBtn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 156px; padding: 15px 30px; background: var(--ui); color: var(--on-ui);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 14px 36px -8px var(--ui-glow), 0 3px 8px rgba(0,0,0,.25); }
+#startBtn .ph { width: 18px; height: 18px; }
+#startBtn .i-pause, #startBtn.is-running .i-play { display: none; }
+#startBtn.is-running .i-pause { display: block; }
+.modes .seg-thumb { background: var(--ui); }
+.modes button.active { color: var(--on-ui); }
+.progress-bar, .island-dot { background: var(--ui); }
+.island-dot { box-shadow: 0 0 10px var(--ui-glow); }
+
+/* Panel close + small icons */
+.icon-btn .ph { width: 14px; height: 14px; }
+.focus-display .link-btn .ph { width: 16px; height: 16px; }
+
+/* Accent picker */
+.swatches { display: flex; gap: 10px; }
+.swatches button {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--c);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 2px 8px rgba(0,0,0,.3);
+  outline: 2px solid transparent; outline-offset: 3px; transition: transform .25s var(--spring), outline-color .2s;
+}
+.swatches button:hover { transform: scale(1.12); }
+.swatches button.active { outline-color: #fff; }
+
+@media (max-width: 720px) {
+  .cbtn { width: 42px; height: 42px; border-radius: 14px; }
+  .cbtn .ph { width: 19px; height: 19px; }
+  .views button { width: 38px; height: 34px; border-radius: 12px; }
+  .views .seg-thumb { border-radius: 12px; }
+  [data-tip]::after { display: none; }
+}
+
+/* Welcome card */
+.welcome { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(0,0,0,.35);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: fadeIn .5s var(--ease); transition: opacity .45s var(--ease); }
+.welcome.leaving { opacity: 0; }
+.welcome-card { width: min(400px, calc(100vw - 40px)); padding: 34px 30px 22px; border-radius: 28px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  animation: popIn .7s var(--spring); }
+.welcome-emoji { font-size: 40px; }
+.welcome-card h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
+.welcome-card input { width: 100%; text-align: center; font-size: 18px; padding: 13px 14px; border-radius: 14px; background: rgba(255,255,255,.1); border: 1px solid var(--stroke); outline: none; margin-top: 4px; }
+.welcome-card input:focus { border-color: rgba(255,255,255,.4); }
+.welcome-card .btn { width: 100%; margin-top: 4px; }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.9) translateY(14px); } }
+#musicStop { background: rgba(255,80,80,.15); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 10px; }
+.chip { padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted); background: rgba(255,255,255,.07); border: 1px solid var(--stroke); transition: all .2s; }
+.chip:hover { color: #fff; background: rgba(255,255,255,.14); }
+.chip.active { background: var(--ui); color: var(--on-ui); border-color: transparent; }
+.live-badge { position: absolute; top: 5px; left: 5px; font-style: normal; font-size: 8.5px; font-weight: 700; letter-spacing: .08em; padding: 2px 5px; border-radius: 5px; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); }

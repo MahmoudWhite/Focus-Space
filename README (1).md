@@ -16,15 +16,16 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **Pomodoro timer** with focus, short-break and long-break modes, a progress bar, a chime, browser notifications and optional auto-start
 - **Tasks** that you can add, check off, edit (click the text), delete and drag to reorder
 - **Ambient sounds**: rain, thunderstorm, ocean waves, wind, fireplace, stream, plus brown, pink and white noise. They're generated live with the Web Audio API, so there are no audio files, and you can mix several with separate volume controls
-- **Music**: paste any YouTube or Spotify link to embed it
+- **Music**: paste a YouTube, YouTube Music, Spotify or Apple Music link (song, album or playlist). YouTube playlists must be public or unlisted, because Mixes and private playlists can't be embedded
 - **Backgrounds**: 9 gradient themes, a custom image URL or an uploaded image, with a dimming slider
 - **Stats**: focus time today, sessions, all-time hours, a daily streak and a 7-day chart
 - **Quick add**: +1, +5 or +10 minutes to the timer at any time
 - **"What are you working on?"** plus **tags** (Study, Work and more, editable in Settings), with time per tag and a recent-sessions log in Stats
 - **More sounds**: birds, night crickets, water drops, bubbles, coffee shop, city, train, airplane cabin, keyboard typing and pencil writing
 - **Video background**: paste any YouTube link to use it as a muted, looping background
-- **Photo backgrounds**: 19 free photos from [Unsplash](https://unsplash.com/license) built in, plus your own photos in the `images/` folder (see `images/README.md`)
-- **Live backgrounds**: photos with moving rain, snow, fireflies, twinkling and shooting stars, or drifting fog, plus a slow camera-motion effect
+- **Welcome screen** that asks for your name, so the greeting is personal
+- **Photo backgrounds**: 55+ free photos in categories (Cozy and fireplaces, Christmas, Café, Study, Nature, Night) from [Unsplash](https://unsplash.com/license) built in, plus your own photos in the `images/` folder (see `images/README.md`)
+- **Live backgrounds**: photos with moving rain, snow, fire embers, fireflies, twinkling and shooting stars, or drifting fog, plus a slow camera-motion effect
 - **Rain control**: one slider goes from drizzle to downpour and changes both the rain sound and the falling rain on screen
 - **Zen mode** (`Z`): hides everything except a big timer
 - **Notion embed**: add `?embed=1` to your site link and paste it into a Notion `/embed` block to show only the timer
@@ -32,6 +33,11 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **Keyboard shortcuts**: `Space` start/pause · `R` reset · `T` tasks · `S` sounds · `B` backgrounds · `F` fullscreen · `N` notes · `Esc` close
 
 Everything is saved in your browser's `localStorage`.
+
+## Credits
+
+- Icons: [Phosphor Icons](https://phosphoricons.com) (MIT licence, see `LICENSE-phosphor-icons.txt`)
+- Photos: [Unsplash](https://unsplash.com/license)
 
 ## Run locally
 
