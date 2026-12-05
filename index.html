@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Space</title>
+  <meta name="description" content="A calm, aesthetic focus dashboard: timer, tasks, ambient sounds." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Fraunces:opsz,wght@9..144,300;9..144,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="bg" class="bg"></div>
+  <div class="bg-overlay"></div>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">◐ Focus Space</div>
+    <div class="top-actions">
+      <span id="streakBadge" class="pill" title="Daily streak">🔥 0</span>
+      <button class="icon-btn" id="fullscreenBtn" title="Fullscreen (F)">⛶</button>
+    </div>
+  </header>
+
+  <!-- Center home -->
+  <main class="home" id="home">
+    <div class="clock" id="clock">00:00</div>
+    <div class="greeting" id="greeting">Good morning</div>
+
+    <div class="focus-wrap">
+      <label for="focusInput" class="focus-label">What is your main focus today?</label>
+      <input id="focusInput" class="focus-input" type="text" maxlength="80" autocomplete="off" />
+      <div id="focusDisplay" class="focus-display hidden">
+        <input type="checkbox" id="focusDone" />
+        <span id="focusText"></span>
+        <button class="link-btn" id="focusClear" title="Clear">✕</button>
+      </div>
+    </div>
+
+    <!-- Timer -->
+    <section class="timer glass" id="timerCard">
+      <div class="modes">
+        <button class="mode active" data-mode="focus">Focus</button>
+        <button class="mode" data-mode="short">Short break</button>
+        <button class="mode" data-mode="long">Long break</button>
+      </div>
+      <div class="time" id="time">25:00</div>
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="timer-controls">
+        <button class="btn primary" id="startBtn">Start</button>
+        <button class="icon-btn" id="resetBtn" title="Reset">↺</button>
+        <button class="icon-btn" id="skipBtn" title="Skip">⏭</button>
+      </div>
+      <div class="session-info" id="sessionInfo">Session 1 · Let's get to work</div>
+    </section>
+
+    <blockquote class="quote" id="quote"></blockquote>
+  </main>
+
+  <!-- Dock -->
+  <nav class="dock glass">
+    <button class="dock-btn" data-panel="tasksPanel" title="Tasks (T)"><span>☑</span><small>Tasks</small></button>
+    <button class="dock-btn" data-panel="soundsPanel" title="Sounds (S)"><span>♫</span><small>Sounds</small></button>
+    <button class="dock-btn" data-panel="musicPanel" title="Music"><span>▶</span><small>Music</small></button>
+    <button class="dock-btn" data-panel="themesPanel" title="Backgrounds (B)"><span>◑</span><small>Themes</small></button>
+    <button class="dock-btn" data-panel="statsPanel" title="Stats"><span>▤</span><small>Stats</small></button>
+    <button class="dock-btn" data-panel="settingsPanel" title="Settings"><span>⚙</span><small>Settings</small></button>
+  </nav>
+
+  <!-- Panels -->
+  <aside class="panel glass" id="tasksPanel">
+    <div class="panel-head"><h3>Tasks</h3><button class="icon-btn close">✕</button></div>
+    <form id="taskForm" class="row">
+      <input id="taskInput" type="text" placeholder="Add a task…" maxlength="120" autocomplete="off" />
+      <button class="btn primary small" type="submit">Add</button>
+    </form>
+    <ul id="taskList" class="task-list"></ul>
+    <div class="panel-foot">
+      <span id="taskCount">0 tasks</span>
+      <button class="link-btn" id="clearDone">Clear completed</button>
+    </div>
+  </aside>
+
+  <aside class="panel glass" id="soundsPanel">
+    <div class="panel-head"><h3>Ambient sounds</h3><button class="icon-btn close">✕</button></div>
+    <p class="muted">Mix sounds together. Generated live in your browser, so no downloads needed.</p>
+    <div id="soundList" class="sound-list"></div>
+    <div class="row space">
+      <button class="link-btn" id="stopAllSounds">Stop all</button>
+      <label class="muted small">Master <input type="range" id="masterVol" min="0" max="1" step="0.01" value="0.8" /></label>
+    </div>
+  </aside>
+
+  <aside class="panel glass" id="musicPanel">
+    <div class="panel-head"><h3>Music</h3><button class="icon-btn close">✕</button></div>
+    <p class="muted">Paste a YouTube or Spotify link (video, playlist, album).</p>
+    <form id="musicForm" class="row">
+      <input id="musicInput" type="url" placeholder="https://www.youtube.com/watch?v=…" />
+      <button class="btn primary small" type="submit">Load</button>
+    </form>
+    <div class="presets" id="musicPresets"></div>
+    <div id="musicEmbed" class="music-embed"></div>
+  </aside>
+
+  <aside class="panel glass wide" id="themesPanel">
+    <div class="panel-head"><h3>Backgrounds</h3><button class="icon-btn close">✕</button></div>
+    <div id="themeGrid" class="theme-grid"></div>
+    <h4>Custom</h4>
+    <form id="bgUrlForm" class="row">
+      <input id="bgUrlInput" type="url" placeholder="Image URL (https://…)" />
+      <button class="btn primary small" type="submit">Use</button>
+    </form>
+    <label class="btn ghost small upload">Upload image<input type="file" id="bgUpload" accept="image/*" hidden /></label>
+    <label class="muted small">Dim <input type="range" id="dimRange" min="0" max="0.8" step="0.05" value="0.25" /></label>
+  </aside>
+
+  <aside class="panel glass" id="statsPanel">
+    <div class="panel-head"><h3>Your focus</h3><button class="icon-btn close">✕</button></div>
+    <div class="stats">
+      <div class="stat"><b id="statToday">0m</b><small>Today</small></div>
+      <div class="stat"><b id="statSessions">0</b><small>Sessions today</small></div>
+      <div class="stat"><b id="statTotal">0h</b><small>All time</small></div>
+      <div class="stat"><b id="statStreak">0</b><small>Day streak</small></div>
+    </div>
+    <h4>Last 7 days</h4>
+    <div class="chart" id="weekChart"></div>
+    <button class="link-btn danger" id="resetStats">Reset stats</button>
+  </aside>
+
+  <aside class="panel glass" id="settingsPanel">
+    <div class="panel-head"><h3>Settings</h3><button class="icon-btn close">✕</button></div>
+    <label class="field">Your name <input id="nameInput" type="text" maxlength="30" placeholder="Friend" /></label>
+    <div class="grid3">
+      <label class="field">Focus <input id="setFocus" type="number" min="1" max="180" /> min</label>
+      <label class="field">Short <input id="setShort" type="number" min="1" max="60" /> min</label>
+      <label class="field">Long <input id="setLong" type="number" min="1" max="90" /> min</label>
+    </div>
+    <label class="field">Long break every <input id="setInterval" type="number" min="1" max="12" /> sessions</label>
+    <label class="check"><input type="checkbox" id="set24h" /> 24-hour clock</label>
+    <label class="check"><input type="checkbox" id="setAutoStart" /> Auto-start next session</label>
+    <label class="check"><input type="checkbox" id="setChime" /> Play chime when timer ends</label>
+    <label class="check"><input type="checkbox" id="setQuote" /> Show daily quote</label>
+    <label class="check"><input type="checkbox" id="setNotify" /> Browser notifications</label>
+    <p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> close</p>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
