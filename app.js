@@ -1558,6 +1558,7 @@
       yaView.src = url || YT_HOME;
       yaView.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write";
       yaView.setAttribute("allowfullscreen", "");
+      yaView.setAttribute("allowtransparency", "true");
       yaView.loadURL = (u) => { yaView.src = u; };
       yaView.reload = () => { yaView.src = yaView.src; };
       $("#yaTitle").textContent = "YouTube"; $("#yaPillTitle").textContent = "YouTube";
@@ -1591,6 +1592,7 @@
   }
   function closeYtApp() {
     clearInterval(yaPoll);
+    if (typeof barBackToOwn === "function") barBackToOwn();
     yaView?.remove(); yaView = null;
     $("#ytApp").classList.add("hidden"); $("#ytApp").classList.remove("ya-min", "ya-max");
     $("#yaPill").classList.add("hidden");
@@ -1601,12 +1603,13 @@
     if (a === "close") closeYtApp();
     else if (a === "min") minimiseYtApp();
     else if (a === "max") $("#ytApp").classList.toggle("ya-max");
-    else if (a === "back") yaView?.canGoBack?.() && yaView.goBack();
-    else if (a === "fwd") yaView?.canGoForward?.() && yaView.goForward();
+    else if (a === "back") isDesktop ? (yaView?.canGoBack?.() && yaView.goBack()) : ytwCmd("back");
+    else if (a === "fwd") isDesktop ? (yaView?.canGoForward?.() && yaView.goForward()) : ytwCmd("fwd");
     else if (a === "reload") yaView?.reload?.();
     else if (a === "home") yaView?.loadURL?.(YT_HOME);
   });
   $("#yaPlay").addEventListener("click", async () => {
+    if (!isDesktop) { ytwCmd("toggle"); return; }
     await yaExec(`(() => { const v = document.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); })()`);
     setTimeout(yaUpdatePill, 150);
   });
@@ -1633,14 +1636,73 @@
     ytWin.focus();
     if (!store.get("ytPasteTip")) { store.set("ytPasteTip", true); setTimeout(() => toast("Tip: on YouTube press Share → Copy, then press Ctrl+V here to play it in focuspace"), 1200); }
   }
-  // the helper tells us when a video is clicked inside the real YouTube: play it in the bar, shrink YouTube to the pill
+  // ----- bridge: the YouTube window (via the helper) ↔ the mini player bar -----
+  let barSrc = "own"; // "own" = focuspace's own player, "ytw" = the YouTube window
+  let ytw = null;     // last state reported by YouTube
+  let ytwDismissed = null;
+  const ytwCmd = (cmd, value) => $("#yaView")?.contentWindow?.postMessage({ type: "focuspace-yt-cmd", cmd, value }, "https://www.youtube.com");
+  function barShowYtw(st) {
+    const pl = $("#player");
+    if (barSrc !== "ytw") {
+      barSrc = "ytw";
+      if (ytReady() && [1, 3].includes(ytPlayer.getPlayerState?.())) ytPlayer.pauseVideo(); // one thing at a time
+    }
+    pl.dataset.kind = "youtube"; pl.dataset.src = "ytw";
+    pl.classList.remove("hidden"); pl.classList.add("min");
+    pl.classList.toggle("is-playing", !st.paused && !st.ended);
+    pl.classList.toggle("muted", !!st.muted || st.volume === 0);
+    $("#playerTitle").textContent = st.title || "YouTube";
+    $("#pbSub").textContent = st.channel || "YouTube";
+    if ($("#pbArt").dataset.v !== st.v) { $("#pbArt").dataset.v = st.v; setArt(`https://i.ytimg.com/vi/${st.v}/mqdefault.jpg`, "youtube"); }
+    if (document.activeElement !== $("#pbVol")) $("#pbVol").value = st.muted ? 0 : st.volume;
+    document.body.classList.add("has-music");
+    $('[data-panel="musicPanel"]')?.classList.add("playing");
+    $("#yaPillTitle").textContent = st.title || "YouTube";
+    $("#yaPill").classList.toggle("is-playing", !st.paused && !st.ended);
+  }
+  function barBackToOwn() {
+    if (barSrc !== "ytw") return;
+    barSrc = "own"; ytw = null; delete $("#player").dataset.src; delete $("#pbArt").dataset.v;
+    const url = store.get("music");
+    if (url && ytPlayer) { // put the bar back to focuspace's own song (paused)
+      const h = history.find((x) => x.url === url);
+      $("#playerTitle").textContent = h ? h.title : "Now playing";
+      $("#pbSub").textContent = "YouTube";
+      const id = ytId(url); setArt(id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null, $("#player").dataset.kind);
+      $("#player").classList.remove("is-playing");
+    } else {
+      $("#player").classList.add("hidden"); document.body.classList.remove("has-music");
+      $('[data-panel="musicPanel"]')?.classList.remove("playing");
+    }
+  }
   window.addEventListener("message", (e) => {
-    if (!/^https:\/\/(www|m|music)\.youtube\.com$/.test(e.origin)) return;
-    const d = e.data; if (!d || d.type !== "focuspace-yt-play" || !/^[\w-]{11}$/.test(d.v || "")) return;
-    const url = `https://www.youtube.com/watch?v=${d.v}` + (d.list && /^[\w-]+$/.test(d.list) ? `&list=${d.list}` : "");
-    loadMusic(url, true, d.title || null);
-    minimiseYtApp();
+    if (e.origin !== "https://www.youtube.com" || !e.data) return;
+    const d = e.data;
+    if (d.type === "focuspace-yt-started") {
+      // a video started in the YouTube window: tuck the window away, the bar takes over
+      if (!$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) setTimeout(minimiseYtApp, 900);
+    } else if (d.type === "focuspace-yt-state") {
+      if (d.has && ytwDismissed === d.v && (d.paused || d.ended)) return; // you closed it from the bar
+      if (d.has) { ytwDismissed = null; ytw = d; barShowYtw(d); }
+      else if (barSrc === "ytw") { ytw = null; barBackToOwn(); }
+    }
   });
+  // the bar's buttons control the YouTube window while it's the one playing
+  $("#player").addEventListener("click", (e) => {
+    if (barSrc !== "ytw") return;
+    const b = e.target.closest("#pbPlay, #pbPrev, #pbNext, #playerClose, #pbVolBtn, #pbCenter, #pbQueue"); if (!b) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (b.id === "pbPlay") ytwCmd("toggle");
+    else if (b.id === "pbPrev") ytwCmd("prev");
+    else if (b.id === "pbNext") ytwCmd("next");
+    else if (b.id === "pbVolBtn") ytwCmd("volume", ytw && !ytw.muted && ytw.volume ? 0 : (lastVol || 60));
+    else if (b.id === "playerClose") { ytwDismissed = ytw?.v || null; ytwCmd("pause"); barBackToOwn(); }
+    else openYtApp(); // title / queue: bring the YouTube window back
+  }, true);
+  $("#pbVol").addEventListener("input", (e) => { if (barSrc === "ytw") { e.stopImmediatePropagation(); ytwCmd("volume", +e.target.value); } }, true);
+  // starting focuspace's own music pauses the YouTube window
+  const _loadMusic = loadMusic;
+  loadMusic = function (...args) { if (barSrc === "ytw") { ytwCmd("pause"); barSrc = "own"; delete $("#player").dataset.src; delete $("#pbArt").dataset.v; } return _loadMusic.apply(this, args); };
   $("#pwOpenYt")?.addEventListener("click", () => openYouTubeWindow($("#pwQ").value.trim() ? `https://www.youtube.com/results?search_query=${encodeURIComponent($("#pwQ").value.trim())}` : undefined));
   // paste any YouTube / Spotify / Apple Music link anywhere (outside a text box) to play it
   document.addEventListener("paste", (e) => {

@@ -1179,7 +1179,7 @@ body.has-music .ya-pill { bottom: 88px; }
 body.is-desktop .desktop-only { display: grid !important; }
 #ytAppBtn:hover { color: #ff4d6d; }
 /* extension mode: the frame can't be remote-controlled, so hide those buttons */
-body.yt-ext .ya-nav [data-act="back"], body.yt-ext .ya-nav [data-act="fwd"], body.yt-ext #yaPlay { display: none !important; }
+
 .ya-body iframe#yaView { width: 100%; height: 100%; border: 0; display: block; background: #0f0f0f; }
 
 /* ---- video backgrounds (loops) ---- */
@@ -1258,3 +1258,27 @@ body.brand-open .brand { background: rgba(255,255,255,.1); }
 /* ambient keeps the name hidden until you hover there */
 body[data-view="ambient"] .brand-wrap:hover .brand, body[data-view="ambient"].brand-open .brand { opacity: 1; }
 body[data-view="ambient"] .brand-wrap { opacity: 1; }
+
+/* ---- YouTube window: glass look (no browser chrome) ---- */
+.ytapp {
+  background: rgba(18,18,24,.42); border: 1px solid rgba(255,255,255,.14); border-radius: 24px;
+  backdrop-filter: blur(42px) saturate(1.5); -webkit-backdrop-filter: blur(42px) saturate(1.5);
+  box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+  color-scheme: dark;
+}
+.ya-bar.glassbar { height: 52px; padding: 0 10px 0 16px; gap: 10px; background: transparent; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ya-id { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; font-size: 13.5px; font-weight: 600; }
+.ya-id #yaTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ya-nav { order: -1; }
+.ya-win { display: flex; gap: 4px; }
+.ya-win button { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: rgba(255,255,255,.75); background: rgba(255,255,255,.06); transition: background .2s, color .2s, transform .25s var(--spring); }
+.ya-win button:hover { background: rgba(255,255,255,.14); color: #fff; transform: scale(1.06); }
+.ya-win button[data-act="close"]:hover { background: rgba(255,70,90,.35); }
+.ya-win .ic { width: 15px; height: 15px; }
+.ya-body { background: transparent; }
+.ya-body iframe#yaView { background: transparent; color-scheme: dark; border-radius: 0 0 23px 23px; }
+/* the pill's play button works through the helper now */
+body.yt-ext #yaPlay { display: grid !important; }
+/* bar shows the YouTube window's song */
+#player[data-src="ytw"] .pb-art::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 14px; height: 10px; border-radius: 3px; background: #ff0033 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6v12l9-6z' fill='white'/%3E%3C/svg%3E") center/8px no-repeat; }
+#player[data-src="ytw"] .pb-art { position: relative; overflow: visible; }

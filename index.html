@@ -122,16 +122,19 @@
 </div>
 <div class="pqueue glass hidden" id="pQueue"></div>
 </div><div aria-label="YouTube" class="ytapp hidden" id="ytApp">
-<div class="ya-bar">
-<div class="pw-dots ya-dots"><i data-act="close" title="Close YouTube"></i><i data-act="min" title="Minimise (keeps playing)"></i><i data-act="max" title="Bigger / smaller"></i></div>
+<div class="ya-bar glassbar">
+<div class="ya-id"><span class="ya-yt"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></span><span id="yaTitle">YouTube</span></div>
 <div class="ya-nav">
 <button aria-label="Back" data-act="back" title="Back"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg></button>
 <button aria-label="Forward" data-act="fwd" title="Forward"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg></button>
-<button aria-label="Reload" data-act="reload" title="Reload"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4.2h-4.2"></path></svg></button>
 <button aria-label="YouTube home" data-act="home" title="YouTube home"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5V19a1 1 0 01-1 1h-4.5v-5.5h-5V20H5a1 1 0 01-1-1z"></path></svg></button>
+<button aria-label="Reload" data-act="reload" title="Reload"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4.2h-4.2"></path></svg></button>
 </div>
-<div class="pw-tab ya-tab"><img alt="" src="favicon.svg"/><span id="yaTitle">YouTube</span></div>
-<button class="pw-open" data-act="min">Minimise</button>
+<div class="ya-win">
+<button aria-label="Minimise" data-act="min" title="Minimise (keeps playing)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 12h12"></path></svg></button>
+<button aria-label="Bigger or smaller" data-act="max" title="Bigger / smaller"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"></path></svg></button>
+<button aria-label="Close YouTube" data-act="close" title="Close YouTube"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
 </div>
 <div class="ya-body" id="yaBody"></div>
 </div>
