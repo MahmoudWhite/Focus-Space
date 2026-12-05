@@ -35,8 +35,21 @@
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
+    timerStyle: "default", font: "system", alarmVol: 0.7, currentTag: "",
+    modeCfg: {
+      focus: { sound: "airplane", auto: false },
+      short: { sound: "marimba", auto: false },
+      long:  { sound: "train", auto: false },
+    },
+    tagList: null,
   };
   const settings = Object.assign({}, defaults, store.get("settings", {}));
+  settings.modeCfg = Object.assign({}, defaults.modeCfg, settings.modeCfg || {});
+  if (!Array.isArray(settings.tagList)) { // migrate old comma-separated tags
+    const palette = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a"];
+    settings.tagList = (settings.tags || "").split(",").map((t) => t.trim()).filter(Boolean)
+      .map((name, i) => ({ name, color: palette[i % palette.length] }));
+  }
   const saveSettings = () => store.set("settings", settings);
 
   // ---------- clock & greeting ----------
@@ -122,29 +135,76 @@
     return ctx;
   };
 
-  function chime() {
-    if (!settings.chime) return;
-    const ac = getCtx();
-    const t0 = ac.currentTime;
-    [523.25, 659.25, 783.99].forEach((f, i) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.type = "sine";
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0, t0 + i * 0.18);
-      g.gain.linearRampToValueAtTime(0.25, t0 + i * 0.18 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.18 + 1.4);
-      o.connect(g).connect(ac.destination);
-      o.start(t0 + i * 0.18);
-      o.stop(t0 + i * 0.18 + 1.5);
-    });
+  // ---------- end-of-session sounds (all generated live, no audio files) ----------
+  const endSounds = {
+    none:     { name: "None" },
+    airplane: { name: "Airplane chime" },
+    train:    { name: "Train station" },
+    marimba:  { name: "Marimba" },
+    bell:     { name: "Temple bell" },
+    bowl:     { name: "Singing bowl" },
+    gong:     { name: "Gong" },
+    harp:     { name: "Harp" },
+    chime:    { name: "Soft chime" },
+    birds:    { name: "Birdsong" },
+    digital:  { name: "Digital beep" },
+    kitchen:  { name: "Kitchen timer" },
+  };
+  function playSound(name, vol = settings.alarmVol) {
+    if (!name || name === "none" || vol <= 0) return;
+    const ac = getCtx(), t0 = ac.currentTime + 0.05;
+    const out = ac.createGain(); out.gain.value = vol;
+    // a little room reverb (feedback delay) for warmth
+    const dly = ac.createDelay(); dly.delayTime.value = 0.12;
+    const fb = ac.createGain(); fb.gain.value = 0.28;
+    const wet = ac.createGain(); wet.gain.value = 0.35;
+    out.connect(ac.destination); out.connect(dly); dly.connect(fb).connect(dly); dly.connect(wet).connect(ac.destination);
+    const note = (f, t, dur, { type = "sine", gain = 0.3, attack = 0.005, partials = [[1, 1]], bend = 0 } = {}) => {
+      partials.forEach(([ratio, amp]) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.setValueAtTime(f * ratio, t);
+        if (bend) o.frequency.exponentialRampToValueAtTime(f * ratio * bend, t + dur);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * amp, t + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
+      });
+    };
+    const N = (n) => 440 * Math.pow(2, (n - 69) / 12); // midi → Hz
+    switch (name) {
+      case "airplane": // classic two-tone cabin "bing–bong"
+        note(N(82), t0, 2.2, { partials: [[1, 1], [2, .25], [3, .08]], gain: .32 });
+        note(N(78), t0 + .7, 2.6, { partials: [[1, 1], [2, .25], [3, .08]], gain: .32 }); break;
+      case "train": // four-note station announcement jingle
+        [72, 76, 79, 84].forEach((n, i) => note(N(n), t0 + i * .32, 1.6, { partials: [[1, 1], [4, .2], [10, .05]], gain: .26 }));
+        note(N(60), t0 + 1.28, 2.4, { partials: [[1, .6], [2, .3]], gain: .18 }); break;
+      case "marimba":
+        [[76, 0], [79, .16], [84, .32], [79, .5], [88, .66]].forEach(([n, d]) => note(N(n), t0 + d, .9, { partials: [[1, 1], [4, .35], [9.2, .08]], gain: .3 })); break;
+      case "bell":
+        note(N(57), t0, 5, { partials: [[.5, .5], [1, 1], [1.19, .6], [1.56, .45], [2, .35], [2.51, .2], [3.01, .1]], gain: .22 }); break;
+      case "bowl":
+        note(528, t0, 7, { partials: [[1, 1], [1.004, .9], [2.71, .25], [5.4, .08]], gain: .2, attack: .08 }); break;
+      case "gong":
+        note(98, t0, 7, { partials: [[1, 1], [1.48, .6], [2.11, .5], [2.83, .35], [3.9, .2]], gain: .26, attack: .03, bend: .985 }); break;
+      case "harp":
+        [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84].forEach((n, i) => note(N(n), t0 + i * .07, 2.2, { type: "triangle", gain: .16 })); break;
+      case "chime":
+        [523.25, 659.25, 783.99].forEach((f, i) => note(f, t0 + i * .18, 1.5, { gain: .25 })); break;
+      case "birds":
+        for (let i = 0; i < 9; i++) { const b = 2600 + Math.random() * 1800, t = t0 + i * .14 + (i > 4 ? .4 : 0); note(b, t, .1, { gain: .14, bend: 1.35 }); } break;
+      case "digital":
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) note(1046, t0 + r * .9 + i * .14, .08, { type: "square", gain: .08, attack: .002 }); break;
+      case "kitchen":
+        for (let i = 0; i < 22; i++) note(2900, t0 + i * .06, .05, { type: "triangle", gain: .12, attack: .002 }); break;
+    }
   }
+  function playEnd(mode) { playSound(settings.modeCfg[mode]?.sound); }
 
   // ---------- stats ----------
   const stats = Object.assign({ days: {}, totalSec: 0, history: [] }, store.get("stats", {}));
   stats.history = stats.history || [];
   const saveStats = () => store.set("stats", stats);
-  const currentTag = () => $("#tagSelect")?.value || "None";
+  const currentTag = () => settings.currentTag || "None";
+  const tagColor = (name) => settings.tagList.find((t) => t.name === name)?.color || "rgba(255,255,255,.5)";
   function addFocusSeconds(sec) {
     const k = todayKey();
     stats.days[k] = stats.days[k] || { sec: 0, sessions: 0 };
@@ -205,13 +265,13 @@
     const entries = Object.entries(byTag).filter(([, v]) => v >= 30).sort((a, b) => b[1] - a[1]);
     const tmax = Math.max(1, ...entries.map((e) => e[1]));
     $("#tagStats").innerHTML = entries.length ? entries.map(([k, v]) => `
-      <div class="tag-row"><span>${escapeHtml(k)}</span><div class="track"><div class="fill" style="width:${(v / tmax) * 100}%"></div></div><span>${fmtMin(v)}</span></div>`).join("")
+      <div class="tag-row"><span><i class="kind-dot" style="background:${tagColor(k)}"></i> ${escapeHtml(k)}</span><div class="track"><div class="fill" style="width:${(v / tmax) * 100}%;background:${tagColor(k)}"></div></div><span>${fmtMin(v)}</span></div>`).join("")
       : `<p class="muted small">No tagged focus time yet.</p>`;
 
     $("#history").innerHTML = stats.history.length ? stats.history.slice(0, 15).map((h) => {
       const d = new Date(h.t);
       const when = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-      return `<li><span><span class="tag-chip">${escapeHtml(h.tag)}</span>${escapeHtml(h.text || "Focus session")}</span><em>${fmtMin(h.sec)} · ${when}</em></li>`;
+      return `<li><span><span class="tag-chip" style="--tag:${tagColor(h.tag)}">${escapeHtml(h.tag)}</span>${escapeHtml(h.text || "Focus session")}</span><em>${fmtMin(h.sec)} · ${when}</em></li>`;
     }).join("") : `<li class="muted small">Finish a focus session to see it here.</li>`;
   }
   $("#resetStats").addEventListener("click", () => {
@@ -229,6 +289,7 @@
     endAt: 0,
     lastTick: 0,
     session: store.get("sessionCount", 1),
+    cycleDone: store.get("cycleDone", 0), // focus sessions finished since the last long break
     handle: null,
   };
   const modeLabels = { focus: "Focus", short: "Short break", long: "Long break" };
@@ -236,20 +297,64 @@
 
   function durationFor(mode) { return settings[mode] * 60; }
 
+  // --- visual timer styles ---
+  const C_GAUGE = 2 * Math.PI * 54, C_PIE = 2 * Math.PI * 28, DOTS = 60;
+  $("#gaugeArc").style.strokeDasharray = C_GAUGE;
+  $("#pieArc").style.strokeDasharray = `${C_PIE} ${C_PIE}`;
+  $("#tvDots").innerHTML = Array.from({ length: DOTS }, () => "<i></i>").join("");
+  $("#tvFlip").innerHTML = `<span class="fd"><b></b></span><span class="fd"><b></b></span><span class="fcolon">:</span><span class="fd"><b></b></span><span class="fd"><b></b></span>`;
+  let lastFlip = "";
+  function renderVisual(text, frac) {
+    const st = settings.timerStyle;
+    if (st === "gauge") $("#gaugeArc").style.strokeDashoffset = C_GAUGE * (1 - frac);
+    else if (st === "pie") $("#pieArc").style.strokeDasharray = `${C_PIE * frac} ${C_PIE}`;
+    else if (st === "dots") {
+      const lit = Math.ceil(frac * DOTS);
+      $$("#tvDots i").forEach((d, i) => d.classList.toggle("on", i < lit));
+    } else if (st === "flip") {
+      const digits = text.replace(":", "");
+      if (digits.length === 4 && digits !== lastFlip) {
+        $$("#tvFlip .fd").forEach((el, i) => {
+          if (lastFlip[i] === digits[i]) return;
+          const b = $("b", el); b.textContent = digits[i];
+          el.classList.remove("flip"); void el.offsetWidth; el.classList.add("flip");
+        });
+        lastFlip = digits;
+      }
+    }
+  }
+  function applyTimerStyle() {
+    document.body.dataset.tstyle = settings.timerStyle;
+    lastFlip = "";
+    renderTimer();
+  }
+
+  function renderSessionDots() {
+    const n = settings.interval, done = Math.min(timer.cycleDone, n);
+    $("#sessionDots").innerHTML = Array.from({ length: n }, (_, i) =>
+      `<i class="${i < done ? "done" : ""} ${i === done && timer.mode === "focus" ? "current" : ""}"></i>`).join("") +
+      `<span>${done}/${n}</span>`;
+  }
+
   function renderTimer() {
     const r = Math.max(0, Math.ceil(timer.remaining));
-    const text = `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
+    const text = r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
+    const frac = timer.total ? Math.max(0, timer.remaining) / timer.total : 1;
     $("#time").textContent = text;
-    $("#progressBar").style.width = `${(1 - timer.remaining / timer.total) * 100}%`;
+    $("#progressBar").style.width = `${(1 - frac) * 100}%`;
+    renderVisual(text, frac);
     $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start";
     $("#startBtn").classList.toggle("is-running", timer.running);
-    $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
+    $$(".modes .mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
+    document.body.dataset.mode = timer.mode;
     placeThumb($(".modes"));
     updateIsland(text);
-    $("#sessionInfo").textContent = `Session ${timer.session} of ${settings.interval} · ${modeMsgs[timer.mode]}`;
-    document.title = timer.running || timer.remaining < timer.total
-      ? `${text} · ${modeLabels[timer.mode]}`
-      : "Focus Space";
+    renderSessionDots();
+    const n = settings.interval;
+    $("#sessionInfo").textContent = timer.mode === "focus"
+      ? `Session ${Math.min(timer.cycleDone + 1, n)} of ${n} · ${modeMsgs.focus}`
+      : modeMsgs[timer.mode];
+    document.title = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "Focus Space";
   }
 
   function updateIsland(text) {
@@ -260,7 +365,8 @@
     isl.classList.toggle("running", timer.running);
     isl.classList.toggle("paused", !timer.running);
     if (text) $("#islandTime").textContent = text;
-    $("#islandMode").textContent = modeLabels[timer.mode];
+    $("#islandMode").textContent = modeLabels[timer.mode] + (timer.mode === "focus" && settings.currentTag ? ` · ${settings.currentTag}` : "");
+    isl.style.setProperty("--tag", settings.currentTag ? tagColor(settings.currentTag) : "var(--ui)");
   }
 
   function setMode(mode, autostart = false) {
@@ -306,42 +412,36 @@
       try { new Notification(title, { body }); } catch {}
     }
   }
+  const saveCycle = () => { store.set("cycleDone", timer.cycleDone); store.set("sessionCount", timer.session); };
 
-  function complete() {
+  function complete(skipped = false) {
     timer.running = false;
     clearInterval(timer.handle);
-    chime();
+    if (!skipped) playEnd(timer.mode);
     let next;
     if (timer.mode === "focus") {
-      addSession();
+      if (!skipped) addSession();
       logSession(timer.total - Math.max(0, timer.remaining));
-      next = timer.session % settings.interval === 0 ? "long" : "short";
-      toast(next === "long" ? "Session done! Time for a long break 🌿" : "Session done! Take a short break ☕");
-      notify("Focus session complete", "Time for a break.");
+      timer.cycleDone += 1;
+      next = timer.cycleDone >= settings.interval ? "long" : "short";
+      if (!skipped) {
+        toast(next === "long" ? "Cycle complete! Time for a long break 🌿" : "Session done! Take a short break ☕");
+        notify("Focus session complete", next === "long" ? "Time for a long break." : "Time for a short break.");
+      }
     } else {
+      if (timer.mode === "long") timer.cycleDone = 0;
       timer.session += 1;
-      store.set("sessionCount", timer.session);
       next = "focus";
-      toast("Break over. Back to focus ✨");
-      notify("Break is over", "Ready for the next session?");
+      if (!skipped) { toast("Break over. Back to focus ✨"); notify("Break is over", "Ready for the next session?"); }
     }
-    saveStats();
-    renderStats();
-    setMode(next, settings.autoStart);
+    saveCycle(); saveStats(); renderStats();
+    setMode(next, !!settings.modeCfg[next]?.auto);
   }
 
   $("#startBtn").addEventListener("click", () => (timer.running ? stopTimer() : startTimer()));
   $("#resetBtn").addEventListener("click", () => setMode(timer.mode));
-  $("#skipBtn").addEventListener("click", () => {
-    stopTimer();
-    if (timer.mode === "focus") {
-      // count a skipped focus session only in history, not as a completed session
-      logSession(timer.total - timer.remaining);
-      renderStats();
-      setMode(timer.session % settings.interval === 0 ? "long" : "short");
-    } else { timer.remaining = 0; complete(); }
-  });
-  $$(".mode").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  $("#skipBtn").addEventListener("click", () => { stopTimer(); complete(true); });
+  $$(".modes .mode").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
   // quick add minutes
   $$(".quick-add button").forEach((b) => b.addEventListener("click", () => {
@@ -352,33 +452,83 @@
     renderTimer();
   }));
 
-  // working on + tags
+  // working on
   $("#workingOn").value = store.get("workingOn", "");
   $("#workingOn").addEventListener("input", (e) => store.set("workingOn", e.target.value));
-  function renderTags() {
-    const list = ["None", ...settings.tags.split(",").map((s) => s.trim()).filter(Boolean)];
-    const saved = store.get("tag", "None");
-    $("#tagSelect").innerHTML = list.map((t) => `<option ${t === saved ? "selected" : ""}>${escapeHtml(t)}</option>`).join("");
-  }
-  $("#tagSelect").addEventListener("change", (e) => store.set("tag", e.target.value));
-  renderTags();
-  renderTimer();
 
-  // ---------- tasks ----------
-  let tasks = store.get("tasks", []);
+  // --- coloured tags ---
+  function renderTagPill() {
+    const t = settings.currentTag;
+    $("#tagPillName").textContent = t || "Add a tag";
+    $("#tagPill").classList.toggle("empty", !t);
+    $("#tagPill").style.setProperty("--tag", t ? tagColor(t) : "rgba(255,255,255,.35)");
+    $("#tagMenu").innerHTML =
+      settings.tagList.map((tg) => `<button data-tag="${escapeHtml(tg.name)}" class="${tg.name === t ? "on" : ""}"><i style="background:${tg.color}"></i>${escapeHtml(tg.name)}${tg.name === t ? icon("check", "solid") : ""}</button>`).join("") +
+      `<button data-tag="" class="${!t ? "on" : ""}"><i class="none"></i>No tag</button><hr /><button data-act="manage">${icon("tag")}Edit tags…</button>`;
+    updateIsland();
+  }
+  $("#tagPill").addEventListener("click", (e) => { e.stopPropagation(); $("#tagMenu").classList.toggle("hidden"); });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#tagMenu")) $("#tagMenu").classList.add("hidden"); });
+  $("#tagMenu").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $("#tagMenu").classList.add("hidden");
+    if (b.dataset.act === "manage") { openPanel("settingsPanel"); setTimeout(() => $("#tagSettings").scrollIntoView({ behavior: "smooth" }), 250); return; }
+    settings.currentTag = b.dataset.tag; saveSettings(); renderTagPill();
+  });
+  renderTagPill();
+  applyTimerStyle();
+
+  // ---------- tasks (with subtasks + links) ----------
+  let tasks = store.get("tasks", []).map((t) => ({ subs: [], link: "", open: true, ...t }));
   const saveTasks = () => store.set("tasks", tasks);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const URL_RE = /(https?:\/\/[^\s]+)/i;
+  const hostOf = (l) => { try { return new URL(l).hostname.replace(/^www\./, ""); } catch { return l; } };
+  let linkEditing = null;
+
+  // "Read chapter 3 https://site.com" → text + link
+  function splitLink(text) {
+    const m = text.match(URL_RE);
+    if (!m) return { text, link: "" };
+    const rest = text.replace(m[0], "").replace(/\s{2,}/g, " ").trim();
+    return { text: rest || hostOf(m[0]), link: m[0] };
+  }
 
   function renderTasks() {
     const list = $("#taskList");
     if (!tasks.length) {
-      list.innerHTML = `<li class="empty">No tasks yet. Add one above.</li>`;
+      list.innerHTML = `<li class="empty">No tasks yet. Add one above.<br><span class="small">Tip: paste a link in a task to attach it.</span></li>`;
     } else {
-      list.innerHTML = tasks.map((t) => `
-        <li class="task ${t.done ? "done" : ""}" draggable="true" data-id="${t.id}">
-          <input type="checkbox" ${t.done ? "checked" : ""} />
-          <span>${escapeHtml(t.text)}</span>
-          <button class="del" title="Delete">✕</button>
-        </li>`).join("");
+      list.innerHTML = tasks.map((t) => {
+        const doneSubs = t.subs.filter((s) => s.done).length;
+        return `
+        <li class="task ${t.done ? "done" : ""} ${t.open ? "open" : ""}" data-id="${t.id}">
+          <div class="task-row" draggable="true">
+            <span class="grip" title="Drag to reorder">${icon("dotssixvertical")}</span>
+            <input type="checkbox" data-act="done" ${t.done ? "checked" : ""} aria-label="Done" />
+            <div class="task-main">
+              <span class="task-text" data-act="edit" title="Double-click to edit">${escapeHtml(t.text)}</span>
+              ${(t.link || t.subs.length) ? `<div class="task-meta">
+                ${t.link ? `<a class="link-chip" href="${escapeHtml(t.link)}" target="_blank" rel="noopener">${icon("link")}<span>${escapeHtml(hostOf(t.link))}</span></a>` : ""}
+                ${t.subs.length ? `<button class="sub-count" data-act="toggle">${icon("caretright", "caret")}${doneSubs}/${t.subs.length}</button>` : ""}
+              </div>` : ""}
+              ${linkEditing === t.id ? `<form class="link-form" data-act="linkform"><input type="text" inputmode="url" placeholder="https://…" value="${escapeHtml(t.link)}" /><button class="btn primary small">Save</button>${t.link ? `<button type="button" class="link-btn" data-act="unlink">Remove</button>` : ""}</form>` : ""}
+            </div>
+            <div class="task-actions">
+              <button data-act="addsub" title="Add subtask">${icon("plus")}</button>
+              <button data-act="link" title="${t.link ? "Edit link" : "Add link"}">${icon("link")}</button>
+              <button data-act="del" title="Delete">${icon("trash")}</button>
+            </div>
+          </div>
+          ${t.open && (t.subs.length || t.adding) ? `<ul class="subtasks">
+            ${t.subs.map((st) => `<li class="sub ${st.done ? "done" : ""}" data-sid="${st.id}">
+              <input type="checkbox" data-act="subdone" ${st.done ? "checked" : ""} aria-label="Done" />
+              <span data-act="subedit">${escapeHtml(st.text)}</span>
+              <button data-act="subdel" title="Delete">${icon("x")}</button></li>`).join("")}
+            <li class="sub-add"><form data-act="subform"><input type="text" placeholder="Add a subtask…" maxlength="120" /></form></li>
+          </ul>` : ""}
+        </li>`;
+      }).join("");
     }
     const left = tasks.filter((t) => !t.done).length;
     $("#taskCount").textContent = `${left} of ${tasks.length} left`;
@@ -388,25 +538,66 @@
     e.preventDefault();
     const v = $("#taskInput").value.trim();
     if (!v) return;
-    tasks.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: v, done: false });
+    const { text, link } = splitLink(v);
+    tasks.push({ id: uid(), text, link, done: false, subs: [], open: true });
     $("#taskInput").value = "";
     saveTasks(); renderTasks();
   });
+
   $("#taskList").addEventListener("click", (e) => {
-    const li = e.target.closest(".task");
-    if (!li) return;
+    const el = e.target.closest("[data-act]"); if (!el) return;
+    const li = e.target.closest(".task"); if (!li) return;
     const t = tasks.find((x) => x.id === li.dataset.id);
-    if (e.target.matches("input")) { t.done = e.target.checked; }
-    else if (e.target.matches(".del")) { tasks = tasks.filter((x) => x !== t); }
-    else if (e.target.matches("span")) {
-      const text = prompt("Edit task", t.text);
-      if (text && text.trim()) t.text = text.trim();
-    } else return;
+    const act = el.dataset.act;
+    const sid = e.target.closest(".sub")?.dataset.sid;
+    const st = sid && t.subs.find((x) => x.id === sid);
+    if (act === "done") { t.done = el.checked; if (t.done) t.subs.forEach((x) => (x.done = true)); }
+    else if (act === "del") tasks = tasks.filter((x) => x !== t);
+    else if (act === "toggle") t.open = !t.open;
+    else if (act === "addsub") { t.open = true; t.adding = true; saveTasks(); renderTasks(); $(`.task[data-id="${t.id}"] .sub-add input`)?.focus(); return; }
+    else if (act === "link") { linkEditing = linkEditing === t.id ? null : t.id; renderTasks(); $(`.task[data-id="${t.id}"] .link-form input`)?.focus(); return; }
+    else if (act === "unlink") { t.link = ""; linkEditing = null; }
+    else if (act === "subdone") { st.done = el.checked; t.done = t.subs.length > 0 && t.subs.every((x) => x.done); }
+    else if (act === "subdel") t.subs = t.subs.filter((x) => x !== st);
+    else return;
     saveTasks(); renderTasks();
   });
-  $("#clearDone").addEventListener("click", () => { tasks = tasks.filter((t) => !t.done); saveTasks(); renderTasks(); });
+  $("#taskList").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const li = e.target.closest(".task"); const t = tasks.find((x) => x.id === li.dataset.id);
+    const input = $("input", e.target); const v = input.value.trim();
+    if (e.target.dataset.act === "subform") {
+      if (!v) return;
+      t.subs.push({ id: uid(), text: v, done: false }); t.done = false; t.adding = true;
+      saveTasks(); renderTasks(); $(`.task[data-id="${t.id}"] .sub-add input`)?.focus();
+    } else if (e.target.dataset.act === "linkform") {
+      t.link = v ? (/^https?:\/\//.test(v) ? v : "https://" + v) : "";
+      linkEditing = null; saveTasks(); renderTasks();
+    }
+  });
+  // double-click to edit a task or subtask inline
+  $("#taskList").addEventListener("dblclick", (e) => {
+    const span = e.target.closest('[data-act="edit"], [data-act="subedit"]'); if (!span) return;
+    const li = span.closest(".task"); const t = tasks.find((x) => x.id === li.dataset.id);
+    const st = span.dataset.act === "subedit" ? t.subs.find((x) => x.id === span.closest(".sub").dataset.sid) : null;
+    span.contentEditable = "true"; span.focus();
+    document.getSelection().selectAllChildren(span);
+    const finish = () => {
+      span.contentEditable = "false";
+      const v = span.textContent.trim();
+      if (v) { if (st) st.text = v; else { const sp = splitLink(v); t.text = sp.text; if (sp.link) t.link = sp.link; } }
+      saveTasks(); renderTasks();
+    };
+    span.addEventListener("blur", finish, { once: true });
+    span.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); span.blur(); } if (k.key === "Escape") { span.textContent = st ? st.text : t.text; span.blur(); } });
+  });
+  $("#clearDone").addEventListener("click", () => {
+    tasks = tasks.filter((t) => !t.done);
+    tasks.forEach((t) => (t.subs = t.subs.filter((s) => !s.done)));
+    saveTasks(); renderTasks();
+  });
 
-  // drag to reorder
+  // drag to reorder (top-level tasks)
   let dragId = null;
   $("#taskList").addEventListener("dragstart", (e) => {
     const li = e.target.closest(".task"); if (!li) return;
@@ -416,7 +607,7 @@
   $("#taskList").addEventListener("dragover", (e) => {
     e.preventDefault();
     const over = e.target.closest(".task");
-    if (!over || over.dataset.id === dragId) return;
+    if (!over || !dragId || over.dataset.id === dragId) return;
     const from = tasks.findIndex((t) => t.id === dragId);
     const to = tasks.findIndex((t) => t.id === over.dataset.id);
     const [moved] = tasks.splice(from, 1);
@@ -754,33 +945,131 @@
     }
     return { error: "Paste a YouTube, Spotify or Apple Music link" };
   }
-  function playerHtml(e, autoplay = true) {
-    const src = autoplay ? e.src : e.src.replace("autoplay=1", "autoplay=0");
-    return `<iframe src="${src}" height="${e.h}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>` +
-      (e.kind === "apple" ? `<p class="muted small">Sign in to Apple Music in this browser to hear full songs (otherwise you get previews).</p>` : "") +
-      (e.kind === "youtube" && location.protocol === "file:" ? `<p class="muted small">YouTube won't play when the page is opened as a file. Open it from your live site (GitHub Pages / Render) instead.</p>` : "");
+  // ----- mini player + history -----
+  const kindNames = { youtube: "YouTube", spotify: "Spotify", apple: "Apple Music" };
+  let history = store.get("musicHistory", []);
+  const saveHistory = () => store.set("musicHistory", history.slice(0, 60));
+  $("#playerMin").innerHTML = icon("minus");
+  $("#playerClose").innerHTML = icon("x");
+
+  function guessTitle(url, kind) {
+    try {
+      const u = new URL(url);
+      if (kind === "apple") {
+        const parts = u.pathname.split("/").filter(Boolean); // [cc, type, slug, id]
+        const slug = decodeURIComponent(parts[2] || "");
+        if (slug && !/^\d+$/.test(slug)) return slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        return "Apple Music " + (parts[1] || "");
+      }
+      if (kind === "spotify") return "Spotify " + (u.pathname.split("/")[1] || "");
+      if (kind === "youtube") return u.searchParams.get("list") && !u.searchParams.get("v") ? "YouTube playlist" : "YouTube video";
+    } catch {}
+    return "Music";
   }
-  function loadMusic(url) {
-    const e = embedUrl(url);
-    if (e.error) { toast(e.error); return; }
-    $("#musicEmbed").innerHTML = playerHtml(e);
-    store.set("music", url);
+  async function fetchTitle(url, kind) {
+    const endpoints = {
+      youtube: `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`,
+      spotify: `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
+    };
+    if (!endpoints[kind]) return null;
+    try {
+      const r = await fetch(endpoints[kind]);
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j.title ? (j.author_name && kind === "youtube" ? `${j.title}` : j.title) : null;
+    } catch { return null; }
+  }
+  function addToHistory(url, kind) {
+    const old = history.find((h) => h.url === url);
+    history = history.filter((h) => h.url !== url);
+    const item = old || { url, kind, title: guessTitle(url, kind), fav: false };
+    item.t = Date.now(); item.plays = (item.plays || 0) + 1;
+    history.unshift(item);
+    saveHistory(); renderHistory();
+    if (!old || /^(YouTube|Spotify) (video|playlist|track|album|playlist|episode|show|artist)$/.test(item.title)) {
+      fetchTitle(url, kind).then((title) => {
+        if (title) { item.title = title; saveHistory(); renderHistory(); if (store.get("music") === url) $("#playerTitle").textContent = title; }
+      });
+    }
+    return item;
+  }
+  const ago = (t) => {
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return "just now"; if (m < 60) return m + "m ago";
+    const h = Math.round(m / 60); if (h < 24) return h + "h ago";
+    const d = Math.round(h / 24); return d === 1 ? "yesterday" : d + "d ago";
+  };
+  function renderHistory() {
+    const list = [...history].sort((a, b) => (b.fav - a.fav) || (b.t - a.t));
+    $("#musicHistory").innerHTML = list.length ? list.map((h) => `
+      <li class="mh ${store.get("music") === h.url && !$("#player").classList.contains("hidden") ? "now" : ""}" data-url="${escapeHtml(h.url)}">
+        <button class="mh-play" data-act="play" title="Play">${icon("play")}</button>
+        <div class="mh-main"><b>${escapeHtml(h.title)}</b><small><span class="kind-dot k-${h.kind}"></span>${kindNames[h.kind] || ""} · ${ago(h.t)}</small></div>
+        <button class="mh-btn ${h.fav ? "on" : ""}" data-act="fav" title="${h.fav ? "Unpin" : "Pin to top"}">${icon("star")}</button>
+        <button class="mh-btn" data-act="del" title="Remove">${icon("trash")}</button>
+      </li>`).join("") : `<li class="empty">Songs, videos and playlists you play show up here.</li>`;
+    $("#historyCount").textContent = history.length ? `${history.length} saved` : "";
+  }
+  $("#musicHistory").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const url = b.closest(".mh").dataset.url; const h = history.find((x) => x.url === url);
+    if (b.dataset.act === "play") loadMusic(url);
+    else if (b.dataset.act === "fav") { h.fav = !h.fav; saveHistory(); renderHistory(); }
+    else if (b.dataset.act === "del") { history = history.filter((x) => x !== h); saveHistory(); renderHistory(); }
+  });
+  $("#clearHistory").addEventListener("click", () => { history = history.filter((h) => h.fav); saveHistory(); renderHistory(); toast("History cleared (pinned items kept)"); });
+
+  // tabs inside the music panel
+  $("#musicTabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]"); if (!b) return;
+    $$("#musicTabs button").forEach((x) => x.classList.toggle("active", x === b));
+    $$("#musicPanel .tab-pane").forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== b.dataset.tab));
+    placeThumb($("#musicTabs"));
+    if (b.dataset.tab === "history") renderHistory();
+  });
+
+  function showPlayer(e, url, autoplay) {
+    const src = autoplay ? e.src : e.src.replace("autoplay=1", "autoplay=0");
+    $("#musicEmbed").innerHTML = `<iframe src="${src}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>` +
+      (e.kind === "youtube" && location.protocol === "file:" ? `<p class="muted small pad">YouTube only plays on your live site, not when the page is opened as a file.</p>` : "");
+    const pl = $("#player");
+    pl.dataset.kind = e.kind;
+    pl.classList.remove("hidden", "min");
+    $("#playerKind").textContent = kindNames[e.kind];
+    $("#playerKind").className = "kind-badge k-" + e.kind;
+    const h = history.find((x) => x.url === url);
+    $("#playerTitle").textContent = h ? h.title : guessTitle(url, e.kind);
+    document.body.classList.add("has-music");
     $('[data-panel="musicPanel"]').classList.add("playing");
   }
-  $("#musicForm").addEventListener("submit", (e) => { e.preventDefault(); loadMusic($("#musicInput").value); });
+  function loadMusic(url, autoplay = true) {
+    const e = embedUrl(url);
+    if (e.error) { toast(e.error); return; }
+    addToHistory(url, e.kind);
+    store.set("music", url);
+    showPlayer(e, url, autoplay);
+    renderHistory();
+  }
+  function stopMusic() {
+    $("#musicEmbed").innerHTML = "";
+    $("#player").classList.add("hidden");
+    document.body.classList.remove("has-music");
+    $('[data-panel="musicPanel"]').classList.remove("playing");
+    store.set("music", null);
+    renderHistory();
+  }
+  $("#playerClose").addEventListener("click", stopMusic);
+  $("#playerMin").addEventListener("click", () => $("#player").classList.toggle("min"));
+  $("#musicForm").addEventListener("submit", (e) => { e.preventDefault(); loadMusic($("#musicInput").value); $("#musicInput").value = ""; });
   const presets = [["Lofi beats (live)", "https://www.youtube.com/watch?v=jfKfPfyJRdk"]];
-  $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("") +
-    `<button id="musicStop">Stop music</button>`;
-  $("#musicPresets").addEventListener("click", (e) => {
-    if (e.target.id === "musicStop") { $("#musicEmbed").innerHTML = ""; $('[data-panel="musicPanel"]').classList.remove("playing"); return; }
-    if (e.target.dataset.url) { $("#musicInput").value = e.target.dataset.url; loadMusic(e.target.dataset.url); }
-  });
+  $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("");
+  $("#musicPresets").addEventListener("click", (e) => { if (e.target.dataset.url) loadMusic(e.target.dataset.url); });
   const savedMusic = store.get("music", null);
   if (savedMusic) {
-    $("#musicInput").value = savedMusic;
     const e = embedUrl(savedMusic);
-    if (!e.error) $("#musicEmbed").innerHTML = playerHtml(e, false); // loaded, but waits for you to press play
+    if (!e.error) showPlayer(e, savedMusic, false); // ready, waiting for you to press play
   }
+  renderHistory();
 
   // ---------- backgrounds ----------
   const themes = {
@@ -1119,7 +1408,7 @@
     });
   };
   function onSettingChange(key) {
-    if (key === "tags") renderTags();
+    if (key === "interval") renderTimer();
     if (key === "name" || key === "h24") updateClock();
     if (key === "showQuote") renderQuote();
     if (["focus", "short", "long"].includes(key) && !timer.running && timer.remaining === timer.total) setMode(timer.mode);
@@ -1150,30 +1439,157 @@
   applyAccent();
 
   bind("#nameInput", "name");
-  bind("#setFocus", "focus", "num");
-  bind("#setShort", "short", "num");
-  bind("#setLong", "long", "num");
   bind("#setInterval", "interval", "num");
   bind("#set24h", "h24", "check");
-  bind("#setAutoStart", "autoStart", "check");
-  bind("#setChime", "chime", "check");
   bind("#setQuote", "showQuote", "check");
   bind("#setNotify", "notify", "check");
-  bind("#tagsInput", "tags");
+
+  // --- per-mode settings (Focus / Short break / Long break each have their own) ---
+  let cfgMode = "focus";
+  $("#cfgSound").innerHTML = Object.entries(endSounds).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+  function renderModeCfg() {
+    $$("#modeTabs button").forEach((b) => b.classList.toggle("active", b.dataset.m === cfgMode));
+    placeThumb($("#modeTabs"));
+    $("#cfgMin").value = settings[cfgMode];
+    $("#cfgSound").value = settings.modeCfg[cfgMode].sound;
+    $("#cfgAuto").checked = settings.modeCfg[cfgMode].auto;
+    $("#cfgAutoLabel").textContent = `Start ${modeLabels[cfgMode].toLowerCase()} automatically`;
+  }
+  function setLength(v) {
+    v = Math.max(1, Math.min(240, Math.round(v) || defaults[cfgMode]));
+    settings[cfgMode] = v; saveSettings(); $("#cfgMin").value = v;
+    if (timer.mode === cfgMode && !timer.running && timer.remaining === timer.total) setMode(cfgMode);
+  }
+  $("#modeTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-m]"); if (b) { cfgMode = b.dataset.m; renderModeCfg(); } });
+  $("#cfgMin").addEventListener("change", (e) => setLength(+e.target.value));
+  $$(".stepper button").forEach((b) => b.addEventListener("click", () => setLength(settings[cfgMode] + +b.dataset.step)));
+  $("#cfgSound").addEventListener("change", (e) => { settings.modeCfg[cfgMode].sound = e.target.value; saveSettings(); playSound(e.target.value); });
+  $("#cfgPreview").addEventListener("click", () => playSound(settings.modeCfg[cfgMode].sound));
+  $("#cfgAuto").addEventListener("change", (e) => { settings.modeCfg[cfgMode].auto = e.target.checked; saveSettings(); });
+  $("#alarmVol").value = settings.alarmVol;
+  $("#alarmVol").addEventListener("change", (e) => { settings.alarmVol = +e.target.value; saveSettings(); playSound(settings.modeCfg[cfgMode].sound); });
+  $("#modeSettingsBtn").addEventListener("click", () => {
+    cfgMode = timer.mode; openPanel("settingsPanel");
+    setTimeout(() => { renderModeCfg(); $("#timerSettings").scrollIntoView({ behavior: "smooth" }); }, 200);
+  });
+  renderModeCfg();
+
+  // --- timer style picker ---
+  const timerStyles = {
+    default: { name: "Default",      prev: `<b class="p-time big">25:00</b>` },
+    flip:    { name: "Flip clock",   prev: `<span class="p-flip"><i>2</i><i>5</i></span>` },
+    bar:     { name: "Progress bar", prev: `<b class="p-time">25:00</b><span class="p-bar"><i></i></span>` },
+    gauge:   { name: "Gauge",        prev: `<svg class="p-gauge" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15"/><circle class="a" cx="20" cy="20" r="15"/></svg><b class="p-time">25:00</b>` },
+    dots:    { name: "Dot matrix",   prev: `<span class="p-dots">${Array.from({ length: 18 }, (_, i) => `<i class="${i % 6 < 4 ? "on" : ""}"></i>`).join("")}</span><b class="p-time">25:00</b>` },
+    pie:     { name: "Pie",          prev: `<svg class="p-pie" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle class="a" cx="20" cy="20" r="8"/></svg><b class="p-time">25:00</b>` },
+  };
+  function renderStyleGrid() {
+    $("#styleGrid").innerHTML = Object.entries(timerStyles).map(([k, v]) =>
+      `<button class="style-opt ${settings.timerStyle === k ? "active" : ""}" data-style="${k}"><span class="style-prev">${v.prev}</span><small>${v.name}</small></button>`).join("");
+  }
+  $("#styleGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-style]"); if (!b) return;
+    settings.timerStyle = b.dataset.style; saveSettings(); renderStyleGrid(); applyTimerStyle();
+    if (document.body.dataset.view !== "focus") toast(`Timer style: ${timerStyles[b.dataset.style].name}`);
+  });
+  renderStyleGrid();
+
+  // --- fonts for the clock & timer ---
+  const fonts = {
+    system:    { name: "SF Pro",          css: `-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif`, weight: 500 },
+    inter:     { name: "Inter",           css: `"Inter", sans-serif`, g: "Inter:wght@300;500;700", weight: 500 },
+    outfit:    { name: "Outfit",          css: `"Outfit", sans-serif`, g: "Outfit:wght@300;500;700", weight: 500 },
+    grotesk:   { name: "Space Grotesk",   css: `"Space Grotesk", sans-serif`, g: "Space+Grotesk:wght@300;500;700", weight: 500 },
+    manrope:   { name: "Manrope",         css: `"Manrope", sans-serif`, g: "Manrope:wght@300;500;700", weight: 600 },
+    poppins:   { name: "Poppins",         css: `"Poppins", sans-serif`, g: "Poppins:wght@300;500;700", weight: 500 },
+    thin:      { name: "Thin",            css: `"Inter", sans-serif`, g: "Inter:wght@100;200", weight: 200 },
+    playfair:  { name: "Playfair",        css: `"Playfair Display", serif`, g: "Playfair+Display:wght@400;600", weight: 500 },
+    fraunces:  { name: "Fraunces",        css: `"Fraunces", serif`, g: "Fraunces:opsz,wght@9..144,300;9..144,600", weight: 300 },
+    dmserif:   { name: "DM Serif",        css: `"DM Serif Display", serif`, g: "DM+Serif+Display", weight: 400 },
+    bebas:     { name: "Bebas Neue",      css: `"Bebas Neue", sans-serif`, g: "Bebas+Neue", weight: 400 },
+    jetbrains: { name: "JetBrains Mono",  css: `"JetBrains Mono", monospace`, g: "JetBrains+Mono:wght@300;600", weight: 400 },
+    spacemono: { name: "Space Mono",      css: `"Space Mono", monospace`, g: "Space+Mono:wght@400;700", weight: 400 },
+    orbitron:  { name: "Orbitron",        css: `"Orbitron", sans-serif`, g: "Orbitron:wght@400;600", weight: 500 },
+    quicksand: { name: "Quicksand",       css: `"Quicksand", sans-serif`, g: "Quicksand:wght@400;600", weight: 500 },
+    caveat:    { name: "Caveat",          css: `"Caveat", cursive`, g: "Caveat:wght@500;700", weight: 600 },
+  };
+  const fontHref = (keys) => "https://fonts.googleapis.com/css2?" + keys.map((k) => fonts[k].g).filter(Boolean).map((g) => "family=" + g).join("&") + "&display=swap";
+  function applyFont() {
+    const f = fonts[settings.font] || fonts.system;
+    if (f.g) $("#fontLink").href = fontHref([settings.font]);
+    const r = document.documentElement.style;
+    r.setProperty("--tfont", f.css); r.setProperty("--tweight", f.weight);
+    setTimeout(() => placeThumbs(), 300);
+  }
+  let allFontsLoaded = false;
+  function renderFontGrid() {
+    if (!allFontsLoaded) { // load every font once so the previews show correctly
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = fontHref(Object.keys(fonts)); document.head.appendChild(l);
+      allFontsLoaded = true;
+    }
+    $("#fontGrid").innerHTML = Object.entries(fonts).map(([k, f]) =>
+      `<button class="font-opt ${settings.font === k ? "active" : ""}" data-font="${k}"><b style="font-family:${f.css.replace(/"/g, "&quot;")};font-weight:${f.weight}">12:45</b><small>${f.name}</small></button>`).join("");
+  }
+  $("#fontGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-font]"); if (!b) return;
+    settings.font = b.dataset.font; saveSettings(); applyFont(); renderFontGrid();
+  });
+  applyFont();
+
+  // --- tag editor ---
+  function renderTagEditor() {
+    $("#tagEditor").innerHTML = settings.tagList.map((t, i) => `
+      <li data-i="${i}">
+        <label class="color-dot" style="--c:${t.color}"><input type="color" value="${t.color}" data-act="color" /></label>
+        <input type="text" value="${escapeHtml(t.name)}" maxlength="24" data-act="name" />
+        <button type="button" class="mh-btn" data-act="del" title="Delete tag">${icon("trash")}</button>
+      </li>`).join("") || `<li class="muted small">No tags yet.</li>`;
+  }
+  $("#tagEditor").addEventListener("input", (e) => {
+    const li = e.target.closest("li[data-i]"); if (!li) return;
+    const t = settings.tagList[+li.dataset.i];
+    if (e.target.dataset.act === "color") { t.color = e.target.value; li.querySelector(".color-dot").style.setProperty("--c", t.color); }
+    saveSettings(); renderTagPill();
+  });
+  $("#tagEditor").addEventListener("change", (e) => {
+    const li = e.target.closest("li[data-i]"); if (!li || e.target.dataset.act !== "name") return;
+    const t = settings.tagList[+li.dataset.i]; const v = e.target.value.trim();
+    if (!v) { e.target.value = t.name; return; }
+    if (settings.currentTag === t.name) settings.currentTag = v;
+    t.name = v; saveSettings(); renderTagPill();
+  });
+  $("#tagEditor").addEventListener("click", (e) => {
+    const b = e.target.closest('[data-act="del"]'); if (!b) return;
+    const i = +b.closest("li").dataset.i; const t = settings.tagList[i];
+    settings.tagList.splice(i, 1); if (settings.currentTag === t.name) settings.currentTag = "";
+    saveSettings(); renderTagEditor(); renderTagPill();
+  });
+  $("#addTag").addEventListener("click", () => {
+    const palette = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ac8e68"];
+    settings.tagList.push({ name: "New tag", color: palette[settings.tagList.length % palette.length] });
+    saveSettings(); renderTagEditor(); renderTagPill();
+    const inputs = $$('#tagEditor input[data-act="name"]'); const last = inputs[inputs.length - 1]; last?.focus(); last?.select();
+  });
+  renderTagEditor();
 
   // ---------- panels / dock ----------
   function openPanel(id) {
     const already = $("#" + id).classList.contains("open");
     $$(".panel").forEach((p) => p.classList.remove("open"));
     $$(".cbtn[data-panel]").forEach((b) => b.classList.remove("active"));
+    document.body.classList.remove("left-open");
     if (!already) {
       $("#" + id).classList.add("open");
+      document.body.classList.toggle("left-open", $("#" + id).classList.contains("left"));
       $(`.cbtn[data-panel="${id}"]`).classList.add("active");
       if (id === "statsPanel") renderStats();
+      if (id === "musicPanel") placeThumb($("#musicTabs"));
+      if (id === "calendarPanel") { renderCalendar(); setTimeout(() => placeThumb($("#calTabs")), 30); }
+      if (id === "settingsPanel") { renderFontGrid(); setTimeout(() => placeThumb($("#modeTabs")), 50); }
       if (id === "tasksPanel") setTimeout(() => $("#taskInput").focus(), 200);
     }
   }
-  const closePanels = () => { $$(".panel").forEach((p) => p.classList.remove("open")); $$(".cbtn[data-panel]").forEach((b) => b.classList.remove("active")); };
+  const closePanels = () => { document.body.classList.remove("left-open"); $$(".panel").forEach((p) => p.classList.remove("open")); $$(".cbtn[data-panel]").forEach((b) => b.classList.remove("active")); };
   $$(".cbtn[data-panel]").forEach((b) => b.addEventListener("click", () => openPanel(b.dataset.panel)));
   $$(".panel .close").forEach((b) => b.addEventListener("click", closePanels));
 
@@ -1262,6 +1678,7 @@
     else if (k === "b") openPanel("themesPanel");
     else if (k === "f") toggleFullscreen();
     else if (k === "n") openPanel("notesPanel");
+    else if (k === "c") openPanel("calendarPanel");
     else if (k === "1") setView("ambient");
     else if (k === "2") setView("home");
     else if (k === "3") setView("focus");
@@ -1275,6 +1692,246 @@
   setInterval(() => {
     if (todayKey() !== lastDay) { lastDay = todayKey(); renderFocus(); renderQuote(); renderStats(); }
   }, 60000);
+
+  // ---------- calendar ----------
+  let localEvents = store.get("events", []);
+  let icsEvents = store.get("icsEvents", []);
+  let gEvents = store.get("gEvents", []);
+  const DAY = 86400000;
+  const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+  const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], settings.h24 ? { hour: "2-digit", minute: "2-digit", hour12: false } : { hour: "numeric", minute: "2-digit" });
+  const srcInfo = { local: ["Focus Space", "var(--ui)"], google: ["Google", "#4c8bf5"], ics: ["Imported", "#ff9f0a"] };
+
+  function allEvents() {
+    const from = Date.now() - DAY / 2;
+    return [...localEvents, ...icsEvents, ...gEvents].filter((e) => (e.end || e.start) >= from).sort((a, b) => a.start - b.start);
+  }
+  const icsDate = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  function googleAddLink(e) {
+    const dates = e.allDay
+      ? `${new Date(e.start).toISOString().slice(0, 10).replace(/-/g, "")}/${new Date(e.start + DAY).toISOString().slice(0, 10).replace(/-/g, "")}`
+      : `${icsDate(e.start)}/${icsDate(e.end)}`;
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.title)}&dates=${dates}&details=${encodeURIComponent("Added from Focus Space")}`;
+  }
+  function downloadIcs(e) {
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Focus Space//EN", "BEGIN:VEVENT", `UID:${e.id}@focusspace`, `DTSTAMP:${icsDate(Date.now())}`,
+      e.allDay ? `DTSTART;VALUE=DATE:${new Date(e.start).toISOString().slice(0, 10).replace(/-/g, "")}` : `DTSTART:${icsDate(e.start)}`,
+      e.allDay ? "" : `DTEND:${icsDate(e.end)}`, `SUMMARY:${e.title.replace(/[,;]/g, "\\$&")}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar" }));
+    a.download = (e.title.replace(/[^\w\s-]/g, "").trim() || "event") + ".ics"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function renderCalendar() {
+    $("#calToday").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    const evs = allEvents().filter((e) => e.start < Date.now() + 30 * DAY);
+    const today = dayStart(Date.now());
+    let html = "", lastDay = null;
+    evs.forEach((e) => {
+      const d = dayStart(e.start);
+      if (d !== lastDay) {
+        const label = d === today ? "Today" : d === today + DAY ? "Tomorrow" : new Date(d).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+        html += `<h5 class="cal-day">${label}</h5>`; lastDay = d;
+      }
+      const now = Date.now(), live = !e.allDay && e.start <= now && e.end > now;
+      const [srcName, srcColor] = srcInfo[e.src] || srcInfo.local;
+      html += `<div class="ev ${live ? "live" : ""}" data-id="${e.id}" data-src="${e.src}" style="--ec:${srcColor}">
+        <div class="ev-time">${e.allDay ? "All day" : fmtTime(e.start)}${e.allDay ? "" : `<small>${fmtTime(e.end)}</small>`}</div>
+        <div class="ev-main"><b>${escapeHtml(e.title)}</b><small>${live ? "Happening now · " : ""}${srcName}</small></div>
+        <div class="ev-actions">
+          <button data-act="focus" title="Focus on this">${icon("timer")}</button>
+          ${e.src !== "google" ? `<a href="${googleAddLink(e)}" target="_blank" rel="noopener" title="Add to Google Calendar">${icon("arrowsquareout")}</a>` : ""}
+          <button data-act="ics" title="Download for Apple Calendar / Outlook">${icon("download")}</button>
+          ${e.src !== "google" ? `<button data-act="del" title="Delete">${icon("trash")}</button>` : ""}
+        </div></div>`;
+    });
+    $("#calList").innerHTML = html || `<div class="empty">No upcoming events.<br><span class="small">Add one, or connect a calendar in <b>Sync</b>.</span></div>`;
+    renderUpNext();
+  }
+  function renderUpNext() {
+    const now = Date.now();
+    const next = allEvents().find((e) => !e.allDay && e.end > now && e.start < now + 12 * 3600000);
+    const el = $("#upNext");
+    if (!next) { el.classList.add("hidden"); return; }
+    const live = next.start <= now;
+    el.classList.remove("hidden");
+    el.innerHTML = `${icon("calendarblank")}<span>${live ? "Now" : "Up next · " + fmtTime(next.start)}</span><b>${escapeHtml(next.title)}</b>`;
+  }
+  $("#upNext").addEventListener("click", () => openPanel("calendarPanel"));
+  $("#calList").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-act]"); if (!b) return;
+    const row = b.closest(".ev"); const e = allEvents().find((x) => x.id === row.dataset.id); if (!e) return;
+    if (b.dataset.act === "del") {
+      if (e.src === "local") { localEvents = localEvents.filter((x) => x.id !== e.id); store.set("events", localEvents); }
+      else { icsEvents = icsEvents.filter((x) => x.id !== e.id); store.set("icsEvents", icsEvents); }
+      renderCalendar();
+    } else if (b.dataset.act === "ics") downloadIcs(e);
+    else if (b.dataset.act === "focus") {
+      $("#workingOn").value = e.title; store.set("workingOn", e.title);
+      closePanels(); setView("focus"); toast(`Focusing on “${e.title}”`);
+    }
+  });
+
+  // tabs
+  $("#calTabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]"); if (!b) return;
+    $$("#calTabs button").forEach((x) => x.classList.toggle("active", x === b));
+    $$("#calendarPanel .tab-pane").forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== b.dataset.tab));
+    placeThumb($("#calTabs"));
+  });
+
+  // add event
+  $("#evDate").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $("#eventForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = $("#evTitle").value.trim(); if (!title) return;
+    const [y, m, d] = $("#evDate").value.split("-").map(Number);
+    const t = $("#evTime").value;
+    const allDay = !t;
+    const start = allDay ? new Date(y, m - 1, d).getTime() : new Date(y, m - 1, d, ...t.split(":").map(Number)).getTime();
+    const end = allDay ? start + DAY : start + +$("#evDur").value * 60000;
+    localEvents.push({ id: uid(), title, start, end, allDay, src: "local" });
+    store.set("events", localEvents);
+    $("#evTitle").value = ""; $("#evTime").value = "";
+    renderCalendar(); toast("Event added");
+    $('#calTabs button[data-tab="agenda"]').click();
+  });
+
+  // .ics import (Apple Calendar, Outlook, Google export…)
+  function parseIcsDate(prop, val) {
+    if (!val) return null;
+    const m = val.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+    if (!m) return null;
+    const [, Y, Mo, D, h, mi, se, z] = m;
+    if (!h) return { ms: new Date(+Y, +Mo - 1, +D).getTime(), allDay: true };
+    return { ms: z ? Date.UTC(+Y, +Mo - 1, +D, +h, +mi, +se) : new Date(+Y, +Mo - 1, +D, +h, +mi, +se).getTime(), allDay: false };
+  }
+  function parseIcs(text) {
+    const lines = text.replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/);
+    const out = []; let cur = null;
+    for (const line of lines) {
+      if (line === "BEGIN:VEVENT") cur = {};
+      else if (line === "END:VEVENT" && cur) { out.push(cur); cur = null; }
+      else if (cur) {
+        const i = line.indexOf(":"); if (i < 0) continue;
+        const key = line.slice(0, i).split(";")[0].toUpperCase(), val = line.slice(i + 1);
+        cur[key] = val;
+      }
+    }
+    const horizon = Date.now() + 120 * DAY, from = Date.now() - DAY;
+    const events = [];
+    out.forEach((v, idx) => {
+      const st = parseIcsDate("DTSTART", v.DTSTART); if (!st) return;
+      const en = parseIcsDate("DTEND", v.DTEND);
+      const dur = en ? en.ms - st.ms : st.allDay ? DAY : 3600000;
+      const title = (v.SUMMARY || "Untitled").replace(/\\([,;\\])/g, "$1").replace(/\\n/gi, " ");
+      const push = (ms, k) => { if (ms + dur >= from && ms <= horizon) events.push({ id: `ics-${idx}-${k}`, title, start: ms, end: ms + dur, allDay: st.allDay, src: "ics" }); };
+      const rr = v.RRULE && Object.fromEntries(v.RRULE.split(";").map((p) => p.split("=")));
+      if (rr && (rr.FREQ === "DAILY" || rr.FREQ === "WEEKLY")) {
+        const step = (rr.FREQ === "DAILY" ? DAY : 7 * DAY) * (+rr.INTERVAL || 1);
+        const until = rr.UNTIL ? parseIcsDate("UNTIL", rr.UNTIL).ms : horizon;
+        const count = +rr.COUNT || Infinity;
+        for (let k = 0, ms = st.ms; k < count && ms <= Math.min(until, horizon) && k < 400; k++, ms += step) push(ms, k);
+      } else push(st.ms, 0);
+    });
+    return events;
+  }
+  $("#icsFile").addEventListener("change", (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then((txt) => {
+      icsEvents = parseIcs(txt);
+      store.set("icsEvents", icsEvents);
+      store.set("icsName", f.name);
+      renderSync(); renderCalendar();
+      toast(`Imported ${icsEvents.length} upcoming events`);
+    });
+    e.target.value = "";
+  });
+  $("#icsClear").addEventListener("click", () => { icsEvents = []; store.set("icsEvents", []); renderSync(); renderCalendar(); });
+
+  // Google Calendar (read-only, via Google Identity Services in the browser)
+  let gToken = null, gClient = null;
+  $("#gClientId").value = settings.gClientId || "";
+  $("#gClientId").addEventListener("change", (e) => { settings.gClientId = e.target.value.trim(); saveSettings(); gClient = null; });
+  function loadGsi() {
+    return new Promise((res, rej) => {
+      if (window.google?.accounts?.oauth2) return res();
+      const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+      sc.onload = () => res(); sc.onerror = () => rej(new Error("Couldn't load Google sign-in"));
+      document.head.appendChild(sc);
+    });
+  }
+  async function fetchGoogle() {
+    const params = new URLSearchParams({ timeMin: new Date(Date.now() - DAY / 2).toISOString(), timeMax: new Date(Date.now() + 30 * DAY).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "100" });
+    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, { headers: { Authorization: `Bearer ${gToken}` } });
+    if (r.status === 401) { gToken = null; throw new Error("Google sign-in expired. Press Refresh"); }
+    if (!r.ok) throw new Error("Google Calendar error " + r.status);
+    const j = await r.json();
+    gEvents = (j.items || []).filter((e) => e.status !== "cancelled").map((e) => {
+      const allDay = !e.start.dateTime;
+      const start = allDay ? new Date(e.start.date + "T00:00").getTime() : new Date(e.start.dateTime).getTime();
+      const end = allDay ? new Date(e.end.date + "T00:00").getTime() : new Date(e.end.dateTime).getTime();
+      return { id: "g-" + e.id, title: e.summary || "(No title)", start, end, allDay, src: "google" };
+    });
+    store.set("gEvents", gEvents); store.set("gConnected", true); store.set("gSynced", Date.now());
+    renderSync(); renderCalendar();
+  }
+  async function connectGoogle() {
+    const id = $("#gClientId").value.trim();
+    if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see CALENDAR-SETUP.md)"); return; }
+    if (location.protocol === "file:") { toast("Google sign-in only works on your live website"); return; }
+    settings.gClientId = id; saveSettings();
+    try {
+      await loadGsi();
+      if (!gClient) gClient = google.accounts.oauth2.initTokenClient({
+        client_id: id, scope: "https://www.googleapis.com/auth/calendar.readonly",
+        callback: (resp) => {
+          if (resp.error) { toast("Google: " + resp.error); return; }
+          gToken = resp.access_token;
+          fetchGoogle().then(() => toast("Google Calendar synced"), (err) => toast(err.message));
+        },
+      });
+      gClient.requestAccessToken({ prompt: store.get("gConnected") ? "" : "consent" });
+    } catch (err) { toast(err.message); }
+  }
+  $("#gConnect").addEventListener("click", connectGoogle);
+  $("#gRefresh").addEventListener("click", () => (gToken ? fetchGoogle().then(() => toast("Synced"), (e) => toast(e.message)) : connectGoogle()));
+  $("#gDisconnect").addEventListener("click", () => {
+    if (gToken && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(gToken, () => {});
+    gToken = null; gEvents = []; store.set("gEvents", []); store.set("gConnected", false);
+    renderSync(); renderCalendar();
+  });
+  function renderSync() {
+    const g = store.get("gConnected", false);
+    $("#gStatus").textContent = g ? `Connected · synced ${ago(store.get("gSynced", Date.now()))}` : "Not connected";
+    $("#gStatus").classList.toggle("on", g);
+    $("#gConnect").classList.toggle("hidden", g);
+    $("#gRefresh").classList.toggle("hidden", !g);
+    $("#gDisconnect").classList.toggle("hidden", !g);
+    $("#icsClear").classList.toggle("hidden", !icsEvents.length);
+    $("#icsInfo").textContent = icsEvents.length ? `${icsEvents.length} events from ${store.get("icsName", "your file")}` : "";
+  }
+
+  // reminders
+  $("#calRemind").checked = settings.calRemind !== false;
+  $("#calRemind").addEventListener("change", (e) => { settings.calRemind = e.target.checked; saveSettings(); });
+  const reminded = new Set(store.get("reminded", []));
+  setInterval(() => {
+    renderUpNext();
+    if (settings.calRemind === false) return;
+    const now = Date.now();
+    allEvents().forEach((e) => {
+      if (e.allDay || reminded.has(e.id + e.start)) return;
+      const mins = (e.start - now) / 60000;
+      if (mins <= 5 && mins > -1) {
+        reminded.add(e.id + e.start); store.set("reminded", [...reminded].slice(-200));
+        playSound("chime"); toast(`📅 ${e.title} ${mins > 0.5 ? "in " + Math.round(mins) + " min" : "is starting"}`);
+        notify("Upcoming: " + e.title, `Starts at ${fmtTime(e.start)}`);
+      }
+    });
+  }, 30000);
+  renderSync(); renderCalendar();
 
   // ---------- welcome (asks for your name the first time) ----------
   if (!settings.name && !store.get("welcomed", false) && !new URLSearchParams(location.search).has("embed")) {

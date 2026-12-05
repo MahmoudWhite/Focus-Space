@@ -11,7 +11,7 @@
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
 <link href="style.css" rel="stylesheet"/>
-</head>
+<link id="fontLink" rel="stylesheet"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
 <div class="bg-video" id="bgVideo"></div>
@@ -40,18 +40,29 @@
 <button aria-label="Clear" class="link-btn" id="focusClear" title="Clear"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
 </div>
 </div>
-<div class="clock" id="clock">00:00</div>
+<div class="clock" id="clock">00:00</div><button class="up-next hidden" id="upNext"></button>
 </section>
 <!-- FOCUS -->
 <section aria-label="Focus timer" class="view view-focus">
+<div class="focus-head">
+<button class="tag-pill" id="tagPill" title="Tag this session"><span class="tag-dot"></span><span id="tagPillName">No tag</span><svg aria-hidden="true" class="ph chev" viewbox="0 0 256 256"><path class="o" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path><path class="f" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"></path></svg></button>
+<div class="tag-menu glass hidden" id="tagMenu"></div>
+</div>
 <div class="seg modes" role="tablist">
 <span class="seg-thumb"></span>
 <button class="mode active" data-mode="focus">Focus</button>
 <button class="mode" data-mode="short">Short break</button>
 <button class="mode" data-mode="long">Long break</button>
 </div>
+<div class="timer-face" id="timerFace">
+<div class="tv tv-flip" id="tvFlip"></div>
+<svg aria-hidden="true" class="tv tv-gauge" viewbox="0 0 120 120"><circle class="track" cx="60" cy="60" r="54"></circle><circle class="arc" cx="60" cy="60" id="gaugeArc" r="54"></circle></svg>
+<svg aria-hidden="true" class="tv tv-pie" viewbox="0 0 120 120"><circle class="pie-bg" cx="60" cy="60" r="56"></circle><circle class="pie" cx="60" cy="60" id="pieArc" r="28"></circle></svg>
+<div class="tv tv-dots" id="tvDots"></div>
 <div class="time" id="time">25:00</div>
 <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+</div>
+<div class="session-dots" id="sessionDots" title="Focus sessions until your long break"></div>
 <div class="timer-controls">
 <button aria-label="Reset" class="round" id="resetBtn" title="Reset (R)"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path><path class="f" d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z"></path></svg></button>
 <button class="btn primary" id="startBtn"><svg aria-hidden="true" class="ph solid i-play" viewbox="0 0 256 256"><path class="o" d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"></path><path class="f" d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"></path></svg><svg aria-hidden="true" class="ph solid i-pause" viewbox="0 0 256 256"><path class="o" d="M200,32H160a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,200,32Zm0,176H160V48h40ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Zm0,176H56V48H96Z"></path><path class="f" d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"></path></svg><span class="lbl">Start</span></button>
@@ -62,7 +73,7 @@
 </div>
 <div class="session-meta">
 <input autocomplete="off" id="workingOn" maxlength="60" placeholder="What are you working on?" type="text"/>
-<select id="tagSelect" title="Tag this session"></select>
+<button aria-label="Settings for this mode" class="round sm" id="modeSettingsBtn" title="Settings for this mode"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm0,176a80,80,0,1,1,80-80A80.09,80.09,0,0,1,128,216ZM173.66,90.34a8,8,0,0,1,0,11.32l-40,40a8,8,0,0,1-11.32-11.32l40-40A8,8,0,0,1,173.66,90.34ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z"></path><path class="f" d="M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm45.66,61.66-40,40a8,8,0,0,1-11.32-11.32l40-40a8,8,0,0,1,11.32,11.32ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z"></path></svg></button>
 </div>
 <div class="session-info" id="sessionInfo">Session 1</div>
 </section>
@@ -76,8 +87,16 @@
 </section>
 </main>
 <!-- Bottom left -->
-<nav class="corner left">
-<button aria-label="Tasks" class="cbtn" data-panel="tasksPanel" data-tip="Tasks" title="Tasks (T)"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM117.66,149.66l-32,32a8,8,0,0,1-11.32,0l-16-16a8,8,0,0,1,11.32-11.32L80,164.69l26.34-26.35a8,8,0,0,1,11.32,11.32Zm0-64-32,32a8,8,0,0,1-11.32,0l-16-16A8,8,0,0,1,69.66,90.34L80,100.69l26.34-26.35a8,8,0,0,1,11.32,11.32ZM192,168H144a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm0-64H144a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Z"></path></svg></button>
+<div class="player glass hidden" data-kind="" id="player">
+<div class="player-head">
+<span class="kind-badge" id="playerKind"></span>
+<b class="player-title" id="playerTitle">Now playing</b>
+<button aria-label="Minimise" class="icon-btn" id="playerMin" title="Minimise"></button>
+<button aria-label="Stop and close" class="icon-btn" id="playerClose" title="Stop and close"></button>
+</div>
+<div class="player-body" id="musicEmbed"></div>
+</div><nav class="corner left">
+<button aria-label="Tasks" class="cbtn" data-panel="tasksPanel" data-tip="Tasks" title="Tasks (T)"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM117.66,149.66l-32,32a8,8,0,0,1-11.32,0l-16-16a8,8,0,0,1,11.32-11.32L80,164.69l26.34-26.35a8,8,0,0,1,11.32,11.32Zm0-64-32,32a8,8,0,0,1-11.32,0l-16-16A8,8,0,0,1,69.66,90.34L80,100.69l26.34-26.35a8,8,0,0,1,11.32,11.32ZM192,168H144a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm0-64H144a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Z"></path></svg></button><button aria-label="Calendar" class="cbtn" data-panel="calendarPanel" data-tip="Calendar" title="Calendar (C)"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path><path class="f" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,48H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z"></path></svg></button>
 <button aria-label="Ambient sounds" class="cbtn" data-panel="soundsPanel" data-tip="Ambient sounds" title="Ambient sounds (S)"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M56,96v64a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0ZM88,24a8,8,0,0,0-8,8V224a8,8,0,0,0,16,0V32A8,8,0,0,0,88,24Zm40,32a8,8,0,0,0-8,8V192a8,8,0,0,0,16,0V64A8,8,0,0,0,128,56Zm40,32a8,8,0,0,0-8,8v64a8,8,0,0,0,16,0V96A8,8,0,0,0,168,88Zm40-16a8,8,0,0,0-8,8v96a8,8,0,0,0,16,0V80A8,8,0,0,0,208,72Z"></path><path class="f" d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM72,152a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm32,32a8,8,0,0,1-16,0V72a8,8,0,0,1,16,0Zm32-16a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm32-16a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm32,8a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0Z"></path></svg></button>
 <button aria-label="Music" class="cbtn" data-panel="musicPanel" data-tip="Music" title="Music"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M212.92,17.69a8,8,0,0,0-6.86-1.45l-128,32A8,8,0,0,0,72,56V166.08A36,36,0,1,0,88,196V110.25l112-28v51.83A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.69ZM52,216a20,20,0,1,1,20-20A20,20,0,0,1,52,216ZM88,93.75V62.25l112-28v31.5ZM180,184a20,20,0,1,1,20-20A20,20,0,0,1,180,184Z"></path><path class="f" d="M212.92,17.71a7.89,7.89,0,0,0-6.86-1.46l-128,32A8,8,0,0,0,72,56V166.1A36,36,0,1,0,88,196V102.25l112-28V134.1A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.71Z"></path></svg></button>
 <button aria-label="Notes" class="cbtn" data-panel="notesPanel" data-tip="Notes" title="Notes (N)"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"></path><path class="f" d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z"></path></svg></button>
@@ -103,13 +122,46 @@
 <aside class="panel glass left" id="tasksPanel">
 <div class="panel-head"><h3>Tasks</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></div>
 <form class="row" id="taskForm">
-<input autocomplete="off" id="taskInput" maxlength="120" placeholder="Add a task…" type="text"/>
+<input autocomplete="off" id="taskInput" maxlength="120" placeholder="Add a task (paste a link to attach it)…" type="text"/>
 <button class="btn primary small" type="submit">Add</button>
 </form>
 <ul class="task-list" id="taskList"></ul>
 <div class="panel-foot">
 <span id="taskCount">0 tasks</span>
 <button class="link-btn" id="clearDone">Clear completed</button>
+</div>
+</aside><aside class="panel glass left wide" id="calendarPanel">
+<div class="panel-head"><div><h3>Calendar</h3><small class="muted" id="calToday"></small></div><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></div>
+<div class="seg tabs" id="calTabs"><span class="seg-thumb"></span><button class="active" data-tab="agenda">Upcoming</button><button data-tab="add">Add event</button><button data-tab="sync">Sync</button></div>
+<div class="tab-pane" data-pane="agenda">
+<div class="cal-list" id="calList"></div>
+</div>
+<div class="tab-pane hidden" data-pane="add">
+<form class="event-form" id="eventForm">
+<input id="evTitle" maxlength="80" placeholder="Event title" required="" type="text"/>
+<div class="grid3">
+<label class="field">Date <input id="evDate" required="" type="date"/></label>
+<label class="field">Time <input id="evTime" type="time"/></label>
+<label class="field">Length <select id="evDur"><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option selected="" value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label>
+</div>
+<p class="muted small">Leave time empty for an all-day event.</p>
+<button class="btn primary small" type="submit">Add event</button>
+</form>
+</div>
+<div class="tab-pane hidden" data-pane="sync">
+<div class="sync-card">
+<div class="sync-head"><b>Google Calendar</b><span class="pill-status" id="gStatus">Not connected</span></div>
+<p class="muted small" id="gHelp">Shows your upcoming Google Calendar events here (read-only). It needs a free Google “Client ID” once. See <b>CALENDAR-SETUP.md</b> in your project for the 5-minute setup.</p>
+<label class="field">Google Client ID <input id="gClientId" placeholder="xxxxxxxx.apps.googleusercontent.com" type="text"/></label>
+<div class="row"><button class="btn primary small" id="gConnect" type="button">Connect Google Calendar</button><button class="link-btn hidden" id="gRefresh" type="button">Refresh</button><button class="link-btn hidden" id="gDisconnect" type="button">Disconnect</button></div>
+</div>
+<div class="sync-card">
+<div class="sync-head"><b>Apple Calendar · Outlook · any calendar</b></div>
+<p class="muted small">Export your calendar as an <b>.ics</b> file and import it here. Daily and weekly repeating events are supported.</p>
+<div class="row"><label class="btn ghost small upload">Import .ics file<input accept=".ics,text/calendar" hidden="" id="icsFile" type="file"/></label><button class="link-btn hidden" id="icsClear" type="button">Remove imported</button></div>
+<small class="muted" id="icsInfo"></small>
+</div>
+<label class="check"><input id="calRemind" type="checkbox"/> Remind me 5 minutes before events</label>
 </div>
 </aside>
 <aside class="panel glass left" id="soundsPanel">
@@ -123,13 +175,20 @@
 </aside>
 <aside class="panel glass left" id="musicPanel">
 <div class="panel-head"><h3>Music</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></div>
+<div class="seg tabs" id="musicTabs"><span class="seg-thumb"></span><button class="active" data-tab="play">Play</button><button data-tab="history">History</button></div>
+<div class="tab-pane" data-pane="play">
 <p class="muted">Paste a YouTube, YouTube Music, Spotify or Apple Music link: a song, album or playlist.</p>
 <form class="row" id="musicForm">
 <input id="musicInput" placeholder="Paste a link…" type="url"/>
-<button class="btn primary small" type="submit">Load</button>
+<button class="btn primary small" type="submit">Play</button>
 </form>
 <div class="presets" id="musicPresets"></div>
-<div class="music-embed" id="musicEmbed"></div>
+<p class="muted small">Music plays in the mini player (bottom left). In Ambient mode it moves to the centre.</p>
+</div>
+<div class="tab-pane hidden" data-pane="history">
+<ul class="music-history" id="musicHistory"></ul>
+<div class="panel-foot"><span id="historyCount"></span><button class="link-btn" id="clearHistory">Clear history</button></div>
+</div>
 </aside>
 <aside class="panel glass wide right" id="themesPanel">
 <div class="panel-head"><h3>Backgrounds</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></div>
@@ -176,36 +235,59 @@
 <ul class="history" id="history"></ul>
 <button class="link-btn danger" id="resetStats">Reset stats</button>
 </aside>
-<aside class="panel glass right" id="settingsPanel">
+<aside class="panel glass right wide" id="settingsPanel">
 <div class="panel-head"><h3>Settings</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path><path class="f" d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button></div>
+<section class="set-sec">
+<h4>Profile</h4>
+<label class="field">Your name <input id="nameInput" maxlength="30" placeholder="Friend" type="text"/></label>
+</section>
+<section class="set-sec">
+<h4>Appearance</h4>
 <div class="field">Accent<div class="swatches" id="swatches"></div></div>
-    <label class="field">Your name <input id="nameInput" maxlength="30" placeholder="Friend" type="text"/></label>
-<div class="grid3">
-<label class="field">Focus (min) <input id="setFocus" max="180" min="1" type="number"/></label>
-<label class="field">Short (min) <input id="setShort" max="60" min="1" type="number"/></label>
-<label class="field">Long (min) <input id="setLong" max="90" min="1" type="number"/></label>
-</div>
-<label class="field">Long break after every … sessions <input id="setInterval" max="12" min="1" type="number"/></label>
+<div class="field">Timer style<div class="style-grid" id="styleGrid"></div></div>
+<div class="field">Clock &amp; timer font<div class="font-grid" id="fontGrid"></div></div>
 <label class="check"><input id="set24h" type="checkbox"/> 24-hour clock</label>
-<label class="check"><input id="setAutoStart" type="checkbox"/> Auto-start next session</label>
-<label class="check"><input id="setChime" type="checkbox"/> Play chime when timer ends</label>
 <label class="check"><input id="setQuote" type="checkbox"/> Show daily quote</label>
+</section>
+<section class="set-sec" id="timerSettings">
+<h4>Timer modes</h4>
+<div class="seg tabs" id="modeTabs"><span class="seg-thumb"></span><button class="active" data-m="focus">Focus</button><button data-m="short">Short break</button><button data-m="long">Long break</button></div>
+<div class="mode-cfg">
+<div class="field">Length
+          <div class="stepper"><button data-step="-5" type="button">−5</button><button data-step="-1" type="button">−1</button><span><input id="cfgMin" max="240" min="1" type="number"/> min</span><button data-step="1" type="button">+1</button><button data-step="5" type="button">+5</button></div>
+</div>
+<div class="field">Sound when it ends
+          <div class="row"><select id="cfgSound"></select><button aria-label="Preview sound" class="round sm" id="cfgPreview" title="Preview" type="button"><svg aria-hidden="true" class="ph" viewbox="0 0 256 256"><path class="o" d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"></path><path class="f" d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"></path></svg></button></div>
+</div>
+<label class="check"><input id="cfgAuto" type="checkbox"/> <span id="cfgAutoLabel">Start automatically</span></label>
+</div>
+<label class="field">Long break after every … focus sessions <input id="setInterval" max="12" min="1" type="number"/></label>
+<label class="field">Alarm volume <input id="alarmVol" max="1" min="0" step="0.05" type="range"/></label>
 <label class="check"><input id="setNotify" type="checkbox"/> Browser notifications</label>
-<label class="field">Tags (comma separated) <input id="tagsInput" maxlength="200" type="text"/></label>
+</section>
+<section class="set-sec" id="tagSettings">
+<h4>Tags</h4>
+<ul class="tag-editor" id="tagEditor"></ul>
+<button class="btn ghost small" id="addTag" type="button">+ Add tag</button>
+</section>
+<section class="set-sec">
+<h4>More</h4>
 <p class="muted small">Embed in Notion: add an <b>/embed</b> block with your site link ending in <code>?embed=1</code> to show only the timer.</p>
-<p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> ambient / home / focus · <kbd>N</kbd> notes · <kbd>Esc</kbd> close</p>
+<p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> ambient / home / focus · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>N</kbd> notes · <kbd>C</kbd> calendar · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> close</p>
+</section>
 </aside>
 <div class="welcome hidden" id="welcome">
-  <form class="welcome-card glass" id="welcomeForm">
-    <div class="welcome-emoji">👋</div>
-    <h2>Welcome to your focus space</h2>
-    <p class="muted">What should we call you?</p>
-    <input id="welcomeName" type="text" maxlength="30" placeholder="Your name" autocomplete="given-name" />
-    <button class="btn primary" type="submit">Continue</button>
-    <button class="link-btn" type="button" id="welcomeSkip">Skip</button>
-  </form>
+<form class="welcome-card glass" id="welcomeForm">
+<div class="welcome-emoji">👋</div>
+<h2>Welcome to your focus space</h2>
+<p class="muted">What should we call you?</p>
+<input autocomplete="given-name" id="welcomeName" maxlength="30" placeholder="Your name" type="text"/>
+<button class="btn primary" type="submit">Continue</button>
+<button class="link-btn" id="welcomeSkip" type="button">Skip</button>
+</form>
 </div>
 <div class="toast" id="toast"></div>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

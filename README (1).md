@@ -4,6 +4,20 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 
 ## Features
 
+### New in this version
+- **Subtasks and links**: add subtasks to any task, and attach a link (or just paste one into the task text)
+- **Music history**: everything you play is saved in Music → History. Replay it, pin favourites or delete items
+- **Mini player**: music keeps playing in a small player at the bottom left. In Ambient mode it moves to the centre, with the focus timer at the top right
+- **Timer styles**: Default, Flip clock, Progress bar, Gauge, Dot matrix or Pie (Settings → Appearance)
+- **Fonts**: 16 fonts for the clock and timer
+- **Session counter**: dots show how many focus sessions are left before your long break
+- **Settings for each mode**: Focus, Short break and Long break each have their own length, end sound and auto-start (Settings → Timer modes, or the timer button next to "What are you working on?")
+- **End sounds**: airplane chime, train station, marimba, temple bell, singing bowl, gong, harp, birdsong and more
+- **Coloured tags**: pick a tag above the timer. Its colour shows on the timer, the mini timer pill and your stats
+- **Calendar**: add events, import `.ics` files (Apple Calendar or Outlook), connect Google Calendar (see `CALENDAR-SETUP.md`), get reminders, see "Up next" on Home, and start a focus session from any event
+
+### Everything else
+
 - **Three modes** (switch in the bottom-right corner, or press `1` `2` `3`):
   - **Ambient**: just the scenery, with a scene switcher (`←` `→`)
   - **Home**: a greeting, your focus for the day and a big clock
