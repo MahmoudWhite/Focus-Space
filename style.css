@@ -1178,3 +1178,6 @@ body.has-music .ya-pill { bottom: 88px; }
 .desktop-only { display: none !important; }
 body.is-desktop .desktop-only { display: grid !important; }
 #ytAppBtn:hover { color: #ff4d6d; }
+/* extension mode: the frame can't be remote-controlled, so hide those buttons */
+body.yt-ext .ya-nav [data-act="back"], body.yt-ext .ya-nav [data-act="fwd"], body.yt-ext #yaPlay { display: none !important; }
+.ya-body iframe#yaView { width: 100%; height: 100%; border: 0; display: block; background: #0f0f0f; }

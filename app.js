@@ -1235,7 +1235,7 @@
         ${hasId ? "" : `<label class="field">Google Client ID <input id="ytClientId" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" /></label>
           <p class="muted small">One-time setup. See <b>GOOGLE-SETUP.md</b>. It's the same ID as Calendar sync.</p>`}
         <button class="btn primary" id="ytConnectBtn">Sign in with YouTube</button>
-        <button class="${isDesktop ? "btn ghost" : "link-btn"}" id="ytOpenSite">${isDesktop ? "Open the real YouTube here" : "or open the real YouTube in a window ↗"}</button>
+        <button class="${realYt ? "btn ghost" : "link-btn"}" id="ytOpenSite">${realYt ? "Open the real YouTube here" : "or open the real YouTube in a window ↗"}</button>
       </div>`;
       $("#ytClientId")?.addEventListener("change", (e) => { settings.gClientId = e.target.value.trim(); saveSettings(); $("#gClientId").value = settings.gClientId; ytClient = null; renderYt(); });
       $("#ytConnectBtn").onclick = ytConnect;
@@ -1398,14 +1398,28 @@
 
   // ----- desktop app: the REAL youtube.com inside focuspace -----
   const isDesktop = !!window.focuspaceDesktop?.isDesktop;
-  if (isDesktop) document.body.classList.add("is-desktop");
+  const hasExt = document.documentElement.dataset.focuspaceExt === "1"; // the "focuspace helper" Chrome extension
+  const realYt = isDesktop || hasExt;
+  if (realYt) document.body.classList.add("is-desktop");
+  if (hasExt && !isDesktop) document.body.classList.add("yt-ext");
   let yaView = null, yaPoll = null;
   const YT_HOME = "https://www.youtube.com/";
   function openYtApp(url) {
     const app = $("#ytApp");
     closePanels();
     if (ytReady() && ytPlayer.getPlayerState?.() === 1) ytPlayer.pauseVideo(); // don't play two things at once
-    if (!yaView) {
+    if (!yaView && !isDesktop) {
+      // Chrome extension mode: a normal frame (the helper removes YouTube's "no frames" block)
+      yaView = document.createElement("iframe");
+      yaView.id = "yaView";
+      yaView.src = url || YT_HOME;
+      yaView.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write";
+      yaView.setAttribute("allowfullscreen", "");
+      yaView.loadURL = (u) => { yaView.src = u; };
+      yaView.reload = () => { yaView.src = yaView.src; };
+      $("#yaTitle").textContent = "YouTube"; $("#yaPillTitle").textContent = "YouTube";
+      $("#yaBody").appendChild(yaView);
+    } else if (!yaView) {
       yaView = document.createElement("webview");
       yaView.id = "yaView";
       yaView.setAttribute("partition", "persist:youtube");
@@ -1459,15 +1473,15 @@
     const app = $("#ytApp");
     if (app.classList.contains("hidden") || app.classList.contains("ya-min")) openYtApp(); else minimiseYtApp();
   });
-  if (isDesktop) {
-    window.focuspaceDesktop.onOpenYouTube?.((url) => openYtApp(url));
+  if (isDesktop) window.focuspaceDesktop.onOpenYouTube?.((url) => openYtApp(url));
+  if (realYt) {
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) minimiseYtApp(); });
   }
 
   // ----- real youtube.com in its own window (YouTube doesn't allow itself inside other sites) -----
   let ytWin = null;
   function openYouTubeWindow(url = "https://www.youtube.com") {
-    if (isDesktop) { openYtApp(url); return; } // in the desktop app: the real YouTube opens inside focuspace
+    if (realYt) { openYtApp(url); return; } // app or helper extension: the real YouTube opens inside focuspace
     const w = Math.min(1180, Math.round(screen.availWidth * 0.62)), h = Math.min(860, Math.round(screen.availHeight * 0.86));
     const left = Math.round((screen.availLeft || 0) + screen.availWidth - w - 24), top = Math.round((screen.availTop || 0) + (screen.availHeight - h) / 2);
     ytWin = window.open(url, "focuspace-youtube", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);

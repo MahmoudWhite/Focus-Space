@@ -18,7 +18,7 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 
 - **Animated backgrounds**: real moving scenes (Lofi Girl rooms, a yule log, fire and rain, rain and thunder), plus falling leaves and cherry petals effects
 - **Paste to play**: copy any YouTube, Spotify or Apple Music link and press Ctrl+V anywhere on the page
-- **Desktop app** (Windows and Mac): focuspace in its own window with the **real YouTube inside**. See `DESKTOP-APP.md`
+- **Real YouTube inside**: install the small *focuspace helper* Chrome extension (see `extension/HOW-TO-INSTALL.md`)
 - **Open YouTube**: opens the real youtube.com in a window next to focuspace
 - **Lofi Girl live streams** (Music → Lofi): pick a stream, and choose whether it becomes your background, your music, or both
 - **New mini player**: a slim control bar with previous, play/pause, next, the current song, an up-next queue and volume. Tap the middle to show the video
