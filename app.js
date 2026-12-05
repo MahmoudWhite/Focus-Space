@@ -920,6 +920,9 @@
   });
 
   // ---------- music embeds ----------
+  const ytAuth = { token: null, exp: 0 }; // set when you sign in to YouTube (Music → YouTube)
+  const ytSignedIn = () => !!ytAuth.token && Date.now() < ytAuth.exp - 60000;
+
   // Turns a YouTube / YouTube Music / Spotify / Apple Music link into an embeddable player
   function embedUrl(url) {
     let u;
@@ -932,6 +935,7 @@
       const m = u.pathname.match(/^\/(live|embed|shorts|v)\/([\w-]{6,})/);
       if (m && m[2] !== "videoseries") id = m[2];
       const p = `autoplay=1&rel=0&modestbranding=1&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+      if (list === "LL" && !id) return ytSignedIn() ? { kind: "youtube", list: "LL", vid: null, h: 210 } : { error: "Sign in to YouTube (Music → YouTube tab) to play your liked videos" };
       if (list && /^(RD(?!CLAK)|LL|WL)/.test(list) && !id) {
         return { error: "YouTube Mixes, Liked videos and Watch Later can't be embedded. Use a normal public playlist" };
       }
@@ -1035,6 +1039,7 @@
     $$("#musicPanel .tab-pane").forEach((p) => p.classList.toggle("hidden", p.dataset.pane !== b.dataset.tab));
     placeThumb($("#musicTabs"));
     if (b.dataset.tab === "history") renderHistory();
+    if (b.dataset.tab === "yt") renderYt();
   });
 
   // YouTube: use the official IFrame Player API so we can see *why* something won't play
@@ -1069,28 +1074,31 @@
     if (e.list && /^PL/.test(e.list) && e.list.length !== 18 && e.list.length !== 34) {
       playerNote(`This playlist link looks shorter than usual and may have been cut off. If nothing plays, copy the link again from YouTube using <b>Share → Copy</b>.`);
     }
-    // Playlist links: look up the playlist's first video so it starts like a normal
-    // "song in a playlist" link (this is the format that plays most reliably)
-    const firstVideo = (e.list && !e.vid)
-      ? fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/playlist?list=" + e.list)}`)
+    // Signed in to YouTube: get the playlist's songs straight from YouTube (most reliable).
+    // Otherwise: look up the playlist's first video so it starts like a "song in a playlist" link.
+    const idsPromise = e.ids ? Promise.resolve(e.ids)
+      : (e.list && !e.vid && ytSignedIn()) ? ytPlaylistIds(e.list).catch(() => null) : Promise.resolve(null);
+    const firstVideo = idsPromise.then((ids) => (ids?.length || !e.list || e.vid) ? e.vid
+      : fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/playlist?list=" + e.list)}`)
           .then((r) => (r.ok ? r.json() : null))
           .then((j) => {
             if (j?.title) $("#playerTitle").textContent = j.title;
             return j?.thumbnail_url?.match(/\/vi\/([\w-]{11})\//)?.[1] || null;
           })
-          .catch(() => null)
-      : Promise.resolve(e.vid);
-    Promise.all([loadYtApi(), firstVideo]).then(([, vid]) => {
-      e = { ...e, vid: vid || e.vid };
+          .catch(() => null));
+    Promise.all([loadYtApi(), firstVideo, idsPromise]).then(([, vid, ids]) => {
+      if (ids?.length) e = { ...e, ids, index: Math.min(e.index || 0, ids.length - 1) };
+      e = { ...e, vid: e.ids ? e.ids[e.index || 0] : (vid || e.vid) };
       try { ytPlayer?.destroy?.(); } catch {}
       const vars = { autoplay: autoplay ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin };
-      if (e.list) { vars.listType = "playlist"; vars.list = e.list; }
+      if (e.list && !e.ids) { vars.listType = "playlist"; vars.list = e.list; }
       ytPlayer = new YT.Player("ytHost", {
         width: "100%", videoId: e.vid || undefined, playerVars: vars,
         events: {
           onReady: () => {
             // no first video found: ask the player to load the playlist directly
-            if (!e.vid && e.list) (autoplay ? ytPlayer.loadPlaylist : ytPlayer.cuePlaylist)?.call(ytPlayer, { listType: "playlist", list: e.list, index: 0 });
+            if (e.ids?.length > 1) (autoplay ? ytPlayer.loadPlaylist : ytPlayer.cuePlaylist)?.call(ytPlayer, e.ids, e.index || 0);
+            else if (!e.vid && e.list) (autoplay ? ytPlayer.loadPlaylist : ytPlayer.cuePlaylist)?.call(ytPlayer, { listType: "playlist", list: e.list, index: 0 });
             else if (autoplay) ytPlayer.playVideo?.();
           },
           onStateChange: (ev) => {
@@ -1110,7 +1118,7 @@
               $("#musicEmbed").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list=${e.list}&autoplay=1&rel=0" allow="autoplay *; encrypted-media *; fullscreen *; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
               return;
             }
-            if ((code === 101 || code === 150 || code === 100) && e.list && ytSkips < 25) {
+            if ((code === 101 || code === 150 || code === 100) && (e.list || e.ids?.length > 1) && ytSkips < 25) {
               ytSkips++; // skip videos whose owner blocks embedding (or that were removed)
               playerNote(`Skipped a video that can't play here (${ytSkips})…`);
               setTimeout(() => ytPlayer.nextVideo?.(), 400);
@@ -1131,6 +1139,139 @@
     }).catch((err) => playerNote(err.message));
   }
 
+  // ----- YouTube account (sign in → your playlists, liked videos and search, inside Focus Space) -----
+  let ytClient = null, ytData = { channel: null, playlists: null, liked: null, results: null }, ytView = "playlists", ytBusy = false;
+  const YT_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+  async function ytFetch(path, params) {
+    if (!ytSignedIn()) throw new Error("expired");
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${ytAuth.token}` } });
+    if (r.status === 401) { ytAuth.token = null; renderYt(); throw new Error("expired"); }
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      const reason = j?.error?.errors?.[0]?.reason || r.status;
+      if (reason === "quotaExceeded") throw new Error("YouTube's daily limit for this site was reached. Try again tomorrow");
+      if (reason === "accessNotConfigured" || reason === "SERVICE_DISABLED") throw new Error("Turn on “YouTube Data API v3” in Google Cloud (see GOOGLE-SETUP.md)");
+      throw new Error("YouTube error: " + reason);
+    }
+    return r.json();
+  }
+  async function ytPlaylistIds(listId) {
+    if (listId === "LL") {
+      const ids = []; let page = "";
+      for (let i = 0; i < 4; i++) {
+        const j = await ytFetch("videos", { part: "id", myRating: "like", maxResults: 50, ...(page && { pageToken: page }) });
+        ids.push(...j.items.map((v) => v.id)); page = j.nextPageToken; if (!page) break;
+      }
+      return ids;
+    }
+    const ids = []; let page = "";
+    for (let i = 0; i < 4; i++) { // up to 200 songs
+      const j = await ytFetch("playlistItems", { part: "contentDetails,status", playlistId: listId, maxResults: 50, ...(page && { pageToken: page }) });
+      ids.push(...j.items.filter((it) => it.status?.privacyStatus !== "private").map((it) => it.contentDetails.videoId));
+      page = j.nextPageToken; if (!page) break;
+    }
+    return ids;
+  }
+  async function ytConnect() {
+    const id = (settings.gClientId || "").trim();
+    if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see GOOGLE-SETUP.md)"); return; }
+    if (location.protocol === "file:") { toast("YouTube sign-in only works on your live website"); return; }
+    try {
+      await loadGsi();
+      if (!ytClient) ytClient = google.accounts.oauth2.initTokenClient({
+        client_id: id, scope: YT_SCOPE,
+        callback: (resp) => {
+          if (resp.error) { toast("YouTube: " + resp.error); return; }
+          ytAuth.token = resp.access_token; ytAuth.exp = Date.now() + (resp.expires_in || 3600) * 1000;
+          store.set("ytConnected", true);
+          ytLoadAll();
+        },
+      });
+      ytClient.requestAccessToken({ prompt: store.get("ytConnected") ? "" : "consent" });
+    } catch (err) { toast(err.message); }
+  }
+  function ytSignOut() {
+    if (ytAuth.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(ytAuth.token, () => {});
+    ytAuth.token = null; store.set("ytConnected", false); ytData = { channel: null, playlists: null, liked: null, results: null };
+    renderYt();
+  }
+  async function ytLoadAll() {
+    ytBusy = true; renderYt();
+    try {
+      const [ch, pl, lk] = await Promise.all([
+        ytFetch("channels", { part: "snippet", mine: true }),
+        ytFetch("playlists", { part: "snippet,contentDetails", mine: true, maxResults: 50 }),
+        ytFetch("videos", { part: "snippet,contentDetails", myRating: "like", maxResults: 50 }),
+      ]);
+      ytData.channel = ch.items?.[0]?.snippet || { title: "Your YouTube" };
+      ytData.playlists = pl.items || [];
+      ytData.liked = lk.items || [];
+    } catch (err) { if (err.message !== "expired") toast(err.message); }
+    ytBusy = false; renderYt();
+  }
+  async function ytSearch(q) {
+    ytView = "search"; ytData.results = null; ytBusy = true; renderYt();
+    try { ytData.results = (await ytFetch("search", { part: "snippet", q, type: "video,playlist", maxResults: 20, videoEmbeddable: "any" })).items || []; }
+    catch (err) { if (err.message !== "expired") toast(err.message); ytData.results = []; }
+    ytBusy = false; renderYt();
+  }
+  const thumbOf = (sn) => sn?.thumbnails?.medium?.url || sn?.thumbnails?.default?.url || "";
+  const ytRow = (attrs, sn, sub) => `<li class="yt-item" ${attrs}>
+      <span class="yt-thumb" style="background-image:url('${escapeHtml(thumbOf(sn))}')"><i>${icon("play")}</i></span>
+      <span class="yt-meta"><b>${escapeHtml(sn?.title || "Untitled")}</b><small>${escapeHtml(sub || "")}</small></span></li>`;
+  function renderYt() {
+    const box = $("#ytBox"); if (!box) return;
+    if (!ytSignedIn()) {
+      const hasId = /\.apps\.googleusercontent\.com$/.test(settings.gClientId || "");
+      box.innerHTML = `<div class="yt-signin">
+        <div class="yt-logo">${icon("play")}</div>
+        <h4>${store.get("ytConnected") ? "Reconnect YouTube" : "Your YouTube, inside Focus Space"}</h4>
+        <p class="muted small">Sign in to play your own playlists and liked videos, and search YouTube, without leaving the page.</p>
+        ${hasId ? "" : `<label class="field">Google Client ID <input id="ytClientId" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" /></label>
+          <p class="muted small">One-time setup. See <b>GOOGLE-SETUP.md</b>. It's the same ID as Calendar sync.</p>`}
+        <button class="btn primary" id="ytConnectBtn">Sign in with YouTube</button>
+      </div>`;
+      $("#ytClientId")?.addEventListener("change", (e) => { settings.gClientId = e.target.value.trim(); saveSettings(); $("#gClientId").value = settings.gClientId; ytClient = null; renderYt(); });
+      $("#ytConnectBtn").onclick = ytConnect;
+      return;
+    }
+    const ch = ytData.channel;
+    let list = "";
+    if (ytBusy) list = `<p class="muted small pad">Loading…</p>`;
+    else if (ytView === "playlists") {
+      list = ytData.playlists?.length ? `<ul class="yt-list">${ytData.playlists.map((p) => ytRow(`data-pl="${p.id}" data-title="${escapeHtml(p.snippet.title)}"`, p.snippet, `${p.contentDetails?.itemCount ?? ""} videos`)).join("")}</ul>`
+        : `<p class="muted small pad">You don't have any playlists yet.</p>`;
+    } else if (ytView === "liked") {
+      list = ytData.liked?.length ? `<button class="btn ghost small" id="ytPlayLiked">${icon("play")} Play all liked</button><ul class="yt-list">${ytData.liked.map((v, i) => ytRow(`data-liked="${i}"`, v.snippet, v.snippet.channelTitle)).join("")}</ul>`
+        : `<p class="muted small pad">No liked videos yet.</p>`;
+    } else {
+      list = ytData.results?.length ? `<ul class="yt-list">${ytData.results.map((r) => r.id.kind === "youtube#playlist"
+          ? ytRow(`data-pl="${r.id.playlistId}" data-title="${escapeHtml(r.snippet.title)}"`, r.snippet, "Playlist · " + r.snippet.channelTitle)
+          : ytRow(`data-v="${r.id.videoId}" data-title="${escapeHtml(r.snippet.title)}"`, r.snippet, r.snippet.channelTitle)).join("")}</ul>`
+        : `<p class="muted small pad">No results.</p>`;
+    }
+    box.innerHTML = `
+      <div class="yt-head">${ch?.thumbnails?.default?.url ? `<img src="${escapeHtml(ch.thumbnails.default.url)}" alt="" referrerpolicy="no-referrer" />` : ""}
+        <b>${escapeHtml(ch?.title || "YouTube")}</b><button class="link-btn" id="ytOut">Sign out</button></div>
+      <form class="row" id="ytSearchForm"><input id="ytQ" type="search" placeholder="Search YouTube…" value="${escapeHtml($("#ytQ")?.value || "")}" /><button class="btn primary small">Search</button></form>
+      <div class="chips"><button class="chip ${ytView === "playlists" ? "active" : ""}" data-v="playlists">My playlists</button><button class="chip ${ytView === "liked" ? "active" : ""}" data-v="liked">Liked</button>${ytData.results ? `<button class="chip ${ytView === "search" ? "active" : ""}" data-v="search">Results</button>` : ""}</div>
+      ${list}`;
+    $("#ytOut").onclick = ytSignOut;
+    $("#ytSearchForm").onsubmit = (e) => { e.preventDefault(); const q = $("#ytQ").value.trim(); if (q) ytSearch(q); };
+    $$(".chips .chip[data-v]", box).forEach((c) => (c.onclick = () => { ytView = c.dataset.v; renderYt(); }));
+    $("#ytPlayLiked")?.addEventListener("click", () => loadMusic("https://www.youtube.com/playlist?list=LL", true, "Liked videos"));
+    $$(".yt-item", box).forEach((li) => (li.onclick = () => {
+      if (li.dataset.pl) loadMusic(`https://www.youtube.com/playlist?list=${li.dataset.pl}`, true, li.dataset.title);
+      else if (li.dataset.v) loadMusic(`https://www.youtube.com/watch?v=${li.dataset.v}`, true, li.dataset.title);
+      else if (li.dataset.liked) {
+        const ids = ytData.liked.map((v) => v.id), i = +li.dataset.liked;
+        store.set("music", "https://www.youtube.com/playlist?list=LL");
+        addToHistory("https://www.youtube.com/playlist?list=LL", "youtube").title = "Liked videos"; saveHistory();
+        showPlayer({ kind: "youtube", ids, index: i, list: null }, "https://www.youtube.com/playlist?list=LL", true);
+      }
+    }));
+  }
+
   function showPlayer(e, url, autoplay) {
     const pl = $("#player");
     pl.dataset.kind = e.kind;
@@ -1148,10 +1289,11 @@
     document.body.classList.add("has-music");
     $('[data-panel="musicPanel"]').classList.add("playing");
   }
-  function loadMusic(url, autoplay = true) {
+  function loadMusic(url, autoplay = true, title = null) {
     const e = embedUrl(url);
     if (e.error) { toast(e.error); return; }
-    addToHistory(url, e.kind);
+    const item = addToHistory(url, e.kind);
+    if (title) { item.title = title; saveHistory(); }
     store.set("music", url);
     showPlayer(e, url, autoplay);
     renderHistory();
@@ -1986,7 +2128,7 @@
   }
   async function connectGoogle() {
     const id = $("#gClientId").value.trim();
-    if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see CALENDAR-SETUP.md)"); return; }
+    if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see GOOGLE-SETUP.md)"); return; }
     if (location.protocol === "file:") { toast("Google sign-in only works on your live website"); return; }
     settings.gClientId = id; saveSettings();
     try {

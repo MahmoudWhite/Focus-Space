@@ -154,7 +154,7 @@
 <div class="tab-pane hidden" data-pane="sync">
 <div class="sync-card">
 <div class="sync-head"><b>Google Calendar</b><span class="pill-status" id="gStatus">Not connected</span></div>
-<p class="muted small" id="gHelp">Shows your upcoming Google Calendar events here (read-only). It needs a free Google “Client ID” once. See <b>CALENDAR-SETUP.md</b> in your project for the 5-minute setup.</p>
+<p class="muted small" id="gHelp">Shows your upcoming Google Calendar events here (read-only). It needs a free Google “Client ID” once. See <b>GOOGLE-SETUP.md</b> in your project for the 5-minute setup (the same ID also works for YouTube).</p>
 <label class="field">Google Client ID <input id="gClientId" placeholder="xxxxxxxx.apps.googleusercontent.com" type="text"/></label>
 <div class="row"><button class="btn primary small" id="gConnect" type="button">Connect Google Calendar</button><button class="link-btn hidden" id="gRefresh" type="button">Refresh</button><button class="link-btn hidden" id="gDisconnect" type="button">Disconnect</button></div>
 </div>
@@ -178,7 +178,7 @@
 </aside>
 <aside class="panel glass left" id="musicPanel">
 <div class="panel-head"><h3>Music</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-<div class="seg tabs" id="musicTabs"><span class="seg-thumb"></span><button class="active" data-tab="play">Play</button><button data-tab="history">History</button></div>
+<div class="seg tabs" id="musicTabs"><span class="seg-thumb"></span><button class="active" data-tab="play">Play</button><button data-tab="yt">YouTube</button><button data-tab="history">History</button></div>
 <div class="tab-pane" data-pane="play">
 <p class="muted">Paste a YouTube, YouTube Music, Spotify or Apple Music link: a song, album or playlist.</p>
 <form class="row" id="musicForm">
@@ -188,7 +188,7 @@
 <div class="presets" id="musicPresets"></div>
 <p class="muted small">Music plays in the mini player (bottom left). In Ambient mode it moves to the centre.</p>
 </div>
-<div class="tab-pane hidden" data-pane="history">
+<div class="tab-pane hidden" data-pane="yt"><div class="yt-box" id="ytBox"></div></div><div class="tab-pane hidden" data-pane="history">
 <ul class="music-history" id="musicHistory"></ul>
 <div class="panel-foot"><span id="historyCount"></span><button class="link-btn" id="clearHistory">Clear history</button></div>
 </div>

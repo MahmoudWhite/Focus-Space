@@ -14,8 +14,9 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **Settings for each mode**: Focus, Short break and Long break each have their own length, end sound and auto-start (Settings → Timer modes, or the timer button next to "What are you working on?")
 - **End sounds**: airplane chime, train station, marimba, temple bell, singing bowl, gong, harp, birdsong and more
 - **Coloured tags**: pick a tag above the timer. Its colour shows on the timer, the mini timer pill and your stats
-- **Calendar**: add events, import `.ics` files (Apple Calendar or Outlook), connect Google Calendar (see `CALENDAR-SETUP.md`), get reminders, see "Up next" on Home, and start a focus session from any event
+- **Calendar**: add events, import `.ics` files (Apple Calendar or Outlook), connect Google Calendar (see `GOOGLE-SETUP.md`), get reminders, see "Up next" on Home, and start a focus session from any event
 
+- **YouTube inside Focus Space**: sign in (Music → YouTube) to play your own playlists and liked videos, and search YouTube. Setup is in `GOOGLE-SETUP.md`
 - **Rooms** (focus with friends): live chat, a shared timer, a list of who's focusing and on what, shared music each person can turn on or off, private rooms with an invite link or code, and public rooms. Uses Google sign-in; needs a one-time free Firebase setup (see `ROOMS-SETUP.md`)
 
 ### Everything else
