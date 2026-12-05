@@ -1,4 +1,4 @@
-# Focus Space
+# FocuSpace
 
 A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No accounts, no subscriptions, no build step. It's plain HTML, CSS and JavaScript.
 
@@ -16,7 +16,10 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **Coloured tags**: pick a tag above the timer. Its colour shows on the timer, the mini timer pill and your stats
 - **Calendar**: add events, import `.ics` files (Apple Calendar or Outlook), connect Google Calendar (see `GOOGLE-SETUP.md`), get reminders, see "Up next" on Home, and start a focus session from any event
 
-- **YouTube inside Focus Space**: sign in (Music → YouTube) to play your own playlists and liked videos, and search YouTube. Setup is in `GOOGLE-SETUP.md`
+- **Lofi Girl live streams** (Music → Lofi): pick a stream, and choose whether it becomes your background, your music, or both
+- **New mini player**: a slim control bar with previous, play/pause, next, the current song, an up-next queue and volume. Tap the middle to show the video
+- **YouTube window in Ambient mode**: a browser-style window with the video, Up next, Lofi live, your playlists, liked videos and search
+- **YouTube inside FocuSpace**: sign in (Music → YouTube) to play your own playlists and liked videos, and search YouTube. Setup is in `GOOGLE-SETUP.md`
 - **Rooms** (focus with friends): live chat, a shared timer, a list of who's focusing and on what, shared music each person can turn on or off, private rooms with an invite link or code, and public rooms. Uses Google sign-in; needs a one-time free Firebase setup (see `ROOMS-SETUP.md`)
 
 ### Everything else

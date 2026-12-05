@@ -4,14 +4,14 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
-<title>Focus Space</title>
+<title>focuspace</title>
 <meta content="A calm, beautiful focus space: timer, tasks, ambient sounds and live backgrounds." name="description"/>
 <meta content="#0b0b0f" name="theme-color"/>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
 <link href="style.css" rel="stylesheet"/>
-<link id="fontLink" rel="stylesheet"/></head>
+<link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
 <div class="bg-video" id="bgVideo"></div>
@@ -20,7 +20,7 @@
 <div class="vignette"></div>
 <!-- Top -->
 <header class="topbar">
-<div class="brand">focus<span>space</span></div>
+<div aria-label="focuspace" class="brand"><span class="b-focu">focu</span><span class="b-s">s</span><span class="b-pace">pace</span></div>
 <button class="island hidden" id="island" title="Open timer">
 <span class="island-dot"></span><span id="islandMode">Focus</span><b id="islandTime">25:00</b>
 </button>
@@ -87,14 +87,33 @@
 </section>
 </main>
 <!-- Bottom left -->
-<div class="player glass hidden" data-kind="" id="player">
-<div class="player-head">
-<span class="kind-badge" id="playerKind"></span>
-<b class="player-title" id="playerTitle">Now playing</b>
-<button aria-label="Minimise" class="icon-btn" id="playerMin" title="Minimise"></button>
-<button aria-label="Stop and close" class="icon-btn" id="playerClose" title="Stop and close"></button>
+<div class="player hidden min" data-kind="" id="player">
+<div class="pw-tabbar">
+<div class="pw-dots"><i></i><i></i><i></i></div>
+<div class="pw-tab"><img alt="" src="favicon.svg"/><span id="pwTabTitle">focuspace · YouTube</span></div>
+<form class="pw-search" id="pwSearch"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg><input autocomplete="off" id="pwQ" placeholder="Search YouTube" type="search"/></form>
 </div>
-<div class="player-body" id="musicEmbed"></div>
+<div class="pw-main">
+<div class="pw-video"><div class="player-body" id="musicEmbed"></div></div>
+<aside class="pw-side" id="pwSide"></aside>
+</div>
+<div class="pbar">
+<div class="pb-group">
+<button aria-label="Previous" class="pb-btn yt-only" id="pbPrev" title="Previous"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M18.5 6.2v11.6L10 12z" fill="currentColor"></path><path d="M6.5 6v12"></path></svg></button>
+<button aria-label="Play or pause" class="pb-btn yt-only" id="pbPlay" title="Play / pause"><svg aria-hidden="true" class="ic i-pause" viewbox="0 0 24 24"><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="6.5" y="5"></rect><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="13.9" y="5"></rect></svg><svg aria-hidden="true" class="ic i-play" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></button>
+<button aria-label="Next" class="pb-btn yt-only" id="pbNext" title="Next"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M5.5 6.2v11.6L14 12z" fill="currentColor"></path><path d="M17.5 6v12"></path></svg></button>
+</div>
+<button class="pb-center" id="pbCenter" title="Show or hide the video">
+<span class="pb-art" id="pbArt"></span>
+<span class="pb-text"><b id="playerTitle">Now playing</b><small><span class="kind-badge" id="playerKind"></span><span id="pbSub">Tap to show video</span></small></span>
+</button>
+<div class="pb-group">
+<button aria-label="Up next" class="pb-btn" id="pbQueue" title="Up next"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M9.5 7h10M9.5 12h10M9.5 17h10"></path><g fill="currentColor" stroke="none"><circle cx="5" cy="7" r="1.3"></circle><circle cx="5" cy="12" r="1.3"></circle><circle cx="5" cy="17" r="1.3"></circle></g></svg></button>
+<div class="pb-vol yt-only"><button aria-label="Volume" class="pb-btn" id="pbVolBtn" title="Volume"><svg aria-hidden="true" class="ic i-vol" viewbox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"></path></svg><svg aria-hidden="true" class="ic i-mute" viewbox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path d="M16 10l4 4M20 10l-4 4"></path></svg></button><input aria-label="Volume" id="pbVol" max="100" min="0" type="range" value="80"/></div>
+<button aria-label="Stop and close" class="pb-btn" id="playerClose" title="Stop and close"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</div>
+<div class="pqueue glass hidden" id="pQueue"></div>
 </div><nav class="corner left">
 <button aria-label="Tasks" class="cbtn" data-panel="tasksPanel" data-tip="Tasks" title="Tasks (T)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M4 6.5l1.6 1.6L8.5 5M4 15.5l1.6 1.6 2.9-3.1M12 7h8M12 16h8"></path></svg></button><button aria-label="Calendar" class="cbtn" data-panel="calendarPanel" data-tip="Calendar" title="Calendar (C)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><rect height="15.5" rx="3" width="17" x="3.5" y="5"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg></button>
 <button aria-label="Ambient sounds" class="cbtn" data-panel="soundsPanel" data-tip="Ambient sounds" title="Ambient sounds (S)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"></path></svg></button>
@@ -178,7 +197,7 @@
 </aside>
 <aside class="panel glass left" id="musicPanel">
 <div class="panel-head"><h3>Music</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-<div class="seg tabs" id="musicTabs"><span class="seg-thumb"></span><button class="active" data-tab="play">Play</button><button data-tab="yt">YouTube</button><button data-tab="history">History</button></div>
+<div class="seg tabs" id="musicTabs"><span class="seg-thumb"></span><button class="active" data-tab="play">Play</button><button data-tab="lofi">Lofi</button><button data-tab="yt">YouTube</button><button data-tab="history">History</button></div>
 <div class="tab-pane" data-pane="play">
 <p class="muted">Paste a YouTube, YouTube Music, Spotify or Apple Music link: a song, album or playlist.</p>
 <form class="row" id="musicForm">
@@ -188,7 +207,13 @@
 <div class="presets" id="musicPresets"></div>
 <p class="muted small">Music plays in the mini player (bottom left). In Ambient mode it moves to the centre.</p>
 </div>
-<div class="tab-pane hidden" data-pane="yt"><div class="yt-box" id="ytBox"></div></div><div class="tab-pane hidden" data-pane="history">
+<div class="tab-pane hidden" data-pane="lofi">
+<p class="muted small">Lofi Girl's 24/7 live streams. Pick one, and choose what it changes:</p>
+<label class="check"><input id="lofiBg" type="checkbox"/> Change my background to the stream</label>
+<label class="check"><input id="lofiMusic" type="checkbox"/> Play the stream's music</label>
+<div class="lofi-grid" id="lofiGrid"></div>
+<button class="link-btn hidden" id="lofiBgOff">Stop the stream background</button>
+</div><div class="tab-pane hidden" data-pane="yt"><div class="yt-box" id="ytBox"></div></div><div class="tab-pane hidden" data-pane="history">
 <ul class="music-history" id="musicHistory"></ul>
 <div class="panel-foot"><span id="historyCount"></span><button class="link-btn" id="clearHistory">Clear history</button></div>
 </div>
@@ -277,7 +302,7 @@
 <h4>More</h4>
 <p class="muted small">Embed in Notion: add an <b>/embed</b> block with your site link ending in <code>?embed=1</code> to show only the timer.</p>
 <p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> ambient / home / focus · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>N</kbd> notes · <kbd>C</kbd> calendar · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> close</p>
-<p class="muted small"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></p>
+<p class="muted small"><a href="privacy.html" rel="noopener" target="_blank">Privacy policy</a> · <a href="terms.html" rel="noopener" target="_blank">Terms</a></p>
 </section>
 </aside>
 <div class="welcome hidden" id="welcome">

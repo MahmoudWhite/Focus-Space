@@ -355,7 +355,7 @@
     $("#sessionInfo").textContent = timer.mode === "focus"
       ? `Session ${Math.min(timer.cycleDone + 1, n)} of ${n} · ${modeMsgs.focus}`
       : modeMsgs[timer.mode];
-    document.title = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "Focus Space";
+    document.title = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "focuspace";
   }
 
   function updateIsland(text) {
@@ -963,8 +963,6 @@
   const kindNames = { youtube: "YouTube", spotify: "Spotify", apple: "Apple Music" };
   let history = store.get("musicHistory", []);
   const saveHistory = () => store.set("musicHistory", history.slice(0, 60));
-  $("#playerMin").innerHTML = icon("minus");
-  $("#playerClose").innerHTML = icon("x");
 
   function guessTitle(url, kind) {
     try {
@@ -1041,6 +1039,7 @@
     placeThumb($("#musicTabs"));
     if (b.dataset.tab === "history") renderHistory();
     if (b.dataset.tab === "yt") renderYt();
+    if (b.dataset.tab === "lofi") { renderLofi(); refreshLofi(); }
   });
 
   // YouTube: use the official IFrame Player API so we can see *why* something won't play
@@ -1103,11 +1102,16 @@
             else if (autoplay) ytPlayer.playVideo?.();
           },
           onStateChange: (ev) => {
+            $("#player").classList.toggle("is-playing", ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.BUFFERING);
             if (ev.data === YT.PlayerState.PLAYING) {
               ytSkips = 0;
-              const t = ytPlayer.getVideoData?.().title;
-              if (t) $("#playerTitle").textContent = t;
+              const d = ytPlayer.getVideoData?.() || {};
+              if (d.title) { $("#playerTitle").textContent = d.title; $("#pwTabTitle").textContent = d.title; }
+              if (d.video_id) setArt(`https://i.ytimg.com/vi/${d.video_id}/mqdefault.jpg`);
+              $("#pbSub").textContent = d.author || "YouTube";
+              ytPlayer.setVolume?.(+$("#pbVol").value);
               if (!/cut off/.test($("#playerNote")?.textContent || "")) playerNote("");
+              renderQueue(); if (pwSideTab === "next") renderSide();
             }
           },
           onError: (ev) => {
@@ -1208,7 +1212,7 @@
       ytData.playlists = pl.items || [];
       ytData.liked = lk.items || [];
     } catch (err) { if (err.message !== "expired") toast(err.message); }
-    ytBusy = false; renderYt();
+    ytBusy = false; renderYt(); renderSide(); refreshLofi();
   }
   async function ytSearch(q) {
     ytView = "search"; ytData.results = null; ytBusy = true; renderYt();
@@ -1276,7 +1280,10 @@
   function showPlayer(e, url, autoplay) {
     const pl = $("#player");
     pl.dataset.kind = e.kind;
-    pl.classList.remove("hidden", "min");
+    pl.classList.remove("hidden", "is-playing");
+    pl.classList.toggle("min", e.kind === "youtube" ? !store.get("videoOpen", false) : false);
+    setArt(e.kind === "youtube" && e.vid ? `https://i.ytimg.com/vi/${e.vid}/mqdefault.jpg` : null, e.kind);
+    $("#pbSub").textContent = kindNames[e.kind];
     if (e.kind === "youtube") showYouTube(e, autoplay);
     else {
       try { ytPlayer?.destroy?.(); } catch {} ytPlayer = null;
@@ -1309,7 +1316,172 @@
     renderHistory();
   }
   $("#playerClose").addEventListener("click", stopMusic);
-  $("#playerMin").addEventListener("click", () => $("#player").classList.toggle("min"));
+
+  // ----- control bar (mini player) -----
+  function setArt(src, kind) {
+    const a = $("#pbArt");
+    a.style.backgroundImage = src ? `url("${src}")` : "";
+    a.className = "pb-art" + (src ? "" : " k-" + (kind || $("#player").dataset.kind));
+  }
+  const ytReady = () => ytPlayer && typeof ytPlayer.getPlayerState === "function";
+  $("#pbPlay").addEventListener("click", () => {
+    if (!ytReady()) return;
+    const st = ytPlayer.getPlayerState();
+    st === 1 || st === 3 ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+  });
+  $("#pbPrev").addEventListener("click", () => ytReady() && ((ytPlayer.getPlaylist?.()?.length > 1) ? ytPlayer.previousVideo() : ytPlayer.seekTo(0, true)));
+  $("#pbNext").addEventListener("click", () => ytReady() && ytPlayer.nextVideo());
+  $("#pbCenter").addEventListener("click", () => {
+    const pl = $("#player");
+    if (document.body.dataset.view === "ambient") return;
+    pl.classList.toggle("min");
+    if (pl.dataset.kind === "youtube") store.set("videoOpen", !pl.classList.contains("min"));
+  });
+  $("#pbVol").value = store.get("ytVolume", 80);
+  function setVol(v) {
+    v = Math.max(0, Math.min(100, +v)); $("#pbVol").value = v; store.set("ytVolume", v);
+    $("#player").classList.toggle("muted", v === 0);
+    if (ytReady()) { ytPlayer.setVolume(v); v ? ytPlayer.unMute() : ytPlayer.mute(); }
+  }
+  $("#pbVol").addEventListener("input", (e) => setVol(e.target.value));
+  let lastVol = 80;
+  $("#pbVolBtn").addEventListener("click", () => {
+    const v = +$("#pbVol").value;
+    if (v) { lastVol = v; setVol(0); } else setVol(lastVol || 60);
+  });
+
+  // queue ("up next"): the YouTube playlist if there is one, otherwise recent history
+  const ytTitles = store.get("ytTitles", {});
+  function ytTitle(id) {
+    if (ytTitles[id]) return Promise.resolve(ytTitles[id]);
+    return fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`)
+      .then((r) => (r.ok ? r.json() : null)).then((j) => {
+        if (j?.title) { ytTitles[id] = j.title; store.set("ytTitles", Object.fromEntries(Object.entries(ytTitles).slice(-400))); }
+        return j?.title || null;
+      }).catch(() => null);
+  }
+  function queueHtml() {
+    const list = ytReady() ? ytPlayer.getPlaylist?.() : null;
+    if (list?.length > 1) {
+      const cur = ytPlayer.getPlaylistIndex?.() ?? -1;
+      return `<h5>Up next · ${cur + 1} of ${list.length}</h5><ul class="q-list">` + list.slice(0, 200).map((id, i) => `
+        <li class="${i === cur ? "now" : ""}" data-qi="${i}"><span class="q-thumb" style="background-image:url('https://i.ytimg.com/vi/${id}/default.jpg')"></span>
+        <span class="q-title" data-tid="${id}">${escapeHtml(ytTitles[id] || "Loading…")}</span>${i === cur ? `<i class="eq"><b></b><b></b><b></b></i>` : ""}</li>`).join("") + `</ul>`;
+    }
+    return `<h5>Recently played</h5><ul class="q-list">` + history.slice(0, 10).map((h) => `
+      <li data-qurl="${escapeHtml(h.url)}"><span class="q-thumb k-${h.kind}"></span><span class="q-title">${escapeHtml(h.title)}</span></li>`).join("") + `</ul>`;
+  }
+  function fillTitles(root) {
+    $$("[data-tid]", root).forEach((el) => { if (!ytTitles[el.dataset.tid]) ytTitle(el.dataset.tid).then((t) => { if (t) el.textContent = t; }); });
+  }
+  function renderQueue() {
+    const q = $("#pQueue"); if (q.classList.contains("hidden")) return;
+    q.innerHTML = queueHtml(); fillTitles(q);
+    $("li.now", q)?.scrollIntoView({ block: "nearest" });
+  }
+  function onQueueClick(e) {
+    const li = e.target.closest("li"); if (!li) return;
+    if (li.dataset.qi) ytPlayer.playVideoAt(+li.dataset.qi);
+    else if (li.dataset.qurl) loadMusic(li.dataset.qurl);
+  }
+  $("#pQueue").addEventListener("click", (e) => { onQueueClick(e); $("#pQueue").classList.add("hidden"); });
+  $("#pbQueue").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (document.body.dataset.view === "ambient" && $("#player").dataset.kind === "youtube") { pwSideTab = "next"; renderSide(); return; }
+    $("#pQueue").classList.toggle("hidden"); renderQueue();
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#pQueue, #pbQueue")) $("#pQueue").classList.add("hidden"); });
+
+  // ----- Lofi Girl live streams -----
+  const LOFI_CHANNEL = "UCSJ4gkVC6NrvII8umztf0Ow";
+  const LOFI_BASE = [
+    { id: "jfKfPfyJRdk", name: "lofi hip hop radio 📚 beats to relax/study to" },
+    { id: "rUxyKA_-grg", name: "lofi hip hop radio 💤 beats to sleep/chill to" },
+    { id: "4xDzrJKXOOY", name: "synthwave radio 🌌 beats to chill/game to" },
+    { id: "nWjC1RnLYbM", name: "peaceful piano radio 🎹 music to focus/study to" },
+  ];
+  function lofiList() {
+    const live = store.get("lofiLive", null);
+    const extra = (live?.list || []).filter((x) => !LOFI_BASE.some((b) => b.id === x.id));
+    return [...LOFI_BASE, ...extra];
+  }
+  async function refreshLofi() { // when signed in to YouTube: ask for Lofi Girl's current live streams (cached 12h)
+    const live = store.get("lofiLive", null);
+    if (!ytSignedIn() || (live && Date.now() - live.t < 12 * 3600000)) return;
+    try {
+      const j = await ytFetch("search", { part: "snippet", channelId: LOFI_CHANNEL, eventType: "live", type: "video", maxResults: 15 });
+      const list = (j.items || []).map((it) => ({ id: it.id.videoId, name: it.snippet.title.replace(/&amp;/g, "&").replace(/&#39;/g, "'") }));
+      store.set("lofiLive", { t: Date.now(), list });
+      renderLofi(); if (pwSideTab === "live") renderSide();
+    } catch {}
+  }
+  if (settings.lofiBg === undefined) { settings.lofiBg = true; settings.lofiMusic = true; }
+  $("#lofiBg").checked = settings.lofiBg; $("#lofiMusic").checked = settings.lofiMusic;
+  $("#lofiBg").addEventListener("change", (e) => { settings.lofiBg = e.target.checked; saveSettings(); });
+  $("#lofiMusic").addEventListener("change", (e) => { settings.lofiMusic = e.target.checked; saveSettings(); });
+  const lofiUrl = (id) => `https://www.youtube.com/watch?v=${id}`;
+  function lofiCards(compact) {
+    const cur = store.get("lofiCurrent", null);
+    return lofiList().map((s) => `<button class="lofi-card ${s.id === cur ? "active" : ""}" data-lofi="${s.id}" title="${escapeHtml(s.name)}">
+      <span class="lofi-thumb" style="background-image:url('https://i.ytimg.com/vi/${s.id}/mqdefault.jpg')"><i class="live-badge">${icon("live")} LIVE</i></span>
+      <span class="lofi-name">${escapeHtml(s.name)}</span></button>`).join("");
+  }
+  function chooseLofi(id) {
+    const s = lofiList().find((x) => x.id === id); if (!s) return;
+    if (!settings.lofiBg && !settings.lofiMusic) { toast("Turn on “background” or “music” first"); return; }
+    store.set("lofiCurrent", id);
+    if (settings.lofiBg) { settings.videoBg = lofiUrl(id); saveSettings(); applyVideo(); $("#videoInput").value = settings.videoBg; }
+    if (settings.lofiMusic) loadMusic(lofiUrl(id), true, s.name);
+    toast(`📻 ${s.name.split(/ [-–] | beats| music/)[0]}`);
+    renderLofi(); if (pwSideTab === "live") renderSide();
+  }
+  function renderLofi() {
+    $("#lofiGrid").innerHTML = lofiCards();
+    $("#lofiBgOff").classList.toggle("hidden", !(settings.videoBg && lofiList().some((x) => settings.videoBg.includes(x.id))));
+  }
+  $("#lofiGrid").addEventListener("click", (e) => { const b = e.target.closest("[data-lofi]"); if (b) chooseLofi(b.dataset.lofi); });
+  $("#lofiBgOff").addEventListener("click", () => { settings.videoBg = null; saveSettings(); applyVideo(); store.set("lofiCurrent", null); renderLofi(); });
+
+  // ----- Ambient: YouTube window side panel -----
+  let pwSideTab = "next";
+  function renderSide() {
+    const side = $("#pwSide"); if (!side) return;
+    const tabs = [["next", "Up next"], ["live", "Lofi live"], ["mine", "Playlists"], ["liked", "Liked"]];
+    if (ytData.results) tabs.push(["results", "Results"]);
+    let body = "";
+    if (pwSideTab === "next") body = queueHtml();
+    else if (pwSideTab === "live") body = `<div class="lofi-grid one">${lofiCards()}</div>`;
+    else if (!ytSignedIn()) body = `<div class="pw-signin"><p class="muted small">Sign in to YouTube to see your playlists and liked videos here.</p><button class="btn primary small" data-act="signin">Sign in with YouTube</button></div>`;
+    else if (pwSideTab === "mine") body = (ytData.playlists || []).length ? `<ul class="yt-list">` + ytData.playlists.map((p) => ytRow(`data-pl="${p.id}" data-title="${escapeHtml(p.snippet.title)}"`, p.snippet, `${p.contentDetails?.itemCount ?? ""} videos`)).join("") + `</ul>` : `<p class="muted small">No playlists yet.</p>`;
+    else if (pwSideTab === "liked") body = (ytData.liked || []).length ? `<ul class="yt-list">` + ytData.liked.map((v, i) => ytRow(`data-liked="${i}"`, v.snippet, v.snippet.channelTitle)).join("") + `</ul>` : `<p class="muted small">No liked videos yet.</p>`;
+    else if (pwSideTab === "results") body = ytData.results?.length ? `<ul class="yt-list">` + ytData.results.map((r) => r.id.kind === "youtube#playlist"
+        ? ytRow(`data-pl="${r.id.playlistId}" data-title="${escapeHtml(r.snippet.title)}"`, r.snippet, "Playlist · " + r.snippet.channelTitle)
+        : ytRow(`data-v="${r.id.videoId}" data-title="${escapeHtml(r.snippet.title)}"`, r.snippet, r.snippet.channelTitle)).join("") + `</ul>` : `<p class="muted small">${ytBusy ? "Searching…" : "No results."}</p>`;
+    side.innerHTML = `<div class="pw-side-tabs">${tabs.map(([k, n]) => `<button class="${k === pwSideTab ? "active" : ""}" data-side="${k}">${n}</button>`).join("")}</div><div class="pw-side-body">${body}</div>`;
+    fillTitles(side);
+    $(".q-list li.now", side)?.scrollIntoView({ block: "nearest" });
+  }
+  $("#pwSide").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-side]"); if (t) { pwSideTab = t.dataset.side; renderSide(); if (pwSideTab === "live") refreshLofi(); return; }
+    if (e.target.closest('[data-act="signin"]')) { ytConnect(); return; }
+    const lofi = e.target.closest("[data-lofi]"); if (lofi) { chooseLofi(lofi.dataset.lofi); return; }
+    const li = e.target.closest("li"); if (!li) return;
+    if (li.dataset.qi || li.dataset.qurl) { onQueueClick(e); return; }
+    if (li.dataset.pl) loadMusic(`https://www.youtube.com/playlist?list=${li.dataset.pl}`, true, li.dataset.title);
+    else if (li.dataset.v) loadMusic(`https://www.youtube.com/watch?v=${li.dataset.v}`, true, li.dataset.title);
+    else if (li.dataset.liked) {
+      const ids = ytData.liked.map((v) => v.id);
+      store.set("music", "https://www.youtube.com/playlist?list=LL");
+      showPlayer({ kind: "youtube", ids, index: +li.dataset.liked, list: null }, "https://www.youtube.com/playlist?list=LL", true);
+    }
+  });
+  $("#pwSearch").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("#pwQ").value.trim(); if (!q) return;
+    if (!ytSignedIn()) { toast("Sign in to YouTube to search (Music → YouTube)"); pwSideTab = "mine"; renderSide(); return; }
+    pwSideTab = "results"; renderSide();
+    await ytSearch(q); renderSide();
+  });
   $("#musicForm").addEventListener("submit", (e) => { e.preventDefault(); loadMusic($("#musicInput").value); $("#musicInput").value = ""; });
   const presets = [["Lofi beats (live)", "https://www.youtube.com/watch?v=jfKfPfyJRdk"]];
   $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("");
@@ -1872,7 +2044,7 @@
     store.set("view", v);
     placeThumbs();
     updateIsland();
-    if (v === "ambient") updateSceneName();
+    if (v === "ambient") { updateSceneName(); renderSide(); }
   }
   $$(".view-btn").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   $("#island").addEventListener("click", () => setView("focus"));
