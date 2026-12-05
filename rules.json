@@ -1,0 +1,176 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "x-frame-options",
+          "operation": "remove"
+        },
+        {
+          "header": "content-security-policy",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "youtube.com"
+      ],
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "initiatorDomains": [
+        "focus-space-o2kk.onrender.com",
+        "localhost",
+        "youtube.com",
+        "google.com",
+        "spotify.com",
+        "apple.com",
+        "soundcloud.com"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "x-frame-options",
+          "operation": "remove"
+        },
+        {
+          "header": "content-security-policy",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "accounts.google.com",
+        "consent.google.com"
+      ],
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "initiatorDomains": [
+        "focus-space-o2kk.onrender.com",
+        "localhost",
+        "youtube.com",
+        "google.com",
+        "spotify.com",
+        "apple.com",
+        "soundcloud.com"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "x-frame-options",
+          "operation": "remove"
+        },
+        {
+          "header": "content-security-policy",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "spotify.com"
+      ],
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "initiatorDomains": [
+        "focus-space-o2kk.onrender.com",
+        "localhost",
+        "youtube.com",
+        "google.com",
+        "spotify.com",
+        "apple.com",
+        "soundcloud.com"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "x-frame-options",
+          "operation": "remove"
+        },
+        {
+          "header": "content-security-policy",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "music.apple.com",
+        "idmsa.apple.com",
+        "appleid.apple.com",
+        "authorize.music.apple.com"
+      ],
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "initiatorDomains": [
+        "focus-space-o2kk.onrender.com",
+        "localhost",
+        "youtube.com",
+        "google.com",
+        "spotify.com",
+        "apple.com",
+        "soundcloud.com"
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "x-frame-options",
+          "operation": "remove"
+        },
+        {
+          "header": "content-security-policy",
+          "operation": "remove"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "soundcloud.com"
+      ],
+      "resourceTypes": [
+        "sub_frame"
+      ],
+      "initiatorDomains": [
+        "focus-space-o2kk.onrender.com",
+        "localhost",
+        "youtube.com",
+        "google.com",
+        "spotify.com",
+        "apple.com",
+        "soundcloud.com"
+      ]
+    }
+  }
+]
