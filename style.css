@@ -1377,3 +1377,40 @@ body.has-bgvideo .cbtn, body.has-bgvideo .views, body.has-bgvideo .player.min, b
 .vid-tile video.vt-prev.on { opacity: 1; }
 .vid-tile .vt-poster { z-index: 0; } .vid-tile video.vt-prev { z-index: 1; }
 .vid-tile small, .vid-tile .live-badge { z-index: 2; }
+.ya-wbtn { margin-left: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font-size: 12px; font-weight: 600; }
+.ya-wbtn:hover { background: rgba(255,255,255,.24); }
+
+/* ---- music-apps window ---- */
+nav.corner.left #ytAppBtn, body.is-desktop nav.corner.left #ytAppBtn { display: none !important; }
+.ya-apps { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ya-app { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: rgba(255,255,255,.7); transition: background .2s, color .2s; }
+.ya-app i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); opacity: .5; }
+.ya-app.open i { opacity: 1; }
+.ya-app:hover { background: rgba(255,255,255,.08); color: #fff; }
+.ya-app.on { background: rgba(255,255,255,.14); color: #fff; }
+.ya-app.on i { opacity: 1; box-shadow: 0 0 8px var(--c); }
+.ya-body { position: relative; }
+.ya-body .ya-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; border-radius: 0 0 23px 23px; visibility: hidden; }
+.ya-body .ya-frame.on { visibility: visible; }
+/* Music panel: app buttons */
+.music-apps-box { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.music-apps-box h5 { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.music-apps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.music-apps button { display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,.08); font-size: 12.5px; font-weight: 600; transition: background .2s, transform .25s var(--spring); }
+.music-apps button:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+.music-apps button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.music-apps-box a { color: #fff; }
+/* badge on the bar's art shows which app is playing */
+#player[data-src="ytw"] .pb-art::after { background-color: var(--app, #ff0033); }
+
+/* ---- drawn lofi scenes ---- */
+.bg .art-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.art-tile { overflow: hidden; }
+.art-tile .art-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.art-tile .art-svg * { animation-play-state: paused !important; }
+.art-tile:hover .art-svg * { animation-play-state: running !important; }
+.art-tile small, .art-tile .live-badge { z-index: 1; }
+/* the YouTube pill is gone: the mini player handles everything */
+.ya-pill { display: none !important; }
+/* the site's icon style (outlined svgs) must not reach the drawings */
+svg.art-svg { stroke: none; stroke-width: 1; fill: #000; stroke-linecap: butt; stroke-linejoin: miter; }

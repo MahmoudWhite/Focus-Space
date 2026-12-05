@@ -123,7 +123,7 @@
 <div class="pqueue glass hidden" id="pQueue"></div>
 </div><div aria-label="YouTube" class="ytapp hidden" id="ytApp">
 <div class="ya-bar glassbar">
-<div class="ya-id"><span class="ya-yt"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></span><span id="yaTitle">YouTube</span></div>
+<div class="ya-apps" id="yaApps"></div>
 <div class="ya-nav">
 <button aria-label="Back" data-act="back" title="Back"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg></button>
 <button aria-label="Forward" data-act="fwd" title="Forward"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg></button>
@@ -138,13 +138,7 @@
 </div>
 <div class="ya-warn hidden" id="yaWarn"></div><div class="ya-body" id="yaBody"></div>
 </div>
-<div class="ya-pill hidden" id="yaPill">
-<span class="ya-yt"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></span>
-<span class="ya-pill-title" id="yaPillTitle">YouTube</span>
-<button aria-label="Play or pause" class="pb-btn" id="yaPlay" title="Play / pause"><svg aria-hidden="true" class="ic i-pause" viewbox="0 0 24 24"><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="6.5" y="5"></rect><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="13.9" y="5"></rect></svg><svg aria-hidden="true" class="ic i-play" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></button>
-<button aria-label="Open YouTube" class="pb-btn" id="yaOpen" title="Open YouTube"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"></path></svg></button>
-<button aria-label="Close YouTube" class="pb-btn" id="yaClose" title="Close YouTube"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-</div><nav class="corner left">
+<nav class="corner left">
 <button aria-label="Tasks" class="cbtn in-menu" data-panel="tasksPanel" data-tip="Tasks" title="Tasks (T)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M4 6.5l1.6 1.6L8.5 5M4 15.5l1.6 1.6 2.9-3.1M12 7h8M12 16h8"></path></svg></button><button aria-label="Calendar" class="cbtn in-menu" data-panel="calendarPanel" data-tip="Calendar" title="Calendar (C)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><rect height="15.5" rx="3" width="17" x="3.5" y="5"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg></button>
 <button aria-label="Ambient sounds" class="cbtn in-menu" data-panel="soundsPanel" data-tip="Ambient sounds" title="Ambient sounds (S)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"></path></svg></button>
 <button aria-label="Music" class="cbtn" data-panel="musicPanel" data-tip="Music" title="Music"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M9 18V6l11-2v12"></path><circle cx="6.5" cy="18" r="2.5"></circle><circle cx="17.5" cy="16" r="2.5"></circle></svg></button><button aria-label="YouTube" class="cbtn desktop-only in-menu" data-tip="YouTube" id="ytAppBtn" title="YouTube"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><rect height="13" rx="4" width="19" x="2.5" y="5.5"></rect><path d="M10.2 9.3v5.4l4.6-2.7z" fill="currentColor"></path></svg></button>
@@ -228,7 +222,17 @@
 <aside class="panel glass left" id="musicPanel">
 <div class="panel-head"><h3>Music</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
 <div class="seg tabs" id="musicTabs"><span class="seg-thumb"></span><button class="active" data-tab="play">Play</button><button data-tab="lofi">Lofi</button><button data-tab="yt">YouTube</button><button data-tab="history">History</button></div>
-<div class="tab-pane" data-pane="play">
+<div class="tab-pane" data-pane="play"><div class="music-apps-box">
+<h5>Music apps</h5>
+<div class="music-apps" id="musicApps">
+<button data-app="youtube" style="--c:#ff0033"><i></i>YouTube</button>
+<button data-app="ytmusic" style="--c:#ff4e45"><i></i>YouTube Music</button>
+<button data-app="spotify" style="--c:#1ed760"><i></i>Spotify</button>
+<button data-app="apple" style="--c:#fa2d48"><i></i>Apple Music</button>
+<button data-app="soundcloud" style="--c:#ff5500"><i></i>SoundCloud</button>
+</div>
+<p class="muted small">Opens the real app inside focuspace, where you can sign in. Needs the <a download="" href="focuspace-helper.zip">focuspace helper</a> in Chrome.</p>
+</div>
 <p class="muted">Paste a YouTube, YouTube Music, Spotify or Apple Music link: a song, album or playlist.</p>
 <form class="row" id="musicForm">
 <input id="musicInput" placeholder="Paste a link…" type="url"/>
@@ -350,6 +354,7 @@
 <div class="toast" id="toast"></div>
 <script src="icons.js"></script>
 <script src="firebase-config.js"></script>
+<script src="scenes.js"></script>
 <script src="app.js"></script>
 <script src="rooms.js" type="module"></script>
 </body>
