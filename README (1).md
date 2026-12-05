@@ -50,7 +50,6 @@ Everything is saved in your browser's `localStorage`.
 
 ## Credits
 
-- Icons: [Phosphor Icons](https://phosphoricons.com) (MIT licence, see `LICENSE-phosphor-icons.txt`)
 - Photos: [Unsplash](https://unsplash.com/license)
 
 ## Run locally
