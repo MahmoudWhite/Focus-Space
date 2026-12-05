@@ -464,7 +464,6 @@
 
   // working on
   $("#workingOn").value = store.get("workingOn", "");
-  $("#workingOn").addEventListener("input", (e) => store.set("workingOn", e.target.value));
 
   // --- coloured tags ---
   function renderTagPill() {
@@ -512,7 +511,7 @@
       list.innerHTML = tasks.map((t) => {
         const doneSubs = t.subs.filter((s) => s.done).length;
         return `
-        <li class="task ${t.done ? "done" : ""} ${t.open ? "open" : ""}" data-id="${t.id}">
+        <li class="task ${t.done ? "done" : ""} ${t.open ? "open" : ""} ${store.get("curTask", null)?.id === t.id ? "now" : ""}" data-id="${t.id}">
           <div class="task-row" draggable="true">
             <span class="grip" title="Drag to reorder">${icon("dotssixvertical")}</span>
             <input type="checkbox" data-act="done" ${t.done ? "checked" : ""} aria-label="Done" />
@@ -525,6 +524,7 @@
               ${linkEditing === t.id ? `<form class="link-form" data-act="linkform"><input type="text" inputmode="url" placeholder="https://…" value="${escapeHtml(t.link)}" /><button class="btn primary small">Save</button>${t.link ? `<button type="button" class="link-btn" data-act="unlink">Remove</button>` : ""}</form>` : ""}
             </div>
             <div class="task-actions">
+              <button data-act="focuson" title="Focus on this">${icon("target")}</button>
               <button data-act="addsub" title="Add subtask">${icon("plus")}</button>
               <button data-act="link" title="${t.link ? "Edit link" : "Add link"}">${icon("link")}</button>
               <button data-act="del" title="Delete">${icon("trash")}</button>
@@ -542,6 +542,7 @@
     }
     const left = tasks.filter((t) => !t.done).length;
     $("#taskCount").textContent = `${left} of ${tasks.length} left`;
+    if (typeof renderWorking === "function" && document.getElementById("taskPick")) try { renderWorking(); } catch {}
   }
 
   $("#taskForm").addEventListener("submit", (e) => {
@@ -626,6 +627,103 @@
     $(`.task[data-id="${dragId}"]`)?.classList.add("dragging");
   });
   renderTasks();
+
+
+  // ---------- "What are you working on?" = pick one of your tasks ----------
+  let curTask = store.get("curTask", null); // { id, sid? }
+  const wo = $("#workingOn");
+  function findCur(ct = curTask) {
+    if (!ct) return null;
+    const t = tasks.find((x) => x.id === ct.id); if (!t) return null;
+    if (ct.sid) { const st = t.subs.find((x) => x.id === ct.sid); return st ? { t, st, label: st.text, sub: t.text } : null; }
+    return { t, label: t.text };
+  }
+  function renderWorking() {
+    const c = findCur();
+    if (curTask && !c) { curTask = null; store.set("curTask", null); }
+    $("#taskPick").classList.toggle("has-task", !!c);
+    if (c && document.activeElement !== wo) wo.value = c.label;
+    if (!c && document.activeElement !== wo && !wo.value) wo.placeholder = tasks.some((t) => !t.done) ? "Pick a task, or type a new one" : "Type a task and press Enter";
+    store.set("workingOn", wo.value);
+  }
+  function setCurrent(ct) {
+    curTask = ct; store.set("curTask", ct);
+    const c = findCur(); wo.value = c ? c.label : "";
+    store.set("workingOn", wo.value);
+    $("#tpMenu").classList.add("hidden");
+    renderWorking(); renderTasks();
+  }
+  function openTaskMenu() {
+    const q = wo.value.trim().toLowerCase();
+    const c = findCur();
+    const filter = c && c.label.toLowerCase() === q ? "" : q;
+    const items = [];
+    tasks.filter((t) => !t.done).forEach((t) => {
+      const subs = t.subs.filter((st) => !st.done);
+      const hit = (x) => !filter || x.toLowerCase().includes(filter);
+      if (hit(t.text) || subs.some((st) => hit(st.text))) {
+        items.push(`<button class="tp-item ${curTask?.id === t.id && !curTask.sid ? "on" : ""}" data-id="${t.id}"><i></i><span>${escapeHtml(t.text)}</span>${t.link ? icon("link", "tp-ic") : ""}</button>`);
+        subs.filter((st) => hit(st.text) || hit(t.text)).forEach((st) => items.push(`<button class="tp-item sub ${curTask?.sid === st.id ? "on" : ""}" data-id="${t.id}" data-sid="${st.id}"><i></i><span>${escapeHtml(st.text)}</span></button>`));
+      }
+    });
+    const typed = wo.value.trim();
+    const exact = typed && tasks.some((t) => t.text.toLowerCase() === typed.toLowerCase());
+    $("#tpMenu").innerHTML = (items.length ? `<h6>Your tasks</h6>` + items.join("") : `<p class="tp-empty">${tasks.some((t) => !t.done) ? "No matching tasks" : "No tasks yet"}</p>`) +
+      (typed && !exact && !(c && c.label === typed) ? `<button class="tp-item add" data-add="1">${icon("plus")}<span>Add “${escapeHtml(typed)}” as a task</span></button>` : "") +
+      (c ? `<button class="tp-item clear" data-clear="1"><span>Clear current task</span></button>` : "");
+    $("#tpMenu").classList.remove("hidden");
+  }
+  function addTaskFromBox(text) {
+    const { text: tx, link } = splitLink(text);
+    const t = { id: uid(), text: tx, link, done: false, subs: [], open: true };
+    tasks.push(t); saveTasks();
+    setCurrent({ id: t.id });
+    toast(`Added to your tasks: ${tx}`);
+  }
+  wo.addEventListener("focus", () => { wo.select(); openTaskMenu(); });
+  wo.addEventListener("input", () => { store.set("workingOn", wo.value); openTaskMenu(); });
+  wo.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { $("#tpMenu").classList.add("hidden"); wo.blur(); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const typed = wo.value.trim(); if (!typed) { setCurrent(null); wo.blur(); return; }
+    const first = $("#tpMenu .tp-item[data-id]");
+    const exact = tasks.find((t) => !t.done && t.text.toLowerCase() === typed.toLowerCase());
+    if (exact) setCurrent({ id: exact.id });
+    else if (first && !$("#tpMenu .tp-item.add")) setCurrent({ id: first.dataset.id, sid: first.dataset.sid });
+    else addTaskFromBox(typed);
+    wo.blur();
+  });
+  wo.addEventListener("blur", () => setTimeout(() => {
+    if (document.activeElement === wo) return;
+    $("#tpMenu").classList.add("hidden");
+    const c = findCur();
+    if (c && wo.value.trim() !== c.label) wo.value = c.label; // keep showing the chosen task
+    if (!wo.value.trim() && curTask) setCurrent(null);
+  }, 150));
+  $("#tpMenu").addEventListener("mousedown", (e) => e.preventDefault()); // keep focus while clicking
+  $("#tpMenu").addEventListener("click", (e) => {
+    const b = e.target.closest(".tp-item"); if (!b) return;
+    if (b.dataset.add) addTaskFromBox(wo.value.trim());
+    else if (b.dataset.clear) { setCurrent(null); wo.value = ""; }
+    else setCurrent({ id: b.dataset.id, sid: b.dataset.sid || undefined });
+    wo.blur();
+  });
+  $("#tpDone").addEventListener("click", () => {
+    const c = findCur(); if (!c) return;
+    if (c.st) { c.st.done = true; c.t.done = c.t.subs.every((x) => x.done); } else { c.t.done = true; c.t.subs.forEach((x) => (x.done = true)); }
+    saveTasks(); toast(`✓ Done: ${c.label}`); playSound("chime", Math.min(settings.alarmVol, 0.4));
+    setCurrent(null); wo.value = ""; renderTasks();
+    setTimeout(() => { if (tasks.some((t) => !t.done)) { wo.focus(); } }, 400);
+  });
+  // "Focus on this" from the Tasks panel
+  $("#taskList").addEventListener("click", (e) => {
+    const b = e.target.closest('[data-act="focuson"]'); if (!b) return;
+    e.stopPropagation();
+    const id = b.closest(".task").dataset.id;
+    setCurrent({ id }); closePanels(); setView("focus");
+  }, true);
+  renderWorking();
 
   // ---------- ambient sounds (generated with Web Audio) ----------
   function noiseBuffer(ac, type, seconds = 6) {
@@ -1398,10 +1496,20 @@
 
   // ----- desktop app: the REAL youtube.com inside focuspace -----
   const isDesktop = !!window.focuspaceDesktop?.isDesktop;
-  const hasExt = document.documentElement.dataset.focuspaceExt === "1"; // the "focuspace helper" Chrome extension
-  const realYt = isDesktop || hasExt;
-  if (realYt) document.body.classList.add("is-desktop");
-  if (hasExt && !isDesktop) document.body.classList.add("yt-ext");
+  // the "focuspace helper" Chrome extension marks the page; check live (it can load after us)
+  let hasExt = false, realYt = isDesktop;
+  function detectHelper() {
+    hasExt = document.documentElement.dataset.focuspaceExt === "1";
+    realYt = isDesktop || hasExt;
+    document.body.classList.toggle("is-desktop", realYt);
+    document.body.classList.toggle("yt-ext", hasExt && !isDesktop);
+    const b = $("#pwOpenYt");
+    if (b) { b.classList.toggle("helper-on", realYt); b.title = realYt ? "focuspace helper connected: opens the real YouTube inside focuspace" : "Opens YouTube in a window (install the focuspace helper to open it inside)"; }
+    return realYt;
+  }
+  detectHelper();
+  new MutationObserver(detectHelper).observe(document.documentElement, { attributes: true, attributeFilter: ["data-focuspace-ext"] });
+  setTimeout(detectHelper, 800);
   let yaView = null, yaPoll = null;
   const YT_HOME = "https://www.youtube.com/";
   function openYtApp(url) {
@@ -1474,14 +1582,15 @@
     if (app.classList.contains("hidden") || app.classList.contains("ya-min")) openYtApp(); else minimiseYtApp();
   });
   if (isDesktop) window.focuspaceDesktop.onOpenYouTube?.((url) => openYtApp(url));
-  if (realYt) {
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) minimiseYtApp(); });
+  {
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && realYt && !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) minimiseYtApp(); });
   }
 
   // ----- real youtube.com in its own window (YouTube doesn't allow itself inside other sites) -----
   let ytWin = null;
   function openYouTubeWindow(url = "https://www.youtube.com") {
-    if (realYt) { openYtApp(url); return; } // app or helper extension: the real YouTube opens inside focuspace
+    if (detectHelper()) { openYtApp(url); return; } // app or helper extension: the real YouTube opens inside focuspace
+    if (!store.get("helperTip")) { store.set("helperTip", true); setTimeout(() => toast("To open YouTube inside focuspace, install the focuspace helper, then refresh this page"), 600); }
     const w = Math.min(1180, Math.round(screen.availWidth * 0.62)), h = Math.min(860, Math.round(screen.availHeight * 0.86));
     const left = Math.round((screen.availLeft || 0) + screen.availWidth - w - 24), top = Math.round((screen.availTop || 0) + (screen.availHeight - h) / 2);
     ytWin = window.open(url, "focuspace-youtube", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
@@ -1752,13 +1861,49 @@
   // Scene library: free photos from Unsplash, grouped by category. fx = moving effect on top.
   const sceneLib = [
     { cat: "Animated", items: [
-      { name: "Lofi Girl · study",    video: "jfKfPfyJRdk" },
-      { name: "Lofi Girl · sleep",    video: "rUxyKA_-grg" },
-      { name: "Synthwave room",       video: "4xDzrJKXOOY" },
-      { name: "Peaceful piano",       video: "nWjC1RnLYbM" },
-      { name: "Holiday yule log",     video: "ZHWKqspZZHM" },
-      { name: "Fire & rain",          video: "DxEvuQrp7R0" },
-      { name: "Rain & thunder",       video: "BSmYxnvUDHw" },
+      { name: "Christmas fireplace",  mk: 2707 },
+      { name: "Fireplace burning",    mk: 17158 },
+      { name: "Wood fire",            mk: 1242 },
+      { name: "Firewood glow",        mk: 30252 },
+      { name: "Burning logs",         mk: 25027 },
+      { name: "Fireplace close-up",   mk: 2709 },
+      { name: "Candles in the dark",  mk: 17426 },
+      { name: "Candle flames",        mk: 3438 },
+      { name: "Rainy window",         mk: 2846 },
+      { name: "Rainy night traffic",  mk: 4331 },
+      { name: "Times Square rain",    mk: 4332 },
+      { name: "Night thunderstorm",   mk: 4422 },
+      { name: "Rain on the street",   mk: 48004 },
+      { name: "Quiet Tokyo night",    mk: 4451 },
+      { name: "Neon signs",           mk: 4447 },
+      { name: "City avenue at night", mk: 41161 },
+      { name: "City from above",      mk: 42343 },
+      { name: "Dusk over the city",   mk: 41375 },
+      { name: "Snowy pine forest",    mk: 3352 },
+      { name: "Snowy city street",    mk: 3323 },
+      { name: "Moon over snow",       mk: 3350 },
+      { name: "Christmas tree lights", mk: 44579 },
+      { name: "Northern lights",      mk: 4038 },
+      { name: "Pink aurora",          mk: 4034 },
+      { name: "Stars over a lake",    mk: 1704 },
+      { name: "Milky Way",            mk: 4148 },
+      { name: "Nebula",               mk: 14185 },
+      { name: "Full moon haze",       mk: 4433 },
+      { name: "Neon sparkles",        mk: 18151 },
+      { name: "Retro cassette",       mk: 46997 },
+    ] },
+    { cat: "Setups", items: [
+      { name: "Purple battlestation", id: "1616588589676-62b3bd4ff6d2" },
+      { name: "RGB multi-monitor",    id: "1775410631936-7de96322df0b" },
+      { name: "Colourful screens",    id: "1775410633007-a78d0329bbc5" },
+      { name: "Purple PC glow",       id: "1696710257827-75e2e5954059" },
+      { name: "Custom PC & plant",    id: "1779452525134-bb7c08326179" },
+      { name: "Dim desk & shelves",   id: "1730154838429-642ab631e311" },
+      { name: "Desk with a view",     id: "1779444480590-9bf6f021d5d4" },
+      { name: "Lamp & laptop",        id: "1779444480529-7df3c5645991" },
+      { name: "Late-night study",     id: "1764096534662-a194a348c4a0" },
+      { name: "Dim workspace",        id: "1751200065697-4461cc2b43cb" },
+      { name: "Candlelit desk",       id: "1764096534686-68091ce5ab45" },
     ] },
     { cat: "Cozy", items: [
       { name: "Fireside",          id: "1761319914911-71b059a655d8", fx: "embers" },
@@ -1778,6 +1923,11 @@
       { name: "Candles & sweater", id: "1632927126546-e3e051a0ba6e" },
       { name: "Cocoa & book",      id: "1574376407492-c3cf78231def" },
       { name: "Reading by window", id: "1495640452828-3df6795cf69b" },
+      { name: "Bedside lamp",      id: "1552858725-a19e7fcd3ac4" },
+      { name: "Bed by the window", id: "1703783010857-9bd7a7b97c50" },
+      { name: "Plant bedroom",     id: "1743867840110-ee532b7c6fb9" },
+      { name: "Lake-view room",    id: "1663811396672-83dd3f32f312" },
+      { name: "Mountain lounge",   id: "1663811397078-168ff96dc9a4" },
     ] },
     { cat: "Christmas", items: [
       { name: "Christmas living room", id: "1766145366660-a92d5c0efb31" },
@@ -1864,6 +2014,16 @@
       { name: "Foggy lamplight",   id: "1773547775137-113e29e71c41", fx: "fog" },
       { name: "Starry lake",       id: "1505322101000-19457cff32ba", fx: "stars" },
       { name: "Snowy pines",       id: "1530577912333-0edf2f7864f7", fx: "snow" },
+      { name: "Neon street",       id: "1775119223367-03c12e0cbf27" },
+      { name: "Neon alley Japan",  id: "1628850627071-42b3fb16533d" },
+      { name: "Neon ride",         id: "1599060052009-24d6d0b0161c", fx: "rain", level: 0.35 },
+      { name: "Wet crossing",      id: "1758846182803-6b3f056ec028", fx: "rain", level: 0.5 },
+      { name: "Tropics neon",      id: "1533106497176-45ae19e68ba2" },
+      { name: "Skyline lights",    id: "1611416370495-50fac9e1b382" },
+      { name: "Twin towers night", id: "1531819177115-428566ccfb50" },
+      { name: "City from above",   id: "1577450775949-58ec8d02cad9" },
+      { name: "Lamplit street",    id: "1586165877141-3dbcfc059283", fx: "fog" },
+      { name: "Light streaks",     id: "1773532946593-3dc2a7561ec4" },
     ] },
   ];
   const allScenes = sceneLib.flatMap((c) => c.items);
@@ -1871,6 +2031,8 @@
   // kept for the ambient scene switcher
   const liveThemes = allScenes.filter((t) => t.fx && t.id);
   const photoThemes = allScenes.filter((t) => !t.fx && t.id);
+  // Your own videos: put .mp4 files in /videos with these names (they work offline)
+  const localVideos = ["fireplace", "rain", "city", "snow", "night", "cozy", "lofi", "aurora"].map((n) => `videos/${n}.mp4`);
   // Your own photos: put images in /images with these names (missing ones are hidden)
   const localPhotos = ["mountains", "lake", "forest", "beach", "city", "room", "cafe", "snow", "desert"]
     .map((n) => ({ name: n[0].toUpperCase() + n.slice(1), file: `images/${n}.jpg` }));
@@ -1896,9 +2058,11 @@
     $$(".theme").forEach((t) => t.classList.toggle("active", t.dataset.theme === settings.theme));
     fx.set(settings.fx);
   }
-  let themeCat = store.get("themeCat", "Cozy");
+  let themeCat = store.get("themeCat", "Animated");
   function renderThemes() {
-    const tile = (t) => t.video
+    const tile = (t) => t.mk
+      ? `<button class="theme photo vid-tile ${settings.videoBg === "mixkit:" + t.mk ? "active" : ""}" data-mk="${t.mk}"><video muted loop playsinline preload="metadata" src="${MK(t.mk, 360)}#t=1"></video><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
+      : t.video
       ? `<button class="theme photo ${settings.videoBg && settings.videoBg.includes(t.video) ? "active" : ""}" data-video="${t.video}" style="background-image:url('https://i.ytimg.com/vi/${t.video}/mqdefault.jpg')"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
       : `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
     const cats = [...sceneLib.map((c) => c.cat), "Colors"];
@@ -1911,12 +2075,18 @@
     } else {
       const c = sceneLib.find((x) => x.cat === themeCat) || sceneLib[0];
       html += `<div class="theme-grid">` + c.items.map(tile).join("") + `</div>`;
+      if (c.cat === "Animated") {
+        html += `<div class="local-wrap vids hidden"><h5>Your videos</h5><div class="theme-grid">` + localVideos.map((f) =>
+          `<button class="theme photo vid-tile hidden ${settings.videoBg === f ? "active" : ""}" data-local="${f}"><video muted loop playsinline preload="metadata" src="${f}#t=1" onloadeddata="this.parentElement.classList.remove('hidden');this.closest('.local-wrap').classList.remove('hidden')"></video><i class="live-badge anim">▶ YOURS</i><small>${f.replace(/^videos\//, "").replace(/\.\w+$/, "")}</small></button>`).join("") + `</div></div>`;
+      }
     }
     html += `<div class="local-wrap hidden"><h5>Your photos</h5><div class="theme-grid">` + localPhotos.map((p) =>
       `<button class="theme photo hidden" data-theme="photo:${p.file}" style="background-image:url('${p.file}')"><img src="${p.file}" alt="" hidden onload="this.parentElement.classList.remove('hidden');this.closest('.local-wrap').classList.remove('hidden')" /><small>${p.name}</small></button>`).join("") + `</div></div>`;
     $("#themeGrid").innerHTML = html;
     applyBg();
   }
+  $("#themeGrid").addEventListener("mouseover", (e) => { const v = e.target.closest(".vid-tile")?.querySelector("video"); if (v && v.paused) v.play().catch(() => {}); });
+  $("#themeGrid").addEventListener("mouseout", (e) => { const t = e.target.closest(".vid-tile"); if (t && !t.contains(e.relatedTarget)) t.querySelector("video")?.pause(); });
   $("#themeGrid").addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
     if (chip) { themeCat = chip.dataset.cat; store.set("themeCat", themeCat); renderThemes(); }
@@ -1924,6 +2094,8 @@
   $("#themeGrid").addEventListener("click", (e) => {
     const t = e.target.closest(".theme"); if (!t) return;
     if (t.dataset.video) { setVideoBg(t.dataset.video); renderThemes(); return; }
+    if (t.dataset.mk) { setVideoBg("mixkit:" + t.dataset.mk); renderThemes(); return; }
+    if (t.dataset.local) { setVideoBg(t.dataset.local); renderThemes(); return; }
     if (settings.videoBg && store.get("videoFromLib")) { settings.videoBg = null; applyVideo(); }
     settings.theme = t.dataset.theme;
     settings.fx = t.dataset.fx || "none";
@@ -1932,8 +2104,8 @@
     saveSettings(); applyBg();
   });
   // animated (video) backgrounds from the library
-  function setVideoBg(id) {
-    settings.videoBg = ytWatch(id); store.set("videoFromLib", true);
+  function setVideoBg(val) {
+    settings.videoBg = /^(mixkit:|videos\/|https?:)/.test(val) ? val : ytWatch(val); store.set("videoFromLib", true);
     settings.fx = "none"; $("#fxSelect").value = "none";
     saveSettings(); applyBg(); applyVideo();
     $("#videoInput").value = settings.videoBg;
@@ -1982,17 +2154,40 @@
       return m ? m[2] : u.searchParams.get("v");
     } catch { return null; }
   }
+  $("#vidQuality").value = settings.vidQuality || "1080";
+  $("#vidQuality").addEventListener("change", (e) => { settings.vidQuality = e.target.value; saveSettings(); applyVideo(); });
+  // video backgrounds: Mixkit loops ("mixkit:ID"), your own files (videos/…), any .mp4 link, or YouTube
+  const MK = (id, q) => `https://assets.mixkit.co/videos/${id}/${id}-${q}.mp4`;
+  const qualityChain = () => ({ "2160": [2160, 1080, 720, 360], "1080": [1080, 720, 360], "720": [720, 360] }[settings.vidQuality || "1080"]);
+  const isFileVideo = (v) => /^mixkit:\d+$/.test(v) || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(v) || /^videos\//.test(v);
   function applyVideo() {
-    const id = settings.videoBg && ytId(settings.videoBg);
-    $("#bgVideo").innerHTML = id
-      ? `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&modestbranding=1&playsinline=1&rel=0" allow="autoplay; encrypted-media"></iframe>`
-      : "";
-    $("#videoOff").classList.toggle("hidden", !id);
+    const v = settings.videoBg;
+    const box = $("#bgVideo");
+    if (v && isFileVideo(v)) {
+      const sources = v.startsWith("mixkit:")
+        ? qualityChain().map((q) => `<source src="${MK(v.slice(7), q)}" type="video/mp4" />`).join("")
+        : `<source src="${escapeHtml(v)}" />`;
+      if (box.dataset.v !== v + (settings.vidQuality || "")) {
+        box.innerHTML = `<video class="bg-vid" autoplay muted loop playsinline preload="auto">${sources}</video>`;
+        box.dataset.v = v + (settings.vidQuality || "");
+        const vid = $("video", box);
+        vid.addEventListener("loadeddata", () => vid.classList.add("ready"), { once: true });
+        vid.play?.().catch(() => {});
+      }
+    } else {
+      const id = v && ytId(v);
+      box.innerHTML = id
+        ? `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&modestbranding=1&playsinline=1&rel=0" allow="autoplay; encrypted-media"></iframe>`
+        : "";
+      box.dataset.v = v || "";
+    }
+    document.body.classList.toggle("has-bgvideo", !!v);
+    $("#videoOff").classList.toggle("hidden", !v);
   }
   $("#videoForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const url = $("#videoInput").value.trim();
-    if (!ytId(url)) return toast("Please paste a YouTube video link");
+    if (!ytId(url) && !isFileVideo(url)) return toast("Paste a YouTube link or a direct .mp4 video link");
     settings.videoBg = url; store.set("videoFromLib", false); saveSettings(); applyVideo();
   });
   $("#videoOff").addEventListener("click", () => { settings.videoBg = null; saveSettings(); applyVideo(); renderThemes(); });
@@ -2250,7 +2445,7 @@
   // ---------- ambient scene switcher ----------
   const scenes = allScenes;
   function sceneIndex() {
-    if (settings.videoBg) { const v = scenes.findIndex((t) => t.video && settings.videoBg.includes(t.video)); if (v >= 0) return v; }
+    if (settings.videoBg) { const v = scenes.findIndex((t) => (t.mk && settings.videoBg === "mixkit:" + t.mk) || (t.video && settings.videoBg.includes(t.video))); if (v >= 0) return v; }
     return scenes.findIndex((t) => t.id && "u:" + t.id === settings.theme);
   }
   function updateSceneName() {
@@ -2262,6 +2457,7 @@
     let i = sceneIndex();
     i = i < 0 ? 0 : (i + d + scenes.length) % scenes.length;
     const sc = scenes[i];
+    if (sc.mk) { setVideoBg("mixkit:" + sc.mk); updateSceneName(); return; }
     if (sc.video) { setVideoBg(sc.video); updateSceneName(); return; }
     if (settings.videoBg) { settings.videoBg = null; applyVideo(); }
     settings.theme = "u:" + sc.id;

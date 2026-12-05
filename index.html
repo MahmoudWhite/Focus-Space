@@ -72,7 +72,11 @@
 <button data-add="1">+1 min</button><button data-add="5">+5 min</button><button data-add="10">+10 min</button>
 </div>
 <div class="session-meta">
-<input autocomplete="off" id="workingOn" maxlength="60" placeholder="What are you working on?" type="text"/>
+<div class="task-pick" id="taskPick">
+<button aria-label="Mark this task done" class="tp-check" id="tpDone" title="Mark this task done" type="button"></button>
+<input autocomplete="off" id="workingOn" maxlength="120" placeholder="Pick a task, or type a new one" type="text"/>
+<div class="tp-menu glass hidden" id="tpMenu"></div>
+</div>
 <button aria-label="Settings for this mode" class="round sm" id="modeSettingsBtn" title="Settings for this mode"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><circle cx="12" cy="13" r="7.5"></circle><path d="M12 9v4l2.5 2M9.5 2.8h5"></path></svg></button>
 </div>
 <div class="session-info" id="sessionInfo">Session 1</div>
@@ -250,12 +254,13 @@
 <label class="field">Rain strength: <b class="rain-label"></b>
 <input class="rain-level" max="1" min="0" step="0.01" type="range"/>
 </label>
+<label class="field">Video quality <select id="vidQuality"><option value="720">720p (light)</option><option value="1080">1080p HD</option><option value="2160">4K (if available)</option></select></label>
 <label class="check"><input id="motionCheck" type="checkbox"/> Slow camera motion</label>
 </div>
 <div id="themeGrid"></div>
 <h4>Video background</h4>
 <form class="row" id="videoForm">
-<input id="videoInput" placeholder="YouTube link for a moving background" type="url"/>
+<input id="videoInput" placeholder="YouTube or .mp4 link for a moving background" type="url"/>
 <button class="btn primary small" type="submit">Play</button>
 </form>
 <button class="link-btn hidden" id="videoOff">Turn off video background</button>

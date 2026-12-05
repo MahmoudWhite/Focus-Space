@@ -1,9 +1,13 @@
-# Background photos
+# Your own moving backgrounds
 
-Put your photos in this folder with these exact names, and they'll show up in **Themes**:
+Put looping video files here, and they show up in **Backgrounds → Animated → Your videos**.
+They load from your own site, so they work without YouTube.
 
-`mountains.jpg`, `lake.jpg`, `forest.jpg`, `beach.jpg`, `city.jpg`, `room.jpg`, `cafe.jpg`, `snow.jpg`, `desert.jpg`
+Use these exact names (you don't need all of them):
 
-You don't need all of them. Missing photos are simply hidden. To use different names or add more, edit the `photoThemes` list in `app.js`.
+`fireplace.mp4`, `rain.mp4`, `city.mp4`, `snow.mp4`, `night.mp4`, `cozy.mp4`, `lofi.mp4`, `aurora.mp4`
 
-You can find free photos at https://unsplash.com or https://www.pexels.com. Pick landscape images about 1920px wide, and keep each under about 1 MB so the site loads fast.
+Tips
+- Free 4K loops: https://mixkit.co/free-stock-video/ and https://www.pexels.com/videos/ (free to use).
+- Keep each file under **25 MB**: GitHub's website won't upload bigger files. A 10–20 second 1080p loop is usually 5–20 MB.
+- Short, seamless loops (fire, rain, snow, city lights) look best.
