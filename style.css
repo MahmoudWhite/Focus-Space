@@ -1282,3 +1282,24 @@ body.yt-ext #yaPlay { display: grid !important; }
 /* bar shows the YouTube window's song */
 #player[data-src="ytw"] .pb-art::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 14px; height: 10px; border-radius: 3px; background: #ff0033 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6v12l9-6z' fill='white'/%3E%3C/svg%3E") center/8px no-repeat; }
 #player[data-src="ytw"] .pb-art { position: relative; overflow: visible; }
+
+/* quote swaps with a soft fade */
+.quote { transition: opacity .5s var(--ease), filter .5s var(--ease), transform .5s var(--ease); }
+.quote.q-out { opacity: 0; filter: blur(6px); transform: translateY(-4px); }
+
+/* ---- mini player: wider and slimmer ---- */
+@media (min-width: 1180px) {
+  .player { width: min(600px, calc(100vw - 760px)); min-width: 460px; border-radius: 14px; }
+  .pbar { height: 44px; padding: 0 6px 0 4px; gap: 2px; }
+  .pb-btn { width: 30px; height: 30px; border-radius: 8px; }
+  .pb-btn .ic { width: 15px; height: 15px; }
+  #pbPlay .ic { width: 17px; height: 17px; }
+  .pb-art { width: 28px; height: 28px; border-radius: 7px; }
+  .pb-center { gap: 10px; padding: 0 8px; }
+  .pb-text b { font-size: 13px; }
+  .pb-text small { font-size: 11px; }
+  .ya-pill { bottom: 76px; }
+  body.has-music .ya-pill { bottom: 78px; }
+}
+.ya-warn { padding: 9px 16px; font-size: 12.5px; background: rgba(255,190,80,.14); color: #ffe2a8; border-bottom: 1px solid rgba(255,190,80,.2); }
+.ya-warn a { color: #fff; font-weight: 600; margin-left: 4px; }

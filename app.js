@@ -31,7 +31,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4,
-    h24: false, autoStart: false, chime: true, showQuote: true, notify: false,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -117,14 +117,46 @@
     ["Do what you can, with what you have, where you are.", "Theodore Roosevelt"],
     ["Quality is not an act, it is a habit.", "Aristotle"],
     ["The journey of a thousand miles begins with one step.", "Lao Tzu"],
+    ["Focus on being productive instead of busy.", "Tim Ferriss"],
+    ["Action is the foundational key to all success.", "Pablo Picasso"],
+    ["Small deeds done are better than great deeds planned.", "Peter Marshall"],
+    ["Dream big. Start small. Act now.", "Robin Sharma"],
+    ["The best way out is always through.", "Robert Frost"],
+    ["What we think, we become.", "Buddha"],
+    ["Fall seven times, stand up eight.", "Japanese proverb"],
+    ["Slow progress is still progress.", "Unknown"],
+    ["You don't have to see the whole staircase, just take the first step.", "Martin Luther King Jr."],
+    ["Discipline is choosing what you want most over what you want now.", "Abraham Lincoln (attributed)"],
+    ["Make each day your masterpiece.", "John Wooden"],
+    ["Waste no more time arguing what a good man should be. Be one.", "Marcus Aurelius"],
+    ["He who has a why to live can bear almost any how.", "Friedrich Nietzsche"],
+    ["The man who moves a mountain begins by carrying away small stones.", "Confucius"],
+    ["Patience is bitter, but its fruit is sweet.", "Aristotle"],
+    ["Luck is what happens when preparation meets opportunity.", "Seneca"],
+    ["Stay hungry, stay foolish.", "Stewart Brand"],
+    ["Either you run the day or the day runs you.", "Jim Rohn"],
   ];
-  function renderQuote() {
+  // a new quote every few minutes (Settings → New quote every …)
+  let quoteIdx = -1, quoteTimer = null;
+  function pickQuote() {
+    const every = Math.max(1, +settings.quoteEvery || 10) * 60000;
+    const slot = Math.floor(Date.now() / every);
+    // spread the order so neighbouring slots don't give neighbouring quotes
+    return (slot * 7 + 3) % quotes.length;
+  }
+  function renderQuote(animate) {
     const q = $("#quote");
     q.classList.toggle("hidden", !settings.showQuote);
-    const d = new Date();
-    const idx = (d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % quotes.length;
-    const [text, who] = quotes[idx];
-    q.innerHTML = `“${escapeHtml(text)}”<cite>— ${escapeHtml(who)}</cite>`;
+    const idx = pickQuote();
+    if (idx !== quoteIdx) {
+      const [text, who] = quotes[idx];
+      const put = () => { q.innerHTML = `“${escapeHtml(text)}”<cite>— ${escapeHtml(who)}</cite>`; q.classList.remove("q-out"); };
+      if (animate && quoteIdx >= 0) { q.classList.add("q-out"); setTimeout(put, 500); } else put();
+      quoteIdx = idx;
+    }
+    clearTimeout(quoteTimer);
+    const every = Math.max(1, +settings.quoteEvery || 10) * 60000;
+    quoteTimer = setTimeout(() => renderQuote(true), every - (Date.now() % every) + 50);
   }
   renderQuote();
 
@@ -1563,6 +1595,7 @@
       yaView.reload = () => { yaView.src = yaView.src; };
       $("#yaTitle").textContent = "YouTube"; $("#yaPillTitle").textContent = "YouTube";
       $("#yaBody").appendChild(yaView);
+      ytwHello = false; setTimeout(() => checkHelperLink(), 0);
     } else if (!yaView) {
       yaView = document.createElement("webview");
       yaView.id = "yaView";
@@ -1639,7 +1672,22 @@
   // ----- bridge: the YouTube window (via the helper) ↔ the mini player bar -----
   let barSrc = "own"; // "own" = focuspace's own player, "ytw" = the YouTube window
   let ytw = null;     // last state reported by YouTube
-  let ytwDismissed = null;
+  let ytwDismissed = null, ytwHello = false;
+  const NEED_HELPER = "1.3.0";
+  const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+  function checkHelperLink() {
+    // shown inside the YouTube window if the helper can't talk to the mini player
+    if (isDesktop) return;
+    const ver = document.documentElement.dataset.focuspaceExtVersion;
+    const old = !ver || verLess(ver, NEED_HELPER);
+    const w = $("#yaWarn");
+    if (old) { w.innerHTML = `Your focuspace helper is out of date${ver ? ` (${ver})` : ""}. Update it to ${NEED_HELPER} so YouTube songs show in the mini player: <a href="focuspace-helper.zip" download>download the new helper</a>, replace the old folder with it, then press reload ↻ on it in chrome://extensions.`; w.classList.remove("hidden"); return; }
+    setTimeout(() => {
+      if (ytwHello || !$("#yaView")) return;
+      ytwCmd("state");
+      setTimeout(() => { if (!ytwHello && $("#yaView")) { w.textContent = "The helper isn't reaching YouTube. Open chrome://extensions, press reload ↻ on the focuspace helper, then refresh this page."; w.classList.remove("hidden"); } }, 2500);
+    }, 6000);
+  }
   const ytwCmd = (cmd, value) => $("#yaView")?.contentWindow?.postMessage({ type: "focuspace-yt-cmd", cmd, value }, "https://www.youtube.com");
   function barShowYtw(st) {
     const pl = $("#player");
@@ -1678,6 +1726,7 @@
   window.addEventListener("message", (e) => {
     if (e.origin !== "https://www.youtube.com" || !e.data) return;
     const d = e.data;
+    if (d.type === "focuspace-yt-hello") { ytwHello = true; $("#yaWarn")?.classList.add("hidden"); return; }
     if (d.type === "focuspace-yt-started") {
       // a video started in the YouTube window: tuck the window away, the bar takes over
       if (!$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) setTimeout(minimiseYtApp, 900);
@@ -1997,18 +2046,25 @@
       { name: "Neon sparkles",        mk: 18151 },
       { name: "Retro cassette",       mk: 46997 },
     ] },
-    { cat: "Setups", items: [
-      { name: "Purple battlestation", id: "1616588589676-62b3bd4ff6d2" },
-      { name: "RGB multi-monitor",    id: "1775410631936-7de96322df0b" },
-      { name: "Colourful screens",    id: "1775410633007-a78d0329bbc5" },
-      { name: "Purple PC glow",       id: "1696710257827-75e2e5954059" },
-      { name: "Custom PC & plant",    id: "1779452525134-bb7c08326179" },
-      { name: "Dim desk & shelves",   id: "1730154838429-642ab631e311" },
-      { name: "Desk with a view",     id: "1779444480590-9bf6f021d5d4" },
-      { name: "Lamp & laptop",        id: "1779444480529-7df3c5645991" },
-      { name: "Late-night study",     id: "1764096534662-a194a348c4a0" },
-      { name: "Dim workspace",        id: "1751200065697-4461cc2b43cb" },
-      { name: "Candlelit desk",       id: "1764096534686-68091ce5ab45" },
+    { cat: "Gaming", items: [
+      { name: "Synthwave sunset",   id: "1706466615917-e44750d177d7" },
+      { name: "Neon arcade",        id: "1636070759654-5c93bbca2862" },
+      { name: "Arcade glow",        id: "1558324190-c940eb141401" },
+      { name: "Arcade hall",        id: "1511512578047-dfb367046420" },
+      { name: "Arcade cabinets",    id: "1498736297812-3a08021f206f" },
+      { name: "Neon controller",    id: "1612287230202-1ff1d85d1bdf" },
+      { name: "Glowing controller", id: "1770177267441-1d8dadda4feb" },
+      { name: "Purple controller",  id: "1610561212775-b191f21b6998" },
+      { name: "Retro console",      id: "1550745165-9bc0b252726f" },
+      { name: "CRT glow",           id: "1625805866852-b2ab3e740530" },
+      { name: "Game Boy",           id: "1531525645387-7f14be1bdbbd" },
+      { name: "Neon grid",          id: "1769120062361-0a6469f5d7b3" },
+      { name: "Purple neon",        id: "1579583604121-1a067f3f4d37" },
+      { name: "Cyber city",         id: "1672872476232-da16b45c9001" },
+      { name: "Neon city",          id: "1631379054647-376f289b059f" },
+      { name: "Pink-blue alley",    id: "1561344640-2453889cde5b", fx: "rain", level: 0.35 },
+      { name: "Night walkway",      id: "1519608487953-e999c86e7455", fx: "rain", level: 0.4 },
+      { name: "Wet neon street",    id: "1548317202-26d94742e8d8", fx: "rain", level: 0.5 },
     ] },
     { cat: "Cozy", items: [
       { name: "Fireside",          id: "1761319914911-71b059a655d8", fx: "embers" },
@@ -2016,23 +2072,27 @@
       { name: "Stone hearth",      id: "1773847408152-4e06dec54cf4", fx: "embers" },
       { name: "Armchairs by fire", id: "1773847400278-3b409bd5aa76", fx: "embers" },
       { name: "Fire in the dark",  id: "1697834158336-705dbfa2cc9a", fx: "embers" },
-      { name: "Fireplace lounge",  id: "1696814543693-31fcf942ccb7" },
-      { name: "Forest lounge",     id: "1762545112336-646c69e4888b" },
-      { name: "Firepit night",     id: "1579761804843-f997ade7fa35", fx: "embers" },
-      { name: "Cozy bedroom",      id: "1541004995602-b3e898709909" },
-      { name: "Plant corner",      id: "1499916078039-922301b0eb9b" },
+      { name: "Cabin fireplace",   id: "1698933787134-af2d451985c7", fx: "embers" },
+      { name: "Wood stove",        id: "1631630259742-c0f0b17c6c10", fx: "embers" },
+      { name: "Stove & chair",     id: "1631941150945-837cb81fc7e2", fx: "embers" },
+      { name: "Couch by the fire", id: "1664369058082-ee8e36028106", fx: "embers" },
       { name: "Fireside chairs",   id: "1763633923520-56fd6071246b", fx: "embers" },
       { name: "Fireplace room",    id: "1727707185480-a50e6090b58c", fx: "embers" },
-      { name: "Rocking chairs",    id: "1773061865077-12120d59a217" },
-      { name: "Armchair & cake",   id: "1780317307778-a853511d11e7" },
+      { name: "Fireplace lounge",  id: "1696814543693-31fcf942ccb7" },
+      { name: "Firepit night",     id: "1579761804843-f997ade7fa35", fx: "embers" },
+      { name: "Winter window",     id: "1551927411-95e412943b58", fx: "snow" },
+      { name: "Rain at night",     id: "1643287146701-93c795880dda", fx: "rain", level: 0.45 },
+      { name: "Street through rain", id: "1569925089327-9b4f1c9400d8", fx: "rain", level: 0.5 },
+      { name: "Bokeh rain",        id: "1520187135890-e8023d253f5c", fx: "rain", level: 0.4 },
+      { name: "Lamp by the window", id: "1660836215734-e8b55eab2559" },
+      { name: "Warm living room",  id: "1778766017582-44ba4512f532" },
+      { name: "Dim living room",   id: "1769117549887-d7ab37279060" },
+      { name: "Candle glow",       id: "1622429420355-5677170f4fad" },
       { name: "Candles & sweater", id: "1632927126546-e3e051a0ba6e" },
       { name: "Cocoa & book",      id: "1574376407492-c3cf78231def" },
       { name: "Reading by window", id: "1495640452828-3df6795cf69b" },
       { name: "Bedside lamp",      id: "1552858725-a19e7fcd3ac4" },
-      { name: "Bed by the window", id: "1703783010857-9bd7a7b97c50" },
-      { name: "Plant bedroom",     id: "1743867840110-ee532b7c6fb9" },
-      { name: "Lake-view room",    id: "1663811396672-83dd3f32f312" },
-      { name: "Mountain lounge",   id: "1663811397078-168ff96dc9a4" },
+      { name: "Rocking chairs",    id: "1773061865077-12120d59a217" },
     ] },
     { cat: "Christmas", items: [
       { name: "Christmas living room", id: "1766145366660-a92d5c0efb31" },
@@ -2318,6 +2378,7 @@
     if (key === "interval") renderTimer();
     if (key === "name" || key === "h24") updateClock();
     if (key === "showQuote") renderQuote();
+    if (key === "quoteEvery") { quoteIdx = -1; renderQuote(); }
     if (["focus", "short", "long"].includes(key) && !timer.running && timer.remaining === timer.total) setMode(timer.mode);
     if (key === "notify" && settings.notify && "Notification" in window) {
       Notification.requestPermission().then((p) => { if (p !== "granted") { settings.notify = false; $("#setNotify").checked = false; saveSettings(); toast("Notifications blocked by browser"); } });
@@ -2349,6 +2410,7 @@
   bind("#setInterval", "interval", "num");
   bind("#set24h", "h24", "check");
   bind("#setQuote", "showQuote", "check");
+  bind("#setQuoteEvery", "quoteEvery");
   bind("#setNotify", "notify", "check");
 
   // --- per-mode settings (Focus / Short break / Long break each have their own) ---

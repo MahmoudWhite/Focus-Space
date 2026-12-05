@@ -136,7 +136,7 @@
 <button aria-label="Close YouTube" data-act="close" title="Close YouTube"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 </div>
 </div>
-<div class="ya-body" id="yaBody"></div>
+<div class="ya-warn hidden" id="yaWarn"></div><div class="ya-body" id="yaBody"></div>
 </div>
 <div class="ya-pill hidden" id="yaPill">
 <span class="ya-yt"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></span>
@@ -306,7 +306,8 @@
 <div class="field">Timer style<div class="style-grid" id="styleGrid"></div></div>
 <div class="field">Clock &amp; timer font<div class="font-grid" id="fontGrid"></div></div>
 <label class="check"><input id="set24h" type="checkbox"/> 24-hour clock</label>
-<label class="check"><input id="setQuote" type="checkbox"/> Show daily quote</label>
+<label class="check"><input id="setQuote" type="checkbox"/> Show a quote</label>
+<label class="field">New quote every <select id="setQuoteEvery"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">hour</option><option value="1440">day</option></select></label>
 </section>
 <section class="set-sec" id="timerSettings">
 <h4>Timer modes</h4>
