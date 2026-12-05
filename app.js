@@ -1961,7 +1961,7 @@
   };
 
   // ---------- live effects (canvas) ----------
-  const fx = (() => {
+  const fx = window.FSfx = (() => {
     const cv = document.getElementById("fx");
     const c = cv.getContext("2d");
     let W = 0, H = 0, dpr = 1, mode = "none", parts = [], raf = 0, last = 0, shooting = null;
@@ -1970,11 +1970,12 @@
       dpr = Math.min(1.25, window.devicePixelRatio || 1); // rain/snow look the same, far less work
       W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr;
       cv.style.width = innerWidth + "px"; cv.style.height = innerHeight + "px";
+      resizeGround(); lastScan = 0;
       if (mode !== "none") seed();
     }
     function make() {
       if (mode === "rain") return { x: rnd(-W * 0.2, W), y: rnd(-H, H), z: rnd(0.4, 1) };
-      if (mode === "snow") return { x: rnd(0, W), y: rnd(-H, H), r: rnd(1, 3.5) * dpr, s: rnd(0.3, 1), p: rnd(0, 6.28) };
+      if (mode === "snow") { const z = Math.pow(Math.random(), 1.6); return { x: rnd(-W * 0.1, W * 1.1), y: rnd(-H, H), z, r: (0.7 + z * 3.4) * dpr, v: (0.28 + z * 1.15) * dpr, p: rnd(0, 6.28), ps: rnd(0.006, 0.018), sw: (0.15 + z * 0.7) * dpr }; }
       if (mode === "fireflies") return { x: rnd(0, W), y: rnd(H * 0.3, H), a: rnd(0, 6.28), p: rnd(0, 6.28), v: rnd(0.2, 0.6) };
       if (mode === "stars") return { x: rnd(0, W), y: rnd(0, H * 0.75), r: rnd(0.4, 1.6) * dpr, p: rnd(0, 6.28), f: rnd(0.5, 2) };
       if (mode === "leaves") return { x: rnd(-W * 0.1, W), y: rnd(-H, 0), s: rnd(10, 18) * dpr, v: rnd(0.6, 1.4) * dpr, a: rnd(0, 6.28), va: rnd(-0.03, 0.03), p: rnd(0, 6.28), c: ["#d9622b", "#e8a33d", "#b8401f", "#f0c05a", "#8c3a1c"][Math.floor(rnd(0, 5))] };
@@ -1984,13 +1985,171 @@
     }
     function count() {
       const area = (innerWidth * innerHeight) / (1400 * 850);
-      return Math.round(area * ({ rain: 900, snow: 220, fireflies: 45, stars: 260, fog: 7, embers: 70, leaves: 45, petals: 70 }[mode] || 0));
+      return Math.round(area * ({ rain: 900, snow: 300, fireflies: 45, stars: 260, fog: 7, embers: 70, leaves: 45, petals: 70 }[mode] || 0));
     }
     function seed() { parts = Array.from({ length: count() }, make); }
+    // soft round snowflake images (drawn once, reused for every flake)
+    const sprite = (soft) => {
+      const cv2 = document.createElement("canvas"); cv2.width = cv2.height = 64;
+      const g2 = cv2.getContext("2d"), gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+      if (soft) { gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(0.35, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); }
+      else { gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,255,255,.95)"); gr.addColorStop(0.45, "rgba(240,246,255,.5)"); gr.addColorStop(1, "rgba(255,255,255,0)"); }
+      g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64); return cv2;
+    };
+    const flakeSharp = sprite(false), flakeSoft = sprite(true);
+    let windT = Math.random() * 10;
+    // a little unevenness and a few glints on the snow's surface
+    const bump = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i * 0.13) * 0.6 + Math.sin(i * 0.051 + 2) * 0.9 + Math.sin(i * 0.31 + 4) * 0.2);
+    const glints = Array.from({ length: 34 }, () => ({ u: Math.random(), d: Math.random(), p: Math.random() * 6.28, s: 0.02 + Math.random() * 0.04 }));
+
+    // ===== things land: snow piles up at the bottom and on buttons, rain beads and rolls off, leaves gather =====
+    const COL = 4;                 // ground is measured in 4px columns
+    let ground = new Float32Array(1), cols = [], beads = [], splashes = [], rested = [], balls = [], lastScan = 0;
+    const groundMax = () => H * 0.065;
+    const gAt = (x) => { const i = x / COL, a = Math.floor(i), f = i - a; return (ground[a] || 0) * (1 - f) + (ground[a + 1] || 0) * f; };
+    function groundSurf(x) { return mode === "snow" ? H - gAt(x) : (mode === "leaves" || mode === "petals") ? H - 5 * dpr : H; }
+    let gMax = new Float32Array(1);
+    const gPhase = Math.random() * 6.28;
+    function resizeGround() {
+      const n = Math.ceil(W / COL) + 2, old = ground, g = new Float32Array(n);
+      gMax = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const u = i / n, edge = Math.max(0, 1 - Math.min(u, 1 - u) / 0.1); // deeper in the corners
+        gMax[i] = groundMax() * (0.42 + 0.42 * (0.5 + 0.5 * Math.sin(u * 7.5 + gPhase)) + 0.08 * Math.sin(u * 21 + gPhase * 2) + 0.45 * edge * edge);
+      }
+      for (let i = 0; i < n; i++) g[i] = old[Math.min(old.length - 1, Math.floor(i * old.length / n))] || 0;
+      ground = g;
+    }
+    function addGround(x, amt) {
+      const c = Math.round(x / COL);
+      for (let k = -4; k <= 4; k++) { const i = c + k; if (i < 0 || i >= ground.length) continue; ground[i] = Math.min(gMax[i] || groundMax(), ground[i] + amt * Math.exp(-(k * k) / 6)); }
+    }
+    function relaxGround() { // snow slides until slopes are gentle, so it forms soft drifts
+      for (let pass = 0; pass < 2; pass++) relaxOnce();
+    }
+    function relaxOnce() {
+      const lim = COL * 0.42;
+      for (let i = 0; i < ground.length - 1; i++) {
+        const d = ground[i] - ground[i + 1];
+        if (d > lim) { const m = (d - lim) / 2; ground[i] -= m; ground[i + 1] += m; } else if (-d > lim) { const m = (-d - lim) / 2; ground[i] += m; ground[i + 1] -= m; }
+      }
+    }
+    // buttons, the player and open panels are "roofs" that catch things
+    const ROOFS = ".corner .cbtn, .views, #player:not(.hidden), .scene-switch, .panel.open, .brand-menu:not(.hidden)";
+    function scanRoofs() {
+      const next = [];
+      document.querySelectorAll(ROOFS).forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width < 20 || r.height < 14 || r.top < 30 || r.top > innerHeight) return;
+        if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })) return;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === "hidden" || +cs.opacity < 0.5) return;
+        let hiddenUp = false; for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p); if (+ps.opacity < 0.2 || ps.visibility === "hidden" || ps.display === "none") { hiddenUp = true; break; } }
+        if (hiddenUp) return;
+        const x0 = r.left * dpr, x1 = r.right * dpr, top = r.top * dpr;
+        const prev = cols.find((c) => c.el === el);
+        if (prev && Math.abs(prev.x0 - x0) < 3 && Math.abs(prev.top - top) < 3 && Math.abs(prev.x1 - x1) < 3) { next.push(prev); return; }
+        const n = Math.max(2, Math.round((x1 - x0) / COL) + 1);
+        const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.height / 2) * dpr;
+        const cap = Math.min(11, r.width * 0.16 + 3) * dpr;
+        const max = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const e = Math.min(i * COL, x1 - x0 - i * COL); max[i] = cap * Math.sqrt(Math.max(0, Math.min(1, (e - rad * 0.35) / (rad * 0.65 + 3)))); }
+        next.push({ el, x0, x1, top, n, map: new Float32Array(n), max });
+      });
+      cols.forEach((c) => { if (!next.includes(c)) c.dead = true; });
+      cols = next;
+    }
+    // where does something moving from (px,py) to (x,y) land? on a roof, the ground, or nowhere yet
+    function landing(px, py, x, y) {
+      for (const c of cols) {
+        if (x < c.x0 || x > c.x1) continue;
+        const i = Math.max(0, Math.min(c.n - 1, Math.round((x - c.x0) / COL)));
+        const surf = c.top - c.map[i];
+        if (py <= surf && y >= surf) return { c, i, y: surf };
+      }
+      const gs = groundSurf(x);
+      if (y >= gs) return { y: gs };
+      return null;
+    }
+    function addCap(c, i, amt) {
+      for (let k = -2; k <= 2; k++) { const j = i + k; if (j < 0 || j >= c.n) continue; c.map[j] = Math.min(c.max[j], c.map[j] + amt * Math.exp(-(k * k) / 2)); }
+    }
+    function splash(x, y, n = 3) {
+      if (splashes.length > 260) return;
+      for (let k = 0; k < n; k++) splashes.push({ x, y: y - 1, vx: rnd(-1.4, 1.4) * dpr, vy: rnd(-2.6, -0.8) * dpr, life: rnd(14, 24) });
+    }
+    function clearWorld() { ground.fill(0); cols = []; beads = []; splashes = []; rested = []; balls = []; drag = null; }
+
+    // ----- snowman: roll snowballs from the snow at the bottom, stack three -----
+    let drag = null, snowTipShown = !!store.get("snowmanTip");
+    const UI = "button, a, input, textarea, select, label, iframe, [contenteditable], .panel, .player, .ytapp, .glass, nav, .brand-wrap, .cbtn, .views, .scene-switch, .welcome, .toast";
+    const ballAt = (x, y) => { for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; if (Math.hypot(x - b.x, y - b.y) <= b.r + 5 * dpr) return b; } return null; };
+    const topOf = (b) => { let t = b; for (let up; (up = balls.find((o) => o.on === t)); ) t = up; return t; };
+    function settle(b) {
+      let best = null;
+      for (const o of balls) {
+        if (o === b) continue;
+        const t = topOf(o);
+        if (t === b || Math.abs(t.x - b.x) > t.r * 1.05 || t.r < b.r * 0.55) continue;
+        if (b.y > t.y + t.r) continue; // you have to drop it on top
+        if (!best || t.y < best.y) best = t;
+      }
+      if (best) { b.on = best; b.x = best.x; b.y = best.y - best.r - b.r * 0.78; }
+      else { b.on = null; b.y = groundSurf(b.x) - b.r * 0.82; }
+      b.face = b.arms = b.hat = false;
+      // three balls, each smaller than the one below = a snowman
+      balls.filter((o) => !o.on).forEach((base) => {
+        const chain = [base]; for (let up; (up = balls.find((o) => o.on === chain[chain.length - 1])); ) chain.push(up);
+        chain.forEach((o) => { o.face = o.arms = false; });
+        if (chain.length >= 3 && chain[1].r <= chain[0].r * 1.05 && chain[2].r <= chain[1].r * 1.05) {
+          chain[1].arms = true; chain[2].face = true;
+          if (!base.done) { base.done = true; toast("☃ You built a snowman!"); }
+        }
+      });
+    }
+    addEventListener("pointerdown", (e) => {
+      if (mode !== "snow" || e.button !== 0) return;
+      const x = e.clientX * dpr, y = e.clientY * dpr;
+      let b = e.target.closest?.("button, a, input, textarea, select, iframe, [contenteditable], .panel, .ytapp") ? null : ballAt(x, y);
+      if (!b && e.target.closest?.(UI)) return;
+      if (b) {
+        b = topOf(b); b.on = null;
+        drag = { b, carry: true, ox: b.x - x, oy: b.y - y };
+      } else if (gAt(x) > 9 * dpr && y >= groundSurf(x) - 26 * dpr) {
+        b = { x, y: groundSurf(x) - 6 * dpr, r: 6 * dpr, on: null };
+        balls.push(b); drag = { b, carry: false };
+        if (balls.length > 12) balls.splice(balls.findIndex((o) => !o.done && o !== b), 1);
+      } else return;
+      e.preventDefault(); document.body.classList.add("snow-grab");
+    }, true);
+    addEventListener("pointermove", (e) => {
+      if (mode !== "snow") return;
+      const x = e.clientX * dpr, y = e.clientY * dpr;
+      if (!drag) { // show a grab hand over the snow
+        const on = !e.target.closest?.(UI) && ((gAt(x) > 9 * dpr && y >= groundSurf(x) - 26 * dpr) || ballAt(x, y));
+        document.body.classList.toggle("snow-hover", !!on); return;
+      }
+      const b = drag.b;
+      if (!drag.carry && y < groundSurf(x) - b.r * 2 - 40 * dpr) { drag.carry = true; drag.ox = 0; drag.oy = 0; }
+      if (drag.carry) { b.x = x + drag.ox; b.y = y + drag.oy; return; }
+      // rolling along the ground picks up snow and the ball grows
+      const dx = Math.abs(x - b.x); b.x = x;
+      let took = 0;
+      const a = Math.max(0, Math.floor((x - b.r * 0.8) / COL)), z = Math.min(ground.length - 1, Math.ceil((x + b.r * 0.8) / COL));
+      for (let i = a; i <= z; i++) { const t = Math.min(ground[i], (dx * 0.16 + 0.35) * dpr); ground[i] -= t; took += t * COL; }
+      b.r = Math.min(90 * dpr, Math.sqrt(b.r * b.r + took / Math.PI * 2.4));
+      b.y = groundSurf(x) - b.r * 0.85;
+    }, true);
+    addEventListener("pointerup", () => {
+      if (!drag) return;
+      settle(drag.b); drag = null; document.body.classList.remove("snow-grab");
+    }, true);
     function frame(t) {
       if (document.body.classList.contains("app-open") || document.hidden) { last = 0; raf = requestAnimationFrame(frame); return; }
       const dt = Math.min(50, t - (last || t)) / 16.67; last = t;
       c.clearRect(0, 0, W, H);
+      const lands = mode === "snow" || mode === "rain" || mode === "leaves" || mode === "petals";
+      if (lands && t - lastScan > 400) { lastScan = t; scanRoofs(); }
       if (mode === "rain") {
         const lvl = settings.rainLevel;
         const n = Math.round(parts.length * (0.12 + 0.88 * lvl));
@@ -2000,19 +2159,41 @@
         for (let i = 0; i < n; i++) {
           const d = parts[i];
           const sp = (14 + lvl * 16) * d.z * dpr, len = (10 + lvl * 22) * d.z * dpr;
+          const px = d.x, py = d.y;
           d.y += sp * dt; d.x += wind * dt;
+          const hit = landing(px, py, d.x, d.y);
+          if (hit) {
+            if (hit.c) { if (beads.length < 45 && Math.random() < 0.1) beads.push({ c: hit.c, x: d.x, y: hit.y, r: rnd(1.8, 3.4) * dpr, st: 0, wait: rnd(15, 90), vx: 0, vy: 0, dir: d.x < (hit.c.x0 + hit.c.x1) / 2 ? -1 : 1 }); }
+            else if (Math.random() < 0.22) splash(d.x, H);
+            d.y = rnd(-80, 0) * dpr; d.x = rnd(-W * 0.2, W); continue;
+          }
           if (d.y > H) { d.y = rnd(-80, 0) * dpr; d.x = rnd(-W * 0.2, W); }
           c.moveTo(d.x, d.y); c.lineTo(d.x - wind * len / sp, d.y - len);
         }
         c.stroke();
       } else if (mode === "snow") {
-        c.fillStyle = "rgba(255,255,255,0.85)"; c.beginPath();
+        // gentle gusts of wind push every flake, close ones more
+        windT += 0.004 * dt;
+        const wind = (Math.sin(windT) * 0.35 + Math.sin(windT * 2.7 + 1) * 0.15) * dpr;
         for (const d of parts) {
-          d.p += 0.01 * dt; d.y += d.s * d.r * 0.35 * dt; d.x += Math.sin(d.p) * 0.4 * dpr * dt;
-          if (d.y > H + 5) { d.y = -5; d.x = rnd(0, W); }
-          c.moveTo(d.x + d.r, d.y); c.arc(d.x, d.y, d.r, 0, 6.28);
+          const px = d.x, py = d.y;
+          d.p += d.ps * dt;
+          d.y += d.v * dt;
+          d.x += (Math.sin(d.p) * d.sw + wind * (0.4 + d.z)) * dt;
+          // only flakes that are close enough land on things; far ones fall behind the drift
+          const hit = d.z > 0.3 && landing(px, py, d.x, d.y);
+          if (hit) {
+            const amt = 0.6 + d.z * 0.9;
+            if (hit.c) addCap(hit.c, Math.round((d.x - hit.c.x0) / COL), 1.1 * dpr * amt);
+            else addGround(d.x, 2.3 * dpr * amt);
+            d.y = rnd(-30, -4) * dpr; d.x = rnd(-W * 0.1, W * 1.1); continue;
+          }
+          if (d.y > H + 10 || d.x < -W * 0.15 || d.x > W * 1.15) { d.y = rnd(-20, -4) * dpr; d.x = rnd(-W * 0.1, W * 1.1); }
+          const spr = d.z > 0.75 ? flakeSoft : flakeSharp, size = d.r * (d.z > 0.75 ? 3.2 : 2.6);
+          c.globalAlpha = 0.28 + d.z * 0.62;
+          c.drawImage(spr, d.x - size / 2, d.y - size / 2, size, size);
         }
-        c.fill();
+        c.globalAlpha = 1;
       } else if (mode === "fireflies") {
         for (const d of parts) {
           d.a += rnd(-0.08, 0.08) * dt; d.p += 0.03 * dt;
@@ -2041,8 +2222,15 @@
       } else if (mode === "leaves" || mode === "petals") {
         const petal = mode === "petals";
         for (const d of parts) {
+          const px = d.x, py = d.y;
           d.p += 0.02 * dt; d.a += d.va * dt;
           d.y += d.v * dt; d.x += (Math.sin(d.p) * 0.9 + (petal ? 0.6 : 0.25)) * dpr * dt;
+          const hit = d.y > 0 && landing(px, py, d.x, d.y);
+          if (hit && Math.random() < (hit.c ? 0.9 : 0.6)) {
+            rested.push({ x: d.x, y: hit.y - (hit.c ? d.s * 0.25 : rnd(0, 4) * dpr), a: rnd(-0.5, 0.5) + (Math.random() < 0.5 ? 0 : Math.PI / 2), s: d.s, c: d.c, petal, roof: hit.c || null, life: 1 });
+            if (rested.length > 220) rested.shift();
+            Object.assign(d, make()); d.y = -20; continue;
+          }
           if (d.y > H + 30 || d.x > W + 30) { Object.assign(d, make()); d.y = -20; }
           c.save(); c.translate(d.x, d.y); c.rotate(d.a); c.scale(1, 0.55 + 0.45 * Math.sin(d.p * 1.7)); // tumbling
           c.fillStyle = d.c; c.globalAlpha = petal ? 0.9 : 0.85;
@@ -2075,7 +2263,132 @@
           c.fillStyle = g; c.fillRect(d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
         }
       }
+      if (lands) drawLanded(dt);
       raf = requestAnimationFrame(frame);
+    }
+    function snowPath(x0, base, arr, get, open) { // smooth top edge (open = just the surface line)
+      c.beginPath();
+      let px = x0, py = base - get(arr, 0);
+      if (open) c.moveTo(px, py); else { c.moveTo(x0, base); c.lineTo(px, py); }
+      for (let i = 1; i < arr.length; i++) { const x = x0 + i * COL, y = base - get(arr, i); c.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); px = x; py = y; }
+      c.lineTo(px, py);
+      if (!open) { c.lineTo(px, base); c.closePath(); }
+    }
+    function drawLanded(dt) {
+      if (mode === "snow") {
+        relaxGround();
+        // snow caps on buttons: puffy, lit from above, a soft shadow underneath
+        for (const k of cols) {
+          if (!k.map.some((v) => v > 0.4)) continue;
+          const hMax = Math.max(...k.map);
+          const cg = c.createLinearGradient(0, k.top - hMax, 0, k.top + 2 * dpr);
+          cg.addColorStop(0, "#ffffff"); cg.addColorStop(0.7, "#eef4fb"); cg.addColorStop(1, "#c9d8ea");
+          c.fillStyle = cg; c.shadowColor = "rgba(10,20,40,.28)"; c.shadowBlur = 4 * dpr; c.shadowOffsetY = 1 * dpr;
+          snowPath(k.x0, k.top + 1.5 * dpr, k.map, (a, i) => (a[i] > 0.4 ? a[i] + 1.5 * dpr + bump[(i * 7) & 4095] * 0.35 * dpr : 0));
+          c.fill();
+          c.shadowBlur = 0; c.shadowOffsetY = 0;
+        }
+        // the drift at the bottom
+        const top = H - groundMax();
+        const surf = (a, i) => a[i] + (a[i] > 1 ? bump[i & 4095] * Math.min(1, a[i] / (8 * dpr)) * 0.9 * dpr : 0);
+        const g = c.createLinearGradient(0, top - 4 * dpr, 0, H);
+        g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "#f1f6fc"); g.addColorStop(1, "#bfcfe3");
+        c.fillStyle = g; snowPath(0, H + 2, ground, surf); c.fill();
+        // soft blue shade just under the surface, then a bright rim on top
+        c.save(); c.clip();
+        c.strokeStyle = "rgba(150,175,215,.13)"; c.lineWidth = 12 * dpr; c.filter = `blur(${3 * dpr}px)`; c.translate(0, 7 * dpr); snowPath(0, H + 40, ground, surf, true); c.stroke(); c.filter = "none";
+        c.restore();
+        c.strokeStyle = "rgba(255,255,255,.95)"; c.lineWidth = 1.6 * dpr; snowPath(0, H + 2, ground, surf, true); c.stroke();
+        // glints
+        for (const s of glints) {
+          const x = s.u * W, i = Math.round(x / COL), h = ground[i] || 0;
+          if (h < 6 * dpr) continue;
+          s.p += s.s * dt;
+          const a = Math.max(0, Math.sin(s.p)) ** 6; if (a < 0.05) continue;
+          const y = H - h + (2 + s.d * Math.min(h * 0.6, 30 * dpr)), l = (1.5 + a * 2.5) * dpr;
+          c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = 0.8 * dpr; c.beginPath();
+          c.moveTo(x - l, y); c.lineTo(x + l, y); c.moveTo(x, y - l); c.lineTo(x, y + l); c.stroke();
+        }
+        drawBalls();
+        if (!snowTipShown && ground[ground.length >> 1] + ground[ground.length >> 2] > 40 * dpr) { snowTipShown = true; store.set("snowmanTip", true); toast("❄ The snow is piling up. Drag along it to roll a snowball, then stack three to build a snowman"); }
+      }
+      if (mode === "rain") {
+        // beads sit on a button for a moment, roll to the edge, then drip down its side
+        c.fillStyle = "rgba(215,232,255,.85)";
+        for (let i = beads.length - 1; i >= 0; i--) {
+          const b = beads[i];
+          if (b.st < 2 && b.c.dead) { b.st = 2; b.vy = 0.5 * dpr; }
+          if (b.st === 0) { b.wait -= dt; if (b.wait <= 0) b.st = 1; b.y = b.c.top - b.r * 0.55; }
+          else if (b.st === 1) {
+            b.vx += b.dir * 0.03 * dpr * dt; b.x += b.vx * dt; b.y = b.c.top - b.r * 0.55;
+            if (b.x < b.c.x0 + 2 * dpr || b.x > b.c.x1 - 2 * dpr) { b.st = 2; b.x = b.dir < 0 ? b.c.x0 - b.r * 0.6 : b.c.x1 + b.r * 0.6; b.vy = 0.4 * dpr; }
+          } else {
+            b.vy += 0.32 * dpr * dt; b.y += b.vy * dt;
+            if (b.y > H) { splash(b.x, H, 2); beads.splice(i, 1); continue; }
+          }
+          c.fillStyle = "rgba(200,222,255,.55)"; c.beginPath();
+          if (b.st === 2) c.ellipse(b.x, b.y, b.r * 0.8, b.r * 1.35, 0, 0, 6.28); else c.ellipse(b.x, b.y, b.r * 1.15, b.r * 0.85, 0, 0, 6.28);
+          c.fill();
+          c.fillStyle = "rgba(255,255,255,.95)"; c.beginPath(); c.arc(b.x - b.r * 0.35, b.y - b.r * 0.3, b.r * 0.3, 0, 6.28); c.fill();
+        }
+      }
+      if (splashes.length) {
+        c.fillStyle = "rgba(205,222,245,.7)";
+        for (let i = splashes.length - 1; i >= 0; i--) {
+          const p = splashes[i]; p.vy += 0.28 * dpr * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+          if (p.life <= 0) { splashes.splice(i, 1); continue; }
+          c.fillRect(p.x, p.y, 1.6 * dpr, 1.6 * dpr);
+        }
+      }
+      if (mode === "leaves" || mode === "petals") {
+        for (let i = rested.length - 1; i >= 0; i--) {
+          const d = rested[i];
+          if (d.roof && d.roof.dead) { rested.splice(i, 1); continue; } // the button moved: it falls off
+          c.save(); c.translate(d.x, d.y); c.rotate(d.a); c.scale(1, 0.5);
+          c.fillStyle = d.c; c.globalAlpha = 0.9; c.beginPath();
+          if (d.petal) c.ellipse(0, 0, d.s, d.s * 0.62, 0, 0, 6.28);
+          else { c.moveTo(0, -d.s); c.quadraticCurveTo(d.s * 0.8, 0, 0, d.s); c.quadraticCurveTo(-d.s * 0.8, 0, 0, -d.s); }
+          c.fill(); c.restore();
+        }
+        c.globalAlpha = 1;
+      }
+    }
+    function drawBalls() {
+      const order = [...balls].sort((a, b) => b.y - a.y);
+      for (const b of order) {
+        if (!b.on) { // soft shadow where it sits in the snow
+          const sg = c.createRadialGradient(b.x, b.y + b.r * 0.85, 0, b.x, b.y + b.r * 0.85, b.r * 1.1);
+          sg.addColorStop(0, "rgba(110,135,175,.45)"); sg.addColorStop(1, "rgba(110,135,175,0)");
+          c.fillStyle = sg; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.85, b.r * 1.1, b.r * 0.28, 0, 0, 6.28); c.fill();
+        }
+        const g = c.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
+        g.addColorStop(0, "#ffffff"); g.addColorStop(0.6, "#eef3fa"); g.addColorStop(1, "#bccce2");
+        c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 6.28); c.fill();
+        c.strokeStyle = "rgba(150,170,200,.35)"; c.lineWidth = 1 * dpr; c.stroke();
+        const r = b.r;
+        if (b.arms) {
+          c.strokeStyle = "#5a3a22"; c.lineWidth = Math.max(2, r * 0.07); c.lineCap = "round"; c.beginPath();
+          c.moveTo(b.x - r * 0.85, b.y - r * 0.15); c.lineTo(b.x - r * 2, b.y - r * 0.95); c.moveTo(b.x - r * 1.6, b.y - r * 0.68); c.lineTo(b.x - r * 1.75, b.y - r * 1.05);
+          c.moveTo(b.x + r * 0.85, b.y - r * 0.15); c.lineTo(b.x + r * 2, b.y - r * 0.95); c.moveTo(b.x + r * 1.6, b.y - r * 0.68); c.lineTo(b.x + r * 1.45, b.y - r * 1.05);
+          c.stroke();
+          c.fillStyle = "#26262b"; [-0.4, 0, 0.4].forEach((k) => { c.beginPath(); c.arc(b.x, b.y + r * k, r * 0.08, 0, 6.28); c.fill(); });
+        }
+        if (b.face) {
+          // scarf
+          c.fillStyle = "#d8434e"; c.beginPath(); c.roundRect?.(b.x - r * 0.9, b.y + r * 0.62, r * 1.8, r * 0.34, r * 0.16); c.fill();
+          c.beginPath(); c.roundRect?.(b.x + r * 0.25, b.y + r * 0.8, r * 0.32, r * 0.9, r * 0.1); c.fill();
+          // eyes, carrot, smile
+          c.fillStyle = "#26262b";
+          c.beginPath(); c.arc(b.x - r * 0.32, b.y - r * 0.18, r * 0.09, 0, 6.28); c.arc(b.x + r * 0.32, b.y - r * 0.18, r * 0.09, 0, 6.28); c.fill();
+          for (let k = -2; k <= 2; k++) { c.beginPath(); c.arc(b.x + k * r * 0.17, b.y + r * 0.32 + Math.abs(k) * -r * 0.06 + r * 0.06, r * 0.045, 0, 6.28); c.fill(); }
+          c.fillStyle = "#f08a24"; c.beginPath(); c.moveTo(b.x, b.y - r * 0.02); c.lineTo(b.x + r * 0.75, b.y + r * 0.08); c.lineTo(b.x, b.y + r * 0.16); c.closePath(); c.fill();
+          // hat
+          c.fillStyle = "#1d1d22";
+          c.beginPath(); c.ellipse(b.x, b.y - r * 0.82, r * 0.85, r * 0.16, 0, 0, 6.28); c.fill();
+          c.fillRect(b.x - r * 0.52, b.y - r * 1.62, r * 1.04, r * 0.82);
+          c.fillStyle = "#d8434e"; c.fillRect(b.x - r * 0.52, b.y - r * 1.02, r * 1.04, r * 0.16);
+        }
+      }
     }
     addEventListener("resize", resize);
     document.addEventListener("visibilitychange", () => {
@@ -2084,9 +2397,12 @@
     });
     resize();
     return {
+      _fill(h) { for (let i = 0; i < ground.length; i++) ground[i] = Math.min(gMax[i], h * dpr); cols.forEach((k) => k.map.set(k.max)); },
+      _drop(n) { for (let k = 0; k < n; k++) { addGround(Math.random() * W, 2.3 * dpr * (0.6 + Math.random() * 0.9)); if (k % 40 === 0) relaxGround(); } },
+      _balls: () => balls.map((b) => ({ x: b.x / dpr, y: b.y / dpr, r: b.r / dpr, on: !!b.on, face: !!b.face })),
       set(m) {
         if (m === mode) return;
-        mode = m || "none"; cancelAnimationFrame(raf); c.clearRect(0, 0, W, H);
+        mode = m || "none"; cancelAnimationFrame(raf); c.clearRect(0, 0, W, H); clearWorld(); document.body.classList.remove("snow-hover", "snow-grab");
         if (mode !== "none") { seed(); last = 0; raf = requestAnimationFrame(frame); }
       },
     };

@@ -1448,3 +1448,11 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !impo
 html, body { overflow: hidden !important; height: 100%; }
 /* frozen behind the big music window */
 body.app-open .bg, body.app-open .bg .art-svg * { animation-play-state: paused !important; }
+
+/* snowman building */
+body.snow-hover { cursor: grab; }
+body.snow-grab, body.snow-grab * { cursor: grabbing !important; user-select: none; }
+/* effects sit above the darkening layer, so snow is white and rain catches the light */
+.bg-overlay { z-index: -2 !important; }
+.fx { z-index: -1 !important; }
+.vignette { z-index: -2 !important; }
