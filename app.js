@@ -32,7 +32,7 @@
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4,
     h24: false, autoStart: false, chime: true, showQuote: true, notify: false,
-    theme: "u:1465056836041-7f43ac27dcb5", customBg: null, dim: 0.25,
+    theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5,
   };
@@ -182,7 +182,7 @@
     $("#statTotal").textContent = (stats.totalSec / 3600).toFixed(1) + "h";
     const s = streak();
     $("#statStreak").textContent = s;
-    $("#streakBadge").textContent = `🔥 ${s}`;
+    const sb = $("#streakBadge"); if (sb) sb.textContent = `🔥 ${s}`;
 
     const days = [];
     for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
@@ -241,10 +241,23 @@
     $("#progressBar").style.width = `${(1 - timer.remaining / timer.total) * 100}%`;
     $("#startBtn").textContent = timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start";
     $$(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
-    $("#sessionInfo").textContent = `Session ${timer.session} · ${modeMsgs[timer.mode]}`;
+    placeThumb($(".modes"));
+    updateIsland(text);
+    $("#sessionInfo").textContent = `Session ${timer.session} of ${settings.interval} · ${modeMsgs[timer.mode]}`;
     document.title = timer.running || timer.remaining < timer.total
       ? `${text} · ${modeLabels[timer.mode]}`
       : "Focus Space";
+  }
+
+  function updateIsland(text) {
+    const isl = $("#island");
+    if (!isl) return;
+    const active = timer.running || timer.remaining < timer.total;
+    isl.classList.toggle("hidden", !active || document.body.dataset.view === "focus");
+    isl.classList.toggle("running", timer.running);
+    isl.classList.toggle("paused", !timer.running);
+    if (text) $("#islandTime").textContent = text;
+    $("#islandMode").textContent = modeLabels[timer.mode];
   }
 
   function setMode(mode, autostart = false) {
@@ -868,6 +881,8 @@
     { name: "Misty lake",     id: "1473448912268-2022ce9509d8", fx: "fog" },
   ];
   const photoThemes = [
+    { name: "Fireside",       id: "1761319914911-71b059a655d8" },
+    { name: "Forest lounge",  id: "1762545112336-646c69e4888b" },
     { name: "Mountain lake",  id: "1465056836041-7f43ac27dcb5" },
     { name: "Dolomites",      id: "1615729947596-a598e5de0ab3" },
     { name: "Golden ridges",  id: "1604223190546-a43e4c7f29d7" },
@@ -1028,16 +1043,16 @@
   function openPanel(id) {
     const already = $("#" + id).classList.contains("open");
     $$(".panel").forEach((p) => p.classList.remove("open"));
-    $$(".dock-btn").forEach((b) => b.classList.remove("active"));
+    $$(".cbtn[data-panel]").forEach((b) => b.classList.remove("active"));
     if (!already) {
       $("#" + id).classList.add("open");
-      $(`.dock-btn[data-panel="${id}"]`).classList.add("active");
+      $(`.cbtn[data-panel="${id}"]`).classList.add("active");
       if (id === "statsPanel") renderStats();
       if (id === "tasksPanel") setTimeout(() => $("#taskInput").focus(), 200);
     }
   }
-  const closePanels = () => { $$(".panel").forEach((p) => p.classList.remove("open")); $$(".dock-btn").forEach((b) => b.classList.remove("active")); };
-  $$(".dock-btn").forEach((b) => b.addEventListener("click", () => openPanel(b.dataset.panel)));
+  const closePanels = () => { $$(".panel").forEach((p) => p.classList.remove("open")); $$(".cbtn[data-panel]").forEach((b) => b.classList.remove("active")); };
+  $$(".cbtn[data-panel]").forEach((b) => b.addEventListener("click", () => openPanel(b.dataset.panel)));
   $$(".panel .close").forEach((b) => b.addEventListener("click", closePanels));
 
   // fullscreen
@@ -1047,9 +1062,61 @@
   }
   $("#fullscreenBtn").addEventListener("click", toggleFullscreen);
 
-  // zen mode: only the timer stays visible (move the mouse to the top-right to exit)
-  const toggleZen = () => { closePanels(); document.body.classList.toggle("zen"); };
-  $("#zenBtn").addEventListener("click", toggleZen);
+  // ---------- views: ambient / home / focus ----------
+  function placeThumb(seg) {
+    const active = $("button.active", seg), thumb = $(".seg-thumb", seg);
+    if (!active || !thumb) return;
+    thumb.style.width = active.offsetWidth + "px";
+    thumb.style.transform = `translateX(${active.offsetLeft - 4}px)`;
+  }
+  const placeThumbs = () => $$(".seg").forEach(placeThumb);
+  addEventListener("resize", placeThumbs);
+  document.fonts?.ready.then(placeThumbs);
+
+  function setView(v) {
+    document.body.dataset.view = v;
+    $$(".view-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
+    store.set("view", v);
+    placeThumbs();
+    updateIsland();
+    if (v === "ambient") updateSceneName();
+  }
+  $$(".view-btn").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+  $("#island").addEventListener("click", () => setView("focus"));
+
+  // ---------- notes ----------
+  const notesArea = $("#notesArea");
+  notesArea.value = store.get("notes", "");
+  let notesT;
+  notesArea.addEventListener("input", () => {
+    $("#notesSaved").textContent = "Saving…";
+    clearTimeout(notesT);
+    notesT = setTimeout(() => { store.set("notes", notesArea.value); $("#notesSaved").textContent = "Saved automatically"; }, 400);
+  });
+  $("#notesCopy").addEventListener("click", () => {
+    navigator.clipboard?.writeText(notesArea.value).then(() => toast("Notes copied"), () => toast("Couldn't copy"));
+  });
+
+  // ---------- ambient scene switcher ----------
+  const scenes = [...liveThemes.map((t) => ({ ...t, live: true })), ...photoThemes];
+  function sceneIndex() { return scenes.findIndex((t) => "u:" + t.id === settings.theme); }
+  function updateSceneName() {
+    const sc = scenes[sceneIndex()];
+    let name = sc ? sc.name : (themes[settings.theme]?.name || "Custom");
+    $("#sceneName").textContent = name;
+  }
+  function stepScene(d) {
+    let i = sceneIndex();
+    i = i < 0 ? 0 : (i + d + scenes.length) % scenes.length;
+    const sc = scenes[i];
+    settings.theme = "u:" + sc.id;
+    settings.fx = sc.fx || "none";
+    if (sc.level) setRainLevel(sc.level);
+    $("#fxSelect").value = settings.fx;
+    saveSettings(); applyBg(); updateSceneName();
+  }
+  $("#scenePrev").addEventListener("click", () => stepScene(-1));
+  $("#sceneNext").addEventListener("click", () => stepScene(1));
 
   // Notion embed mode: ?embed=1 shows only the timer
   if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
@@ -1067,8 +1134,13 @@
     else if (k === "s") openPanel("soundsPanel");
     else if (k === "b") openPanel("themesPanel");
     else if (k === "f") toggleFullscreen();
-    else if (k === "z") toggleZen();
-    else if (k === "escape") { closePanels(); document.body.classList.remove("zen"); }
+    else if (k === "n") openPanel("notesPanel");
+    else if (k === "1") setView("ambient");
+    else if (k === "2") setView("home");
+    else if (k === "3") setView("focus");
+    else if (k === "arrowright" && document.body.dataset.view === "ambient") stepScene(1);
+    else if (k === "arrowleft" && document.body.dataset.view === "ambient") stepScene(-1);
+    else if (k === "escape") closePanels();
   });
 
   // refresh date-based things after midnight
@@ -1077,5 +1149,6 @@
     if (todayKey() !== lastDay) { lastDay = todayKey(); renderFocus(); renderQuote(); renderStats(); }
   }, 60000);
 
+  setView(new URLSearchParams(location.search).has("embed") ? "focus" : store.get("view", "home"));
   window.addEventListener("beforeunload", saveStats);
 })();

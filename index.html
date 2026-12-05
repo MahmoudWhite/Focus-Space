@@ -2,85 +2,113 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Focus Space</title>
-  <meta name="description" content="A calm, aesthetic focus dashboard: timer, tasks, ambient sounds." />
+  <meta name="description" content="A calm, beautiful focus space: timer, tasks, ambient sounds and live backgrounds." />
+  <meta name="theme-color" content="#0b0b0f" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Fraunces:opsz,wght@9..144,300;9..144,500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-view="home">
   <div id="bg" class="bg"></div>
   <div id="bgVideo" class="bg-video"></div>
   <canvas id="fx" class="fx"></canvas>
   <div class="bg-overlay"></div>
+  <div class="vignette"></div>
 
-  <!-- Top bar -->
+  <!-- Top -->
   <header class="topbar">
-    <div class="brand">◐ Focus Space</div>
-    <div class="top-actions">
-      <span id="streakBadge" class="pill" title="Daily streak">🔥 0</span>
-      <button class="icon-btn" id="zenBtn" title="Zen mode: hide everything but the timer (Z)">◎</button>
-      <button class="icon-btn" id="fullscreenBtn" title="Fullscreen (F)">⛶</button>
-    </div>
+    <div class="brand">focus<span>space</span></div>
+    <button class="island hidden" id="island" title="Open timer">
+      <span class="island-dot"></span><span id="islandMode">Focus</span><b id="islandTime">25:00</b>
+    </button>
+    <blockquote class="quote" id="quote"></blockquote>
   </header>
 
-  <!-- Center home -->
-  <main class="home" id="home">
-    <div class="clock" id="clock">00:00</div>
-    <div class="greeting" id="greeting">Good morning</div>
-
-    <div class="focus-wrap">
-      <label for="focusInput" class="focus-label">What is your main focus today?</label>
-      <input id="focusInput" class="focus-input" type="text" maxlength="80" autocomplete="off" />
-      <div id="focusDisplay" class="focus-display hidden">
-        <input type="checkbox" id="focusDone" />
-        <span id="focusText"></span>
-        <button class="link-btn" id="focusClear" title="Clear">✕</button>
+  <!-- Stage: three views -->
+  <main class="stage">
+    <!-- HOME -->
+    <section class="view view-home" aria-label="Home">
+      <div class="greeting" id="greeting">Good evening.</div>
+      <div class="focus-wrap">
+        <label for="focusInput" class="focus-label">What's your one focus today?</label>
+        <input id="focusInput" class="focus-input" type="text" maxlength="80" autocomplete="off" placeholder="Type and press Enter" />
+        <div id="focusDisplay" class="focus-display hidden">
+          <input type="checkbox" id="focusDone" aria-label="Done" />
+          <span id="focusText"></span>
+          <button class="link-btn" id="focusClear" title="Clear" aria-label="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
       </div>
-    </div>
+      <div class="clock" id="clock">00:00</div>
+    </section>
 
-    <!-- Timer -->
-    <section class="timer glass" id="timerCard">
-      <div class="modes">
+    <!-- FOCUS -->
+    <section class="view view-focus" aria-label="Focus timer">
+      <div class="seg modes" role="tablist">
+        <span class="seg-thumb"></span>
         <button class="mode active" data-mode="focus">Focus</button>
         <button class="mode" data-mode="short">Short break</button>
         <button class="mode" data-mode="long">Long break</button>
       </div>
       <div class="time" id="time">25:00</div>
-      <div class="quick-add">
-        <button data-add="1">+1</button><button data-add="5">+5</button><button data-add="10">+10</button>
-      </div>
       <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="timer-controls">
+        <button class="round" id="resetBtn" title="Reset (R)" aria-label="Reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 107.5-7.5H8.5M8.5 4.5L11 2M8.5 4.5L11 7"/></svg></button>
+        <button class="btn primary" id="startBtn">Start</button>
+        <button class="round" id="skipBtn" title="Skip" aria-label="Skip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l9 6-9 6zM18 6v12"/></svg></button>
+      </div>
+      <div class="quick-add">
+        <button data-add="1">+1 min</button><button data-add="5">+5 min</button><button data-add="10">+10 min</button>
+      </div>
       <div class="session-meta">
         <input id="workingOn" type="text" maxlength="60" placeholder="What are you working on?" autocomplete="off" />
         <select id="tagSelect" title="Tag this session"></select>
       </div>
-      <div class="timer-controls">
-        <button class="btn primary" id="startBtn">Start</button>
-        <button class="icon-btn" id="resetBtn" title="Reset">↺</button>
-        <button class="icon-btn" id="skipBtn" title="Skip">⏭</button>
-      </div>
-      <div class="session-info" id="sessionInfo">Session 1 · Let's get to work</div>
+      <div class="session-info" id="sessionInfo">Session 1</div>
     </section>
 
-    <blockquote class="quote" id="quote"></blockquote>
+    <!-- AMBIENT -->
+    <section class="view view-ambient" aria-label="Ambient">
+      <div class="scene-switch glass">
+        <button class="round sm" id="scenePrev" aria-label="Previous scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="scene-name"><small>Scene</small><b id="sceneName">—</b></div>
+        <button class="round sm" id="sceneNext" aria-label="Next scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </section>
   </main>
 
-  <!-- Dock -->
-  <nav class="dock glass">
-    <button class="dock-btn" data-panel="tasksPanel" title="Tasks (T)"><span>☑</span><small>Tasks</small></button>
-    <button class="dock-btn" data-panel="soundsPanel" title="Sounds (S)"><span>♫</span><small>Sounds</small></button>
-    <button class="dock-btn" data-panel="musicPanel" title="Music"><span>▶</span><small>Music</small></button>
-    <button class="dock-btn" data-panel="themesPanel" title="Backgrounds (B)"><span>◑</span><small>Themes</small></button>
-    <button class="dock-btn" data-panel="statsPanel" title="Stats"><span>▤</span><small>Stats</small></button>
-    <button class="dock-btn" data-panel="settingsPanel" title="Settings"><span>⚙</span><small>Settings</small></button>
+  <!-- Bottom left -->
+  <nav class="corner left">
+    <button class="cbtn" data-panel="tasksPanel" title="Tasks (T)" aria-label="Tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.6 1.6L8.5 5M4 15.5l1.6 1.6 2.9-3.1M12 7h8M12 16h8"/></svg></button>
+    <button class="cbtn" data-panel="soundsPanel" title="Ambient sounds (S)" aria-label="Ambient sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></svg></button>
+    <button class="cbtn" data-panel="musicPanel" title="Music" aria-label="Music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
+    <button class="cbtn" data-panel="notesPanel" title="Notes (N)" aria-label="Notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h4L19.5 8.5a2.1 2.1 0 00-3-3L6 16v3z"/><path d="M14.5 7.5l2 2"/></svg></button>
+    <button class="cbtn" data-panel="statsPanel" title="Stats" aria-label="Stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></button>
   </nav>
 
-  <!-- Panels -->
-  <aside class="panel glass" id="tasksPanel">
-    <div class="panel-head"><h3>Tasks</h3><button class="icon-btn close">✕</button></div>
+  <!-- Bottom right -->
+  <nav class="corner right">
+    <div class="seg views" role="tablist" aria-label="Mode">
+      <span class="seg-thumb"></span>
+      <button class="view-btn" data-view="ambient" title="Ambient (1)" aria-label="Ambient"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6-8 4 5 3-3.5L21 19z"/><circle cx="16.5" cy="7" r="1.8"/></svg></button>
+      <button class="view-btn" data-view="home" title="Home (2)" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5V19a1 1 0 01-1 1h-4.5v-5.5h-5V20H5a1 1 0 01-1-1z"/></svg></button>
+      <button class="view-btn" data-view="focus" title="Focus (3)" aria-label="Focus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.8h5"/></svg></button>
+    </div>
+    <button class="cbtn" data-panel="themesPanel" title="Backgrounds (B)" aria-label="Backgrounds"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 16l5-5 4 4 2.5-2.5 5.5 5"/><circle cx="15.5" cy="9" r="1.5"/></svg></button>
+    <button class="cbtn" data-panel="settingsPanel" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button>
+    <button class="cbtn" id="fullscreenBtn" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </nav>
+
+  <aside class="panel glass left" id="notesPanel">
+    <div class="panel-head"><h3>Notes</h3><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <textarea id="notesArea" placeholder="Jot down ideas, distractions, anything…"></textarea>
+    <div class="panel-foot"><span id="notesSaved">Saved automatically</span><button class="link-btn" id="notesCopy">Copy</button></div>
+  </aside>
+
+  <aside class="panel glass left" id="tasksPanel">
+    <div class="panel-head"><h3>Tasks</h3><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <form id="taskForm" class="row">
       <input id="taskInput" type="text" placeholder="Add a task…" maxlength="120" autocomplete="off" />
       <button class="btn primary small" type="submit">Add</button>
@@ -92,8 +120,8 @@
     </div>
   </aside>
 
-  <aside class="panel glass" id="soundsPanel">
-    <div class="panel-head"><h3>Ambient sounds</h3><button class="icon-btn close">✕</button></div>
+  <aside class="panel glass left" id="soundsPanel">
+    <div class="panel-head"><h3>Ambient sounds</h3><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p class="muted">Mix sounds together. Generated live in your browser, so no downloads needed.</p>
     <div id="soundList" class="sound-list"></div>
     <div class="row space">
@@ -102,8 +130,8 @@
     </div>
   </aside>
 
-  <aside class="panel glass" id="musicPanel">
-    <div class="panel-head"><h3>Music</h3><button class="icon-btn close">✕</button></div>
+  <aside class="panel glass left" id="musicPanel">
+    <div class="panel-head"><h3>Music</h3><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p class="muted">Paste a YouTube or Spotify link (video, playlist, album).</p>
     <form id="musicForm" class="row">
       <input id="musicInput" type="url" placeholder="https://www.youtube.com/watch?v=…" />
@@ -113,8 +141,8 @@
     <div id="musicEmbed" class="music-embed"></div>
   </aside>
 
-  <aside class="panel glass wide" id="themesPanel">
-    <div class="panel-head"><h3>Backgrounds</h3><button class="icon-btn close">✕</button></div>
+  <aside class="panel glass wide right" id="themesPanel">
+    <div class="panel-head"><h3>Backgrounds</h3><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="fx-controls">
       <label class="field">Moving effect
         <select id="fxSelect">
@@ -143,8 +171,8 @@
     <label class="muted small">Dim <input type="range" id="dimRange" min="0" max="0.8" step="0.05" value="0.25" /></label>
   </aside>
 
-  <aside class="panel glass" id="statsPanel">
-    <div class="panel-head"><h3>Your focus</h3><button class="icon-btn close">✕</button></div>
+  <aside class="panel glass left" id="statsPanel">
+    <div class="panel-head"><h3>Your focus</h3><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="stats">
       <div class="stat"><b id="statToday">0m</b><small>Today</small></div>
       <div class="stat"><b id="statSessions">0</b><small>Sessions today</small></div>
@@ -160,15 +188,15 @@
     <button class="link-btn danger" id="resetStats">Reset stats</button>
   </aside>
 
-  <aside class="panel glass" id="settingsPanel">
-    <div class="panel-head"><h3>Settings</h3><button class="icon-btn close">✕</button></div>
+  <aside class="panel glass right" id="settingsPanel">
+    <div class="panel-head"><h3>Settings</h3><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <label class="field">Your name <input id="nameInput" type="text" maxlength="30" placeholder="Friend" /></label>
     <div class="grid3">
-      <label class="field">Focus <input id="setFocus" type="number" min="1" max="180" /> min</label>
-      <label class="field">Short <input id="setShort" type="number" min="1" max="60" /> min</label>
-      <label class="field">Long <input id="setLong" type="number" min="1" max="90" /> min</label>
+      <label class="field">Focus (min) <input id="setFocus" type="number" min="1" max="180" /></label>
+      <label class="field">Short (min) <input id="setShort" type="number" min="1" max="60" /></label>
+      <label class="field">Long (min) <input id="setLong" type="number" min="1" max="90" /></label>
     </div>
-    <label class="field">Long break every <input id="setInterval" type="number" min="1" max="12" /> sessions</label>
+    <label class="field">Long break after every … sessions <input id="setInterval" type="number" min="1" max="12" /></label>
     <label class="check"><input type="checkbox" id="set24h" /> 24-hour clock</label>
     <label class="check"><input type="checkbox" id="setAutoStart" /> Auto-start next session</label>
     <label class="check"><input type="checkbox" id="setChime" /> Play chime when timer ends</label>
@@ -176,11 +204,10 @@
     <label class="check"><input type="checkbox" id="setNotify" /> Browser notifications</label>
     <label class="field">Tags (comma separated) <input id="tagsInput" type="text" maxlength="200" /></label>
     <p class="muted small">Embed in Notion: add an <b>/embed</b> block with your site link ending in <code>?embed=1</code> to show only the timer.</p>
-    <p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>Z</kbd> zen mode · <kbd>Esc</kbd> close</p>
+    <p class="muted small">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>T</kbd> tasks · <kbd>S</kbd> sounds · <kbd>B</kbd> backgrounds · <kbd>F</kbd> fullscreen · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> ambient / home / focus · <kbd>N</kbd> notes · <kbd>Esc</kbd> close</p>
   </aside>
 
   <div class="toast" id="toast"></div>
-
   <script src="app.js"></script>
 </body>
 </html>

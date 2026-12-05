@@ -4,6 +4,13 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 
 ## Features
 
+- **Three modes** (switch in the bottom-right corner, or press `1` `2` `3`):
+  - **Ambient**: just the scenery, with a scene switcher (`←` `→`)
+  - **Home**: a greeting, your focus for the day and a big clock
+  - **Focus**: the Pomodoro timer
+- **Mini timer pill** at the top whenever a timer is running and you're in another mode
+- **Notes** (`N`) that save automatically
+
 - **Clock and greeting** with your name (12/24-hour)
 - **Main focus of the day** that resets every day
 - **Pomodoro timer** with focus, short-break and long-break modes, a progress bar, a chime, browser notifications and optional auto-start
@@ -22,7 +29,7 @@ A calm, aesthetic focus dashboard you can host for free on GitHub Pages. No acco
 - **Zen mode** (`Z`): hides everything except a big timer
 - **Notion embed**: add `?embed=1` to your site link and paste it into a Notion `/embed` block to show only the timer
 - **Daily quote**
-- **Keyboard shortcuts**: `Space` start/pause · `R` reset · `T` tasks · `S` sounds · `B` backgrounds · `F` fullscreen · `Z` zen mode · `Esc` close
+- **Keyboard shortcuts**: `Space` start/pause · `R` reset · `T` tasks · `S` sounds · `B` backgrounds · `F` fullscreen · `N` notes · `Esc` close
 
 Everything is saved in your browser's `localStorage`.
 
