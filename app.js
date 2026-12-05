@@ -1591,6 +1591,12 @@
     realYt = isDesktop || hasExt;
     document.body.classList.toggle("is-desktop", realYt);
     document.body.classList.toggle("yt-ext", hasExt && !isDesktop);
+    const st = $("#helperStatus");
+    if (st) {
+      const v = document.documentElement.dataset.focuspaceExtVersion;
+      st.className = "helper-status " + (realYt ? "on" : "off");
+      st.innerHTML = realYt ? `<i></i>Helper connected${v ? ` (${v})` : ""}` : `<i></i>Helper not running: apps can't open inside focuspace. <a href="focuspace-helper.zip" download>Get it</a>, or turn it on in chrome://extensions`;
+    }
     const b = $("#pwOpenYt");
     if (b) { b.classList.toggle("helper-on", realYt); b.title = realYt ? "focuspace helper connected: opens the real YouTube inside focuspace" : "Opens YouTube in a window (install the focuspace helper to open it inside)"; }
     return realYt;
@@ -1663,9 +1669,9 @@
   function openMusicApp(key) {
     if (detectHelper()) { openYtApp(undefined, key); return; }
     const w = Math.min(1180, Math.round(screen.availWidth * 0.62)), h = Math.min(860, Math.round(screen.availHeight * 0.86));
+    toast("The focuspace helper isn't running, so apps can't open inside focuspace. Check it's turned on in chrome://extensions");
     const win = window.open(APPS[key].home, "focuspace-" + key, `popup=yes,width=${w},height=${h}`);
-    if (!win) toast("Your browser blocked the window. Allow pop-ups for this site");
-    if (!store.get("helperTip")) { store.set("helperTip", true); setTimeout(() => toast("Install the focuspace helper to open music apps inside focuspace"), 600); }
+    if (!win) setTimeout(() => toast("Chrome also blocked the pop-up window. Allow pop-ups for this site, or turn the helper on"), 3200);
   }
   const yaExec = (code) => (yaView?.executeJavaScript ? yaView.executeJavaScript(code).catch(() => null) : Promise.resolve(null));
   function yaUpdatePill() {}
