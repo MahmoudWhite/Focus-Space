@@ -1126,7 +1126,7 @@
     return { error: "Paste a YouTube, Spotify or Apple Music link" };
   }
   // ----- mini player + history -----
-  const kindNames = { youtube: "YouTube", spotify: "Spotify", apple: "Apple Music" };
+  const kindNames = { youtube: "YouTube", spotify: "Spotify", apple: "Apple Music", soundcloud: "SoundCloud" };
   let history = store.get("musicHistory", []);
   const saveHistory = () => store.set("musicHistory", history.slice(0, 60));
 
@@ -1140,6 +1140,7 @@
         return "Apple Music " + (parts[1] || "");
       }
       if (kind === "spotify") return "Spotify " + (u.pathname.split("/")[1] || "");
+      if (kind === "soundcloud") return u.pathname.split("/").filter(Boolean).map((x) => decodeURIComponent(x).replace(/-/g, " ")).join(" · ") || "SoundCloud";
       if (kind === "youtube") return u.searchParams.get("list") && !u.searchParams.get("v") ? "YouTube playlist" : "YouTube video";
     } catch {}
     return "Music";
@@ -1466,7 +1467,25 @@
     document.body.classList.add("has-music");
     $('[data-panel="musicPanel"]').classList.add("playing");
   }
+  // Spotify / Apple Music / SoundCloud links open in the big app window (the real app), like YouTube
+  function appForUrl(url) {
+    let h = ""; try { h = new URL(url.trim()).hostname.replace(/^(www|m)\./, ""); } catch { return null; }
+    if (h === "open.spotify.com") return "spotify";
+    if (h === "music.apple.com" || h === "embed.music.apple.com") return "apple";
+    if (h === "soundcloud.com" || h === "on.soundcloud.com") return "soundcloud";
+    return null;
+  }
   function loadMusic(url, autoplay = true, title = null) {
+    const app = appForUrl(url);
+    if (app && !isDesktop && detectHelper()) {
+      const real = url.trim().replace("://embed.music.apple.com", "://music.apple.com").replace("open.spotify.com/embed/", "open.spotify.com/");
+      const item = addToHistory(url, app);
+      if (title) { item.title = title; saveHistory(); }
+      renderHistory();
+      openYtApp(real, app);
+      return;
+    }
+    if (app === "soundcloud") { toast("Install the focuspace helper to play SoundCloud inside focuspace"); return; }
     const e = embedUrl(url);
     if (e.error) { toast(e.error); return; }
     const item = addToHistory(url, e.kind);

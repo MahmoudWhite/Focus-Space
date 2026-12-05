@@ -569,7 +569,7 @@ body.is-fs #fullscreenBtn .exit { display: block; }
 .mh-btn.on { color: #ffd60a; }
 .mh-btn .ic { width: 15px; height: 15px; }
 .kind-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.k-youtube { --k: #ff3b30; } .k-spotify { --k: #1ed760; } .k-apple { --k: #fa2d48; }
+.k-youtube { --k: #ff3b30; } .k-spotify { --k: #1ed760; } .k-apple { --k: #fa2d48; } .k-soundcloud { --k: #ff5500; }
 .kind-dot { background: var(--k); }
 
 .player {
@@ -1442,5 +1442,7 @@ svg.art-svg { stroke: none; stroke-width: 1; fill: #000; stroke-linecap: butt; s
 .pb-vol:hover .vol-pop, .pb-vol:focus-within .vol-pop { opacity: 1; translate: -50% 0; }
 
 /* ---- no scrollbars anywhere (scrolling still works) ---- */
-* { scrollbar-width: none; }
-*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+*::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+/* the page itself never scrolls (only panels do), so no page scrollbar */
+html, body { overflow: hidden !important; height: 100%; }
