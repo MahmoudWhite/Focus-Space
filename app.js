@@ -3553,6 +3553,31 @@
     });
   }
   addEventListener("resize", () => { if (document.body.classList.contains("calm-idle")) calmPlace(); });
+  // sound bars that move like music: a beat on the low bars, livelier highs, flat when paused, smaller when quieter
+  (function eqLoop() {
+    const N = 9; let built = false, lv = new Array(N).fill(.15), t0 = performance.now(), nextBeat = 0, beatLen = 60000 / 112;
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const b = document.body, cm = $("#calmMusic");
+      if (!cm || !b.classList.contains("calm-music-on") || cm.dataset.kind !== "bars") return;
+      if (now - (frame.last || 0) < 70) return; frame.last = now;
+      const eq = $(".cm-eq", cm);
+      if (!built) { eq.innerHTML = "<i></i>".repeat(N); built = true; }
+      const pl = $("#player"), playing = pl && pl.classList.contains("is-playing");
+      const vol = Math.max(.25, (+($("#pbVol")?.value ?? 70)) / 100);
+      if (now > nextBeat) { nextBeat = now + beatLen * (Math.random() < .15 ? .5 : 1); frame.kick = 1; }
+      frame.kick = (frame.kick || 0) * .72;
+      const bars = eq.children;
+      for (let i = 0; i < N; i++) {
+        const band = i / (N - 1);                               // 0 = bass … 1 = treble
+        const centre = 1 - Math.abs(band - .4) * 1.1;          // mids sit a bit higher
+        const target = !playing ? .1 : Math.min(1, (.1 + centre * .22 + frame.kick * (1 - band * .7) * .75 + Math.random() * Math.random() * (.35 + band * .4)) * vol);
+        lv[i] += (target - lv[i]) * (target > lv[i] ? .65 : .3); // quick up, slower fall
+        bars[i].style.transform = `scaleY(${lv[i].toFixed(3)})`;
+      }
+    }
+    requestAnimationFrame(frame);
+  })();
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
   wake();
   // (the drifting ambient clock was removed)
@@ -3599,7 +3624,9 @@
     const r = document.documentElement.style, light = settings.glassTone === "light";
     const blur = +settings.glassBlur, tint = +settings.glassTint / 100;
     r.setProperty("--gb", light ? "255, 255, 255" : "16, 16, 22");
-    r.setProperty("--gt", String(light ? tint * 0.75 : tint));
+    const t = Math.min(0.92, tint * 1.15);           // 0% = fully clear … 80% = nearly solid
+    r.setProperty("--gt", String(light ? t * 0.7 : t));
+    r.setProperty("--gsheen", String(0.12 * (1 - t) + 0.03));
     r.setProperty("--gblur", blur + "px");
     r.setProperty("--gedge", light ? ".38" : ".14");
     document.body.classList.toggle("glass-light", light);

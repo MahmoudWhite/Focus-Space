@@ -2318,3 +2318,52 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .size-pills button { flex: 1; padding: 7px 0; border-radius: 999px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.7); transition: background .25s, color .25s, transform .25s var(--spring); }
 .size-pills button:hover { color: #fff; background: rgba(255,255,255,.08); }
 .size-pills button.active { background: var(--ui); color: var(--on-ui, #16121c); }
+
+/* ================= focus page: fits between the top bar and the music bar ================= */
+body[data-view="focus"] .stage { padding: 64px 0 92px; box-sizing: border-box; }
+body[data-tstyle="default"] .fp-timer .time { font-size: clamp(80px, min(18vw, 26vh), 240px) !important; }
+.tv-flip, .tv-flip .fd { --fw: clamp(64px, min(10.5vw, 15vh), 148px) !important; }
+/* +1 / +5 / +10: take no space until you hover the timer or its buttons (so the task sits higher) */
+.fp-timer .quick-add { max-height: 0; margin-top: 0 !important; overflow: hidden; padding: 0 4px;
+  transition: max-height .35s var(--ease), margin .35s var(--ease), opacity .3s var(--ease) !important; }
+.fp-timer .timer-face:hover ~ .quick-add, .fp-timer .timer-controls:hover ~ .quick-add, .fp-timer .quick-add:hover, .fp-timer .quick-add:focus-within { max-height: 44px; margin-top: 14px !important; }
+/* "Session 2 of 5 · …" appears only when you hover the progress bar or the dots */
+.fp-timer .session-info { width: max-content; max-width: 90vw; margin: 8px auto -30px !important; padding: 5px 12px; border-radius: 999px; position: relative; z-index: 4;
+  font-size: 12.5px; background: rgba(var(--gb), min(calc(var(--gt) + .35), .9)); border: 1px solid rgba(255,255,255, var(--gedge));
+  opacity: 0 !important; translate: 0 -4px; pointer-events: none; transition: opacity .25s var(--ease), translate .3s var(--ease) !important; }
+.fp-timer:has(#sessionDots:hover) .session-info, .fp-timer:has(.timer-face .progress:hover) .session-info { opacity: 1 !important; translate: 0 0; }
+.timer-face .progress { box-sizing: content-box; padding: 9px 0; background-clip: content-box; cursor: default; }
+.fp-timer .session-dots { margin-bottom: 14px; }
+/* reset + skip tuck in behind Start/Resume and slide out when you hover */
+.fp-timer .timer-controls #startBtn { position: relative; z-index: 2; }
+.fp-timer .timer-controls .round { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), opacity .3s var(--ease), background .2s !important; }
+.fp-timer .timer-controls #resetBtn { transform: translateX(78px) scale(.6); opacity: 0; pointer-events: none; }
+.fp-timer .timer-controls #skipBtn { transform: translateX(-78px) scale(.6); opacity: 0; pointer-events: none; }
+.fp-timer .timer-controls:hover .round, .fp-timer .timer-controls:focus-within .round { transform: none; opacity: 1; pointer-events: auto; }
+.fp-timer .timer-controls:hover #resetBtn:hover, .fp-timer .timer-controls:hover #skipBtn:hover { transform: translateY(-2px) scale(1.06); }
+@media (hover: none) { .fp-timer .timer-controls .round { transform: none !important; opacity: 1 !important; pointer-events: auto !important; } .fp-timer .quick-add { max-height: 44px; margin-top: 14px !important; opacity: 1; } }
+
+/* ================= glass: stronger range + every glass piece follows it ================= */
+.cbtn:not(.active), .views, .player, .task-card, .scene-switch, .chat-field, .island,
+.fp-timer .round, .fp-sw .round, .quick-add button, .tag-pill, .seg.modes {
+  background: linear-gradient(180deg, rgba(255,255,255, var(--gsheen, .07)), rgba(255,255,255,0) 60%), rgba(var(--gb), var(--gt)) !important;
+  border: 1px solid rgba(255,255,255, var(--gedge)) !important;
+  -webkit-backdrop-filter: blur(var(--gblur)) saturate(calc(1.2 + var(--gt))) !important; backdrop-filter: blur(var(--gblur)) saturate(calc(1.2 + var(--gt))) !important; }
+body.no-blur .fp-timer .round, body.no-blur .quick-add button, body.no-blur .tag-pill, body.no-blur .seg.modes,
+body.no-blur .cbtn:not(.active), body.no-blur .views, body.no-blur .player, body.no-blur .task-card {
+  background: linear-gradient(180deg, rgba(255,255,255, var(--gsheen, .07)), rgba(255,255,255,0) 60%), rgba(var(--gb), var(--gt)) !important; }
+
+/* ================= sound bars: thinner, driven by the music ================= */
+.cm-eq { gap: 3px !important; height: 26px !important; padding: 0 4px 0 8px !important; }
+.cm-eq i { width: 3px !important; height: 100% !important; animation: none !important; transform: scaleY(.15); transition: transform .09s linear !important; border-radius: 2px !important; }
+.cm-eq i:nth-child(3n+1) { background: linear-gradient(0deg, var(--m1), var(--m2)) !important; }
+.cm-eq i:nth-child(3n+2) { background: linear-gradient(0deg, var(--m2), var(--m3)) !important; }
+.cm-eq i:nth-child(3n) { background: linear-gradient(0deg, var(--m3), var(--m1)) !important; }
+.fp-timer .task-card { position: relative; z-index: 6; } .fp-timer .tp-menu { z-index: 30 !important; }
+.fp-timer .timer-controls:hover #resetBtn, .fp-timer .timer-controls:hover #skipBtn,
+.fp-timer .timer-controls:focus-within #resetBtn, .fp-timer .timer-controls:focus-within #skipBtn { transform: none; opacity: 1; pointer-events: auto; }
+.fp-timer .timer-controls:hover #resetBtn:hover, .fp-timer .timer-controls:hover #skipBtn:hover { transform: translateY(-2px) scale(1.06); }
+/* session line: takes the dots' place while you hover them (or the bar) */
+.fp-timer .session-info { margin: -35px auto 8px !important; }
+.fp-timer .session-dots { transition: opacity .25s var(--ease) !important; }
+.fp-timer:has(#sessionDots:hover) .session-dots, .fp-timer:has(.timer-face .progress:hover) .session-dots { opacity: 0; }
