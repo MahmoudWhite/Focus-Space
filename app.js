@@ -30,7 +30,7 @@
 
   // ---------- settings ----------
   const defaults = {
-    name: "", focus: 25, short: 5, long: 15, interval: 4,
+    name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30,
     h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
@@ -323,12 +323,16 @@
     lastTick: 0,
     session: store.get("sessionCount", 1),
     cycleDone: store.get("cycleDone", 0), // focus sessions finished since the last long break
+    elapsed: store.get("cuElapsed", 0), base: 0, startedAt: 0, // count-up
     handle: null,
   };
   const modeLabels = { focus: "Focus", short: "Short break", long: "Long break" };
   const modeMsgs = { focus: "Let's get to work", short: "Breathe. Stretch. Hydrate.", long: "Take a real break, you earned it" };
 
-  function durationFor(mode) { return settings[mode] * 60; }
+  const ttype = () => settings.timerType || "pomodoro";
+  function durationFor(mode) { return ttype() === "countdown" ? (+settings.countdownMin || 30) * 60 : settings[mode] * 60; }
+  const fmtDur = (r) => r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
+  let marks = store.get("cuMarks", []);
 
   // --- visual timer styles ---
   const C_GAUGE = 2 * Math.PI * 54, C_PIE = 2 * Math.PI * 28, DOTS = 60;
@@ -370,6 +374,21 @@
   }
 
   function renderTimer() {
+    document.body.dataset.ttype = ttype();
+    $("#typePill").textContent = { countdown: "Countdown", countup: "Count-up" }[ttype()] || "";
+    if (ttype() === "countup") {
+      const r = Math.floor(timer.elapsed), text = fmtDur(r);
+      $("#time").textContent = text;
+      $("#progressBar").style.width = "0%";
+      renderVisual(text, 1 - (timer.elapsed % 60) / 60);
+      $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.elapsed > 0 ? "Resume" : "Start";
+      $("#startBtn").classList.toggle("is-running", timer.running);
+      document.body.dataset.mode = "focus";
+      updateIsland(text);
+      $("#sessionInfo").textContent = marks.length ? `${marks.length} mark${marks.length > 1 ? "s" : ""} · ${modeMsgs.focus}` : `Counting up · ${modeMsgs.focus}`;
+      document.title = timer.running || timer.elapsed > 0 ? `${text} · Count-up` : "focuspace";
+      return;
+    }
     const r = Math.max(0, Math.ceil(timer.remaining));
     const text = r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
     const frac = timer.total ? Math.max(0, timer.remaining) / timer.total : 1;
@@ -384,7 +403,7 @@
     updateIsland(text);
     renderSessionDots();
     const n = settings.interval;
-    $("#sessionInfo").textContent = timer.mode === "focus"
+    $("#sessionInfo").textContent = ttype() === "countdown" ? `Countdown · ${modeMsgs.focus}` : timer.mode === "focus"
       ? `Session ${Math.min(timer.cycleDone + 1, n)} of ${n} · ${modeMsgs.focus}`
       : modeMsgs[timer.mode];
     document.title = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "focuspace";
@@ -393,12 +412,12 @@
   function updateIsland(text) {
     const isl = $("#island");
     if (!isl) return;
-    const active = timer.running || timer.remaining < timer.total;
+    const active = timer.running || (ttype() === "countup" ? timer.elapsed > 0 : timer.remaining < timer.total);
     isl.classList.toggle("hidden", !active || document.body.dataset.view === "focus");
     isl.classList.toggle("running", timer.running);
     isl.classList.toggle("paused", !timer.running);
     if (text) $("#islandTime").textContent = text;
-    $("#islandMode").textContent = modeLabels[timer.mode] + (timer.mode === "focus" && settings.currentTag ? ` · ${settings.currentTag}` : "");
+    $("#islandMode").textContent = (ttype() === "pomodoro" ? modeLabels[timer.mode] : ttype() === "countdown" ? "Countdown" : "Count-up") + (timer.mode === "focus" && settings.currentTag ? ` · ${settings.currentTag}` : "");
     isl.style.setProperty("--tag", settings.currentTag ? tagColor(settings.currentTag) : "var(--ui)");
   }
 
@@ -414,6 +433,12 @@
     const now = Date.now();
     const delta = (now - timer.lastTick) / 1000;
     timer.lastTick = now;
+    if (ttype() === "countup") {
+      timer.elapsed = timer.base + (now - timer.startedAt) / 1000;
+      addFocusSeconds(delta);
+      if (Math.floor(now / 15000) !== Math.floor((now - delta * 1000) / 15000)) { saveStats(); store.set("cuElapsed", timer.elapsed); }
+      renderTimer(); return;
+    }
     if (timer.mode === "focus") {
       addFocusSeconds(delta);
       if (Math.floor(now / 15000) !== Math.floor((now - delta * 1000) / 15000)) saveStats();
@@ -426,6 +451,7 @@
   function startTimer() {
     getCtx(); // unlock audio on user gesture
     timer.running = true;
+    if (ttype() === "countup") { timer.startedAt = Date.now(); timer.base = timer.elapsed; }
     timer.endAt = Date.now() + timer.remaining * 1000;
     timer.lastTick = Date.now();
     clearInterval(timer.handle);
@@ -435,6 +461,7 @@
   function stopTimer() {
     if (timer.running) tick();
     timer.running = false;
+    if (ttype() === "countup") store.set("cuElapsed", timer.elapsed);
     clearInterval(timer.handle);
     saveStats();
     renderTimer();
@@ -451,6 +478,11 @@
     timer.running = false;
     clearInterval(timer.handle);
     if (!skipped) playEnd(timer.mode);
+    if (ttype() === "countdown") {
+      if (!skipped) { addSession(); toast("Time's up ⏰"); notify("Countdown finished", "Time's up."); }
+      logSession(timer.total - Math.max(0, timer.remaining));
+      saveStats(); renderStats(); setMode("focus"); return;
+    }
     let next;
     if (timer.mode === "focus") {
       if (!skipped) addSession();
@@ -474,9 +506,72 @@
 
   // tell an open Room (if any) about timer changes the user made
   const timerState = () => ({ mode: timer.mode, running: timer.running, endAt: timer.endAt, remaining: Math.max(0, timer.remaining), total: timer.total });
-  const pushTimer = (action) => window.FS?.onTimerAction?.(action, timerState());
+  const pushTimer = (action) => { if (ttype() === "pomodoro") window.FS?.onTimerAction?.(action, timerState()); };
   $("#startBtn").addEventListener("click", () => { timer.running ? stopTimer() : startTimer(); pushTimer(timer.running ? "start" : "pause"); });
-  $("#resetBtn").addEventListener("click", () => { setMode(timer.mode); pushTimer("reset"); });
+  function resetSessions() {
+    timer.cycleDone = 0; saveCycle();
+    if (ttype() === "pomodoro" && timer.mode !== "focus") setMode("focus");
+    renderTimer(); toast(`Sessions reset to 0/${settings.interval}`);
+  }
+  function resetCountup() {
+    if (timer.running) stopTimer();
+    if (timer.elapsed >= 60) { logSession(timer.elapsed); addSession(); saveStats(); renderStats(); }
+    timer.elapsed = 0; timer.base = 0; marks = []; store.set("cuMarks", marks); store.set("cuElapsed", 0);
+    renderMarks(); renderTimer();
+  }
+  let holdT = null, held = false;
+  $("#resetBtn").addEventListener("pointerdown", () => {
+    held = false; $("#resetBtn").classList.add("holding");
+    holdT = setTimeout(() => { held = true; $("#resetBtn").classList.remove("holding"); resetSessions(); if (ttype() === "countup") resetCountup(); else setMode(ttype() === "pomodoro" ? "focus" : timer.mode); }, 700);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("#resetBtn").addEventListener(ev, () => { clearTimeout(holdT); $("#resetBtn").classList.remove("holding"); }));
+  $("#resetBtn").addEventListener("click", () => {
+    if (held) { held = false; return; }
+    if (ttype() === "countup") { resetCountup(); return; }
+    setMode(timer.mode); pushTimer("reset");
+  });
+  $("#resetSessions").addEventListener("click", resetSessions);
+  // count-up marks: elapsed time + the real clock time
+  function renderMarks() {
+    const el = $("#marks");
+    el.innerHTML = marks.map((m, i) => {
+      const prev = i ? marks[i - 1].e : 0;
+      return `<li><b>#${i + 1}</b><span class="mk-e">${fmtDur(Math.floor(m.e))}</span><span class="mk-d">+${fmtDur(Math.floor(m.e - prev))}</span><span class="mk-at">${new Date(m.at).toLocaleTimeString([], settings.h24 ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false } : { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span></li>`;
+    }).reverse().join("");
+    el.classList.toggle("has", marks.length > 0);
+  }
+  function addMark() {
+    if (ttype() !== "countup" || (!timer.running && timer.elapsed <= 0)) return;
+    if (timer.running) tick();
+    marks.push({ e: timer.elapsed, at: Date.now() }); if (marks.length > 99) marks.shift();
+    store.set("cuMarks", marks); renderMarks(); renderTimer();
+    const li = $("#marks li"); li?.classList.add("new");
+  }
+  $("#markBtn").addEventListener("click", addMark);
+  renderMarks();
+  // timer type (Settings)
+  const typeHelp = { pomodoro: "Focus sessions with short and long breaks in between.", countdown: "One simple countdown. No breaks, no cycle.", countup: "A stopwatch that keeps counting up. Press the flag to mark a time." };
+  function renderTypeTabs() {
+    $$("#typeTabs button").forEach((b) => b.classList.toggle("active", b.dataset.t === ttype()));
+    $("#typeHelp").textContent = typeHelp[ttype()];
+    $("#timerSettings").dataset.ttype = ttype();
+    $("#cdMin").value = settings.countdownMin || 30;
+    setTimeout(() => placeThumb($("#typeTabs")), 0);
+  }
+  function setTimerType(t) {
+    if (t === ttype()) return;
+    if (timer.running) stopTimer();
+    settings.timerType = t; saveSettings();
+    if (t === "countup") { timer.running = false; renderMarks(); renderTimer(); }
+    else setMode("focus");
+    renderTypeTabs();
+  }
+  $("#typeTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) setTimerType(b.dataset.t); });
+  const setCd = (v) => { settings.countdownMin = Math.max(1, Math.min(600, Math.round(+v || 30))); saveSettings(); $("#cdMin").value = settings.countdownMin; if (ttype() === "countdown" && !timer.running) setMode("focus"); };
+  $("#cdMin").addEventListener("change", (e) => setCd(e.target.value));
+  $$("[data-cd]").forEach((b) => b.addEventListener("click", () => setCd((+settings.countdownMin || 30) + +b.dataset.cd)));
+  $("#typePill").addEventListener("click", () => { openPanel("settingsPanel"); setTimeout(() => $("#timerSettings").scrollIntoView({ behavior: "smooth" }), 250); });
+  renderTypeTabs();
   $("#skipBtn").addEventListener("click", () => {
     stopTimer();
     if (window.FS?.inRoomTimer?.()) { window.FS.onTimerComplete(timer.mode, true); return; }
@@ -1526,8 +1621,53 @@
     if (pl.dataset.kind === "youtube") store.set("videoOpen", !pl.classList.contains("min"));
   });
   $("#pbVol").value = store.get("ytVolume", 80);
-  const paintVol = () => $("#pbVol").style.setProperty("--v", $("#pbVol").value + "%");
+  // volume: an Apple-style pill that opens on click, snaps to steps of 10 and shows the number
+  let shownVol = null;
+  const paintVol = () => {
+    const v = Math.round(+$("#pbVol").value), panel = $("#volPanel");
+    $("#pbVol").style.setProperty("--v", v + "%");
+    panel.style.setProperty("--v", v + "%");
+    panel.dataset.level = v === 0 ? "0" : v < 40 ? "1" : "2";
+    panel.setAttribute("aria-valuenow", v);
+    if (shownVol !== v) { // the number rolls up or down to the new value
+      const box = $("#volNum"), old = box.querySelector("b:not(.out)");
+      const nb = document.createElement("b"); nb.textContent = v;
+      if (old && shownVol !== null) {
+        const up = v > shownVol;
+        old.className = "out " + (up ? "up" : "down"); nb.className = "in " + (up ? "up" : "down");
+        setTimeout(() => old.remove(), 260);
+      } else if (old) old.remove();
+      box.appendChild(nb);
+      if (shownVol !== null) { panel.classList.remove("bump"); void panel.offsetWidth; panel.classList.add("bump"); }
+      shownVol = v;
+    }
+  };
   paintVol(); $("#pbVol").addEventListener("input", paintVol);
+  function pickVol(v) {
+    v = Math.max(0, Math.min(100, Math.round(v / 10) * 10));
+    if (v === +$("#pbVol").value) return;
+    $("#pbVol").value = v; $("#pbVol").dispatchEvent(new Event("input"));
+  }
+  const pill = $("#volPill");
+  const volAt = (y) => { const r = pill.getBoundingClientRect(); return ((r.bottom - y) / r.height) * 100; };
+  pill.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("#volMute")) return;
+    e.preventDefault(); pill.setPointerCapture(e.pointerId); pill.classList.add("drag"); pickVol(volAt(e.clientY));
+  });
+  pill.addEventListener("pointermove", (e) => { if (pill.classList.contains("drag")) pickVol(volAt(e.clientY)); });
+  ["pointerup", "pointercancel"].forEach((ev) => pill.addEventListener(ev, () => pill.classList.remove("drag")));
+  $("#volPanel").addEventListener("wheel", (e) => { e.preventDefault(); pickVol(+$("#pbVol").value + (e.deltaY < 0 ? 10 : -10)); }, { passive: false });
+  $("#volPanel").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") { e.preventDefault(); pickVol(+$("#pbVol").value + 10); }
+    if (e.key === "ArrowDown" || e.key === "ArrowLeft") { e.preventDefault(); pickVol(+$("#pbVol").value - 10); }
+    if (e.key === "Escape") $(".pb-vol").classList.remove("open");
+  });
+  $("#volMute").addEventListener("click", () => {
+    const v = +$("#pbVol").value;
+    if (v) { lastVol = v; pickVol(0); } else pickVol(lastVol || 60);
+  });
+  // close when you click anywhere else
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".pb-vol")) $(".pb-vol").classList.remove("open"); }, true);
   function setVol(v) {
     v = Math.max(0, Math.min(100, +v)); $("#pbVol").value = v; paintVol(); store.set("ytVolume", v);
     $("#player").classList.toggle("muted", v === 0);
@@ -1536,8 +1676,8 @@
   $("#pbVol").addEventListener("input", (e) => setVol(e.target.value));
   let lastVol = 80;
   $("#pbVolBtn").addEventListener("click", () => {
-    const v = +$("#pbVol").value;
-    if (v) { lastVol = v; setVol(0); } else setVol(lastVol || 60);
+    const pv = $(".pb-vol"); pv.classList.toggle("open");
+    if (pv.classList.contains("open")) setTimeout(() => $("#volPanel").focus({ preventScroll: true }), 50);
   });
 
   // queue ("up next"): the YouTube playlist if there is one, otherwise recent history
@@ -1640,6 +1780,7 @@
     yaView = frames[key]; yaView.id = "yaView";
     $("#yaWarn").classList.add("hidden");
     renderAppTabs();
+    setTimeout(() => yaView?.focus(), 60); // so keyboard shortcuts go to the app right away
   }
   function openYtApp(url, key) {
     const app = $("#ytApp");
@@ -1659,6 +1800,7 @@
     app.classList.remove("hidden", "ya-min");
     clearInterval(yaPoll);
     setAppOpen(true);
+    setTimeout(() => $("#yaView")?.focus?.(), 80);
   }
   // while the big window covers the screen, freeze what's behind it (it's only seen blurred),
   // so the computer's power goes to the music app and nothing stutters
@@ -1728,7 +1870,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.6.0";
+  const NEED_HELPER = "1.8.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -1826,12 +1968,11 @@
   // the bar's buttons control the YouTube window while it's the one playing
   $("#player").addEventListener("click", (e) => {
     if (barSrc !== "ytw") return;
-    const b = e.target.closest("#pbPlay, #pbPrev, #pbNext, #playerClose, #pbVolBtn, #pbCenter, #pbQueue"); if (!b) return;
+    const b = e.target.closest("#pbPlay, #pbPrev, #pbNext, #playerClose, #pbCenter, #pbQueue"); if (!b) return;
     e.stopImmediatePropagation(); e.preventDefault();
     if (b.id === "pbPlay") { $("#player").classList.toggle("is-playing"); ytwCmd("toggle"); }
     else if (b.id === "pbPrev") ytwCmd("prev");
     else if (b.id === "pbNext") ytwCmd("next");
-    else if (b.id === "pbVolBtn") ytwCmd("volume", ytw && !ytw.muted && ytw.volume ? 0 : (lastVol || 60));
     else if (b.id === "playerClose") { ytwDismissed = ytw?.v || ytw?.title || null; ytwCmd("pause"); barBackToOwn(); }
     else openYtApp(undefined, ytw?.app); // title / queue: bring that app's window back
   }, true);
@@ -3213,9 +3354,21 @@
       if (e.key === "Escape") e.target.blur();
       return;
     }
+    // while a music app's window is open, keys belong to it (YouTube's shortcuts etc.), not to focuspace
+    const app = $("#ytApp");
+    if (realYt && !isDesktop && app && !app.classList.contains("hidden") && !app.classList.contains("ya-min") && e.key !== "Escape") {
+      const f = $("#yaView");
+      if (f && !e.target.closest?.("#ytApp .ya-bar")) {
+        e.preventDefault();
+        try { f.contentWindow.postMessage({ type: "focuspace-yt-cmd", cmd: "key", key: e.key, code: e.code, shift: e.shiftKey }, new URL(f.src).origin); } catch {}
+        f.focus(); // and the next keys go straight to it
+      }
+      return;
+    }
     const k = e.key.toLowerCase();
     if (e.code === "Space") { e.preventDefault(); $("#startBtn").click(); }
     else if (k === "r") $("#resetBtn").click();
+    else if (k === "m" && ttype() === "countup") addMark();
     else if (k === "t") openPanel("tasksPanel");
     else if (k === "s") openPanel("soundsPanel");
     else if (k === "b") openPanel("themesPanel");
@@ -3498,6 +3651,8 @@
     settings, saveSettings, tagColor, modeLabels,
     timerState,
     applyRemoteTimer(st) { // set the local timer from the room, without echoing back
+      if (ttype() !== "pomodoro") return;
+      if (typeof st.cycleDone === "number") { timer.cycleDone = st.cycleDone; saveCycle(); }
       clearInterval(timer.handle);
       timer.mode = st.mode; timer.total = st.total;
       if (st.running) {

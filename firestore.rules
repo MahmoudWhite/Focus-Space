@@ -30,13 +30,27 @@ service cloud.firestore {
       }
 
       match /messages/{msgId} {
-        // Only people in the room can read and send messages.
+        // Only people in the room can read and send messages (text up to 500 characters, and/or a photo/video).
         allow read: if signedIn() && isMember(roomId);
         allow create: if signedIn() && isMember(roomId)
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 500;
         allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+
+        // Pieces of a video sent in the chat (each under 1 MB).
+        match /chunks/{chunkId} {
+          allow read: if signedIn() && isMember(roomId);
+          allow create: if signedIn() && isMember(roomId)
+            && request.resource.data.d is string
+            && request.resource.data.d.size() <= 750000;
+        }
+      }
+
+      // "… is typing": you can only set or clear your own.
+      match /typing/{uid} {
+        allow read: if signedIn() && isMember(roomId);
+        allow create, update, delete: if signedIn() && request.auth.uid == uid;
       }
     }
   }

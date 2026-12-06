@@ -22,6 +22,11 @@ let unsubs = [];
 let heartbeat = null;
 let tab = "chat";
 let messages = [];
+const typingSeen = new Map();   // uid → { name, t } of people typing (t = when we last heard)
+let lastTypingWrite = 0;
+const chatNodes = new Map();    // message id → { el, sig } so the list updates without redrawing
+let chatNodesList = null;
+const videoUrls = new Map();    // message id → object URL of an assembled video
 let members = [];
 let pendingCode = null;
 let lastProfile = "";
@@ -136,7 +141,7 @@ async function join(code, { quiet = false } = {}) {
     if (room) await leave({ silent: true });
     room = { code, ref: roomRef(code), data: snap.data() };
     store.set("roomCode", code);
-    tab = "chat"; messages = []; members = []; lastTimerSeq = null;
+    tab = "chat"; messages = []; members = []; lastTimerSeq = null; typingSeen.clear(); chatNodes.clear(); chatNodesList = null;
     await F.setDoc(memberRef(code, user.uid), { uid: user.uid, name: myName(), photo: user.photoURL || "", joinedAt: F.serverTimestamp(), lastSeen: F.serverTimestamp(), ...profileData() });
     if (!quiet) F.addDoc(msgCol(code), { type: "system", uid: user.uid, text: `${firstName(myName())} joined`, at: F.serverTimestamp() }).catch(() => {});
     subscribe();
@@ -149,6 +154,7 @@ async function join(code, { quiet = false } = {}) {
 async function leave({ silent = false } = {}) {
   if (!room) return;
   const { F } = fb, code = room.code;
+  stopTyping();
   unsubs.forEach((u) => u()); unsubs = [];
   clearInterval(heartbeat);
   if (roomMusicUrl && FS.currentMusic() === roomMusicUrl) FS.stopMusic();
@@ -178,7 +184,7 @@ function subscribe() {
   }, (err) => fail(err, "Members")));
   unsubs.push(F.onSnapshot(F.query(msgCol(code), F.orderBy("at", "desc"), F.limit(80)), (snap) => {
     const firstLoad = !messages.length;
-    messages = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })).reverse();
+    messages = snap.docs.map((d) => ({ id: d.id, pending: d.metadata.hasPendingWrites, ...d.data({ serverTimestamps: "estimate" }) })).reverse();
     if (tab === "chat") renderChat();
     const fresh = messages.filter((m) => m.type !== "system" && m.uid !== user.uid && ms(m.at) > lastRead);
     const reading = panelOpen() && tab === "chat" && !document.hidden;
@@ -187,10 +193,21 @@ function subscribe() {
       setBadge(fresh.length);
       if (!firstLoad && fresh.length) {
         const m = fresh[fresh.length - 1];
-        toast(`💬 ${firstName(m.name)}: ${m.text.slice(0, 60)}`);
+        toast(`💬 ${firstName(m.name)}: ${m.att ? (m.att.kind === "video" ? "🎬 Video" : "📷 Photo") : m.text.slice(0, 60)}`);
       }
     }
   }, (err) => fail(err, "Chat")));
+  // who's typing right now
+  typingSeen.clear();
+  unsubs.push(F.onSnapshot(F.collection(fb.db, "rooms", code, "typing"), (snap) => {
+    snap.docChanges().forEach((ch) => {
+      if (ch.doc.id === user.uid) return;
+      const d = ch.doc.data({ serverTimestamps: "estimate" });
+      if (ch.type === "removed") typingSeen.delete(ch.doc.id);
+      else if (Date.now() - ms(d.at) < 8000) typingSeen.set(ch.doc.id, { name: d.name, t: Date.now() });
+    });
+    renderTyping();
+  }, () => {})); // older rules may not allow this yet: then there's simply no typing indicator
 }
 
 /* presence + status (what I'm doing) */
@@ -282,11 +299,87 @@ function roomMusicOff() {
 }
 
 /* ---------------- chat ---------------- */
-function sendMessage(text) {
-  text = text.trim().slice(0, 500);
-  if (!text || !room) return;
-  fb.F.addDoc(msgCol(room.code), { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text, at: fb.F.serverTimestamp() })
-    .catch((e) => fail(e, "Message not sent"));
+function sendMessage(text, att) {
+  text = (text || "").trim().slice(0, 500);
+  if ((!text && !att) || !room) return;
+  stopTyping();
+  const data = { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text, at: fb.F.serverTimestamp() };
+  if (att) data.att = att;
+  return fb.F.addDoc(msgCol(room.code), data).catch((e) => fail(e, "Message not sent"));
+}
+const typingRef = () => fb.F.doc(fb.db, "rooms", room.code, "typing", user.uid);
+function onTyping(val) {
+  if (!room || !user) return;
+  if (!val.trim()) { stopTyping(); return; }
+  if (Date.now() - lastTypingWrite < 2000) return;
+  lastTypingWrite = Date.now();
+  fb.F.setDoc(typingRef(), { name: myName(), at: fb.F.serverTimestamp() }).catch(() => {});
+}
+function stopTyping() {
+  if (!lastTypingWrite || !room || !user) return;
+  lastTypingWrite = 0;
+  fb.F.deleteDoc(typingRef()).catch(() => {});
+}
+function renderTyping() {
+  const el = $("#chatTyping"); if (!el) return;
+  const now = Date.now();
+  const who = [...typingSeen.values()].filter((t) => now - t.t < 5000).map((t) => firstName(t.name) || "Someone");
+  el.classList.toggle("on", who.length > 0);
+  if (who.length) $(".tw", el).textContent = who.length === 1 ? `${who[0]} is typing` : who.length === 2 ? `${who[0]} and ${who[1]} are typing` : `${who.length} people are typing`;
+}
+setInterval(renderTyping, 1000); // hide it once they've paused for 5 seconds
+
+// photos & videos. Images are shrunk to fit in one message; videos (up to 8 MB) are stored in pieces
+const readURL = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+async function shrinkImage(file) {
+  const src = await readURL(file);
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  let max = 1600, q = 0.82, out = src, w = img.naturalWidth, h = img.naturalHeight;
+  if (file.type === "image/gif" && src.length < 900000) return { data: src, w, h };
+  for (let tries = 0; tries < 8; tries++) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    w = Math.round(img.naturalWidth * k); h = Math.round(img.naturalHeight * k);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(img, 0, 0, w, h);
+    out = c.toDataURL("image/jpeg", q);
+    if (out.length < 900000) break;
+    max = Math.round(max * 0.8); q = Math.max(0.55, q - 0.07);
+  }
+  return { data: out, w, h };
+}
+async function sendFile(file) {
+  if (!room || !file) return;
+  const F = fb.F;
+  try {
+    if (file.type.startsWith("image/")) {
+      toast("Sending photo…");
+      const { data, w, h } = await shrinkImage(file);
+      await sendMessage("", { kind: "image", data, w, h });
+    } else if (file.type.startsWith("video/")) {
+      if (file.size > 8 * 1024 * 1024) { toast("Videos can be up to 8 MB"); return; }
+      const all = await readURL(file), CH = 700000, n = Math.ceil(all.length / CH);
+      const ref = F.doc(msgCol(room.code)); // pick the message id first, store the pieces under it
+      for (let i = 0; i < n; i++) {
+        toast(`Sending video… ${Math.round((i / n) * 100)}%`);
+        await F.setDoc(F.doc(ref, "chunks", String(i).padStart(3, "0")), { d: all.slice(i * CH, (i + 1) * CH) });
+      }
+      await F.setDoc(ref, { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text: "", at: F.serverTimestamp(), att: { kind: "video", chunks: n, size: file.size } });
+      toast("Video sent");
+    } else toast("You can send photos and videos");
+  } catch (e) { fail(e, "Couldn't send that"); }
+}
+async function loadVideo(id, n, holder) {
+  try {
+    let url = videoUrls.get(id);
+    if (!url) {
+      const snap = await fb.F.getDocs(fb.F.collection(fb.db, "rooms", room.code, "messages", id, "chunks"));
+      const parts = snap.docs.sort((a, b) => a.id.localeCompare(b.id)).map((d) => d.data().d).join("");
+      if (!/^data:video\/[\w.+-]+;base64,/.test(parts)) throw new Error("bad video");
+      const blob = await (await fetch(parts)).blob();
+      url = URL.createObjectURL(blob); videoUrls.set(id, url);
+    }
+    holder.innerHTML = `<video src="${url}" controls playsinline preload="metadata"></video>`;
+  } catch (e) { holder.textContent = "Couldn't load this video"; }
 }
 function markRead() {
   const last = messages[messages.length - 1];
@@ -401,9 +494,25 @@ function renderRoom() {
   renderRoomHeader();
   if (tab === "chat") {
     $("#rPane").innerHTML = `<div class="chat-list" id="chatList"></div>
-      <form class="chat-form" id="chatForm"><input id="chatInput" type="text" maxlength="500" placeholder="Message ${esc(room.data.name)}…" autocomplete="off" /><button class="round sm" aria-label="Send">${icon("send")}</button></form>`;
-    $("#chatForm").onsubmit = (e) => { e.preventDefault(); sendMessage($("#chatInput").value); $("#chatInput").value = ""; };
-    renderChat(true);
+      <div class="chat-typing" id="chatTyping"><span class="tdots"><i></i><i></i><i></i></span><span class="tw"></span></div>
+      <form class="chat-form" id="chatForm">
+        <button type="button" class="chat-attach" id="chatAttach" aria-label="Send a photo or video" title="Photo or video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <input type="file" id="chatFile" accept="image/*,video/*" hidden />
+        <input id="chatInput" type="text" maxlength="500" placeholder="Message ${esc(room.data.name)}…" autocomplete="off" />
+        <button class="chat-send" id="chatSend" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.2 19.4 5.1c.6-.3 1.3.3 1 1l-7 14.9c-.3.7-1.3.6-1.5-.1l-1.6-5.6a1 1 0 0 0-.6-.6l-5.1-1.6c-.7-.2-.8-1.1-.1-1.4z"/></svg></button>
+      </form>`;
+    const inp = $("#chatInput"), send = $("#chatSend");
+    inp.oninput = () => { send.disabled = !inp.value.trim(); onTyping(inp.value); };
+    inp.onblur = () => { if (!inp.value.trim()) stopTyping(); };
+    $("#chatForm").onsubmit = (e) => {
+      e.preventDefault(); if (!inp.value.trim()) return;
+      sendMessage(inp.value); inp.value = ""; send.disabled = true;
+      send.classList.remove("fly"); void send.offsetWidth; send.classList.add("fly");
+      inp.focus();
+    };
+    $("#chatAttach").onclick = () => $("#chatFile").click();
+    $("#chatFile").onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendFile(f); };
+    renderChat(true); renderTyping();
   } else if (tab === "people") renderPeople();
   else renderRoomTab();
 }
@@ -423,23 +532,65 @@ function renderRoomHeader() {
   const o = $("#rOnline"); if (o) o.textContent = online ? `(${online})` : "";
 }
 
-function renderChat(force) {
-  const list = $("#chatList"); if (!list) return;
-  const nearBottom = force || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-  let lastUid = null, lastT = 0;
-  list.innerHTML = messages.length ? messages.map((m) => {
-    if (m.type === "system") { lastUid = null; return `<div class="msg-sys">${esc(m.text)}</div>`; }
-    const t = ms(m.at), mine = m.uid === user.uid;
-    const grouped = m.uid === lastUid && t - lastT < 5 * 60000;
-    lastUid = m.uid; lastT = t;
-    return `<div class="msg ${mine ? "me" : ""} ${grouped ? "grouped" : ""}">
+const safeImg = (d) => typeof d === "string" && d.length < 1100000 && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(d);
+function attHTML(m) {
+  const a = m.att; if (!a) return "";
+  if (a.kind === "image" && safeImg(a.data)) {
+    const r = a.w && a.h ? `aspect-ratio:${+a.w}/${+a.h}` : "";
+    return `<img class="att-img" src="${a.data}" style="${r}" alt="Photo" loading="lazy" data-zoom="1" />`;
+  }
+  if (a.kind === "video") return `<div class="att-video" data-vid="${esc(m.id)}" data-n="${+a.chunks || 0}">Loading video…</div>`;
+  return "";
+}
+function msgHTML(m, mine, grouped) {
+  if (m.type === "system") return `<div class="msg-sys">${esc(m.text)}</div>`;
+  const tick = mine ? `<b class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></b>` : "";
+  return `<div class="msg ${mine ? "me" : ""} ${grouped ? "grouped" : ""} ${m.att ? "has-att" : ""}">
       ${mine || grouped ? "" : avatar(m.photo, m.name)}
       <div class="bubble-wrap">${grouped || mine ? "" : `<small class="who">${esc(firstName(m.name))}</small>`}
-        <div class="bubble" title="${timeOf(t)}">${linkify(m.text)}</div></div></div>`;
-  }).join("") : `<div class="msg-sys">Say hi 👋 Messages are only visible to people in this room.</div>`;
+        <div class="bubble">${attHTML(m)}${m.text ? `<span class="txt">${linkify(m.text)}</span>` : ""}<span class="meta"><time></time>${tick}</span></div></div></div>`;
+}
+function renderChat(force) {
+  const list = $("#chatList"); if (!list) return;
+  if (chatNodesList !== list) { chatNodes.clear(); chatNodesList = list; list.innerHTML = ""; force = true; }
+  const nearBottom = force || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  if (!messages.length) { chatNodes.clear(); list.innerHTML = `<div class="msg-sys">Say hi 👋 Messages are only visible to people in this room.</div>`; return; }
+  list.querySelectorAll(":scope > .msg-sys.empty, :scope > .msg-sys:not([data-id])").forEach((e) => { if (!e.dataset.id) e.remove(); });
+  let lastUid = null, lastT = 0, prev = null;
+  const keep = new Set();
+  for (const m of messages) {
+    const t = ms(m.at), mine = m.uid === user.uid;
+    const grouped = m.type !== "system" && m.uid === lastUid && t - lastT < 5 * 60000;
+    lastUid = m.type === "system" ? null : m.uid; lastT = t;
+    const sig = `${m.type}|${mine}|${grouped}|${m.text}|${m.att ? m.att.kind + (m.att.data ? m.att.data.length : m.att.chunks) : ""}|${m.name}`;
+    let n = chatNodes.get(m.id);
+    if (!n || n.sig !== sig) {
+      const tmp = document.createElement("div"); tmp.innerHTML = msgHTML(m, mine, grouped);
+      const el = tmp.firstElementChild; el.dataset.id = m.id;
+      if (!force && !n) el.classList.add("enter");
+      if (n) n.el.replaceWith(el);
+      n = { el, sig }; chatNodes.set(m.id, n);
+      const v = el.querySelector(".att-video"); if (v) loadVideo(m.id, +v.dataset.n, v);
+    }
+    n.el.classList.toggle("pending", !!m.pending);
+    const tm = n.el.querySelector("time"); if (tm) tm.textContent = timeOf(t);
+    const want = prev ? prev.nextSibling : list.firstChild;
+    if (n.el !== want) list.insertBefore(n.el, want);
+    prev = n.el; keep.add(m.id);
+  }
+  for (const [id, n] of chatNodes) if (!keep.has(id)) { n.el.remove(); chatNodes.delete(id); }
   if (nearBottom) list.scrollTop = list.scrollHeight;
   if (panelOpen() && tab === "chat") markRead();
 }
+// tap a photo to see it big
+document.addEventListener("click", (e) => {
+  const img = e.target.closest?.("#chatList img[data-zoom]");
+  if (img) {
+    const lb = document.createElement("div"); lb.className = "chat-lightbox";
+    lb.innerHTML = `<img src="${img.src}" alt="" />`; lb.onclick = () => lb.remove();
+    document.body.appendChild(lb); return;
+  }
+});
 
 function renderPeople() {
   const pane = $("#rPane"); if (!pane || tab !== "people") return;
