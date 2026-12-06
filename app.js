@@ -3434,7 +3434,10 @@
     clearTimeout(calmT);
     calmT = setTimeout(() => {
       const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open") || document.activeElement?.matches?.("input, textarea, select");
-      if (settings.calm && document.body.dataset.view === "focus" && (timer.running || sw.running) && !busy) calmEnter();
+      const v = document.body.dataset.view;
+      // Focus: while a timer runs. Home & Ambient: whenever you're still for a moment.
+      const ok = v === "focus" ? (timer.running || sw.running) : (v === "home" || v === "ambient");
+      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open")) calmEnter();
     }, 4000);
   }
   // the calm stage: the time (and the one thing you chose to keep) glide to the middle,
@@ -3451,6 +3454,7 @@
     calmMoved.forEach((el) => { el.style.removeProperty("--cx-t"); el.style.removeProperty("--cy-t"); });
     calmMoved = [];
     if (!document.body.classList.contains("calm-idle")) return;
+    if (document.body.dataset.view !== "focus") return; // home & ambient: the clock is already centred
     const swPage = document.querySelector(".fp-dot.active")?.dataset.p === "1";
     const face = swPage ? $("#swTime") : $("#timerFace");
     const keep = !swPage && CALM_KEEP[settings.calmKeep] ? $(CALM_KEEP[settings.calmKeep]) : null;

@@ -2590,3 +2590,22 @@ body[data-tstyle="default"] .timer-face .progress-bar, body[data-tstyle="flip"] 
 /* breathing room under "N Replies ›" */
 .msg .rcount { margin-bottom: 14px !important; }
 .msg.me .rcount { margin-top: 4px !important; }
+
+/* calm on Home & Ambient too: everything but the clock + greeting fades, the bottom bars slide down */
+body.calm-idle .scene-switch, body.calm-idle .island, body.calm-idle .quote { opacity: 0 !important; pointer-events: none; }
+.corner, .player, .scene-switch, .topbar, .island { transition: opacity .9s var(--ease), translate 1.1s cubic-bezier(.22, 1, .36, 1) !important; }
+body.calm-idle .corner, body.calm-idle .player, body.calm-idle .scene-switch { translate: 0 28px; }
+body.calm-idle .topbar { translate: 0 -18px; }
+body.calm-idle .view-home .greeting, body.calm-idle .view-home .clock { opacity: 1 !important; }
+/* in Ambient the big player is part of the scene, so it fades too (the record/bars show the song instead) */
+body[data-view="ambient"].calm-idle .player { opacity: 0 !important; pointer-events: none; }
+/* Ambient: the song sits at the top, with no pill behind it */
+body[data-view="ambient"] .calm-music { top: 6vh; bottom: auto; background: none !important; border: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transform: translateY(-14px) scale(.96); }
+body[data-view="ambient"].calm-idle.calm-music-on .calm-music { transform: none; }
+body[data-view="ambient"] .calm-music .cm-text b { font-size: 15px; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+body[data-view="ambient"] .calm-music .cm-text small { font-size: 12px; text-shadow: 0 1px 10px rgba(0,0,0,.55); }
+body[data-view="ambient"] .calm-music .cm-rec { box-shadow: 0 6px 22px -4px rgba(0,0,0,.6) !important; }
+/* Ambient: the song sits at the bottom left */
+body[data-view="ambient"] .calm-music { top: auto !important; bottom: 5vh !important; left: 4vw !important; translate: 0 0 !important; padding-left: 0 !important; transform: translateY(14px) scale(.96); }
+body[data-view="ambient"].calm-idle.calm-music-on .calm-music { transform: none; }
