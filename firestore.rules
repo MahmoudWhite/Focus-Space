@@ -38,7 +38,15 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 500;
         allow delete: if signedIn() && resource.data.uid == request.auth.uid;
 
-        // Pieces of a video sent in the chat (each under 1 MB).
+        // Poll votes: one per person, and only you can set or change yours.
+        match /votes/{uid} {
+          allow read: if signedIn() && isMember(roomId);
+          allow create, update: if signedIn() && isMember(roomId) && request.auth.uid == uid
+            && request.resource.data.opt is int;
+          allow delete: if signedIn() && request.auth.uid == uid;
+        }
+
+        // Pieces of a video or document sent in the chat (each under 1 MB).
         match /chunks/{chunkId} {
           allow read: if signedIn() && isMember(roomId);
           allow create: if signedIn() && isMember(roomId)

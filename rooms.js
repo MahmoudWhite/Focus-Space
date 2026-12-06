@@ -157,7 +157,7 @@ async function leave({ silent = false } = {}) {
   if (!room) return;
   const { F } = fb, code = room.code;
   stopTyping();
-  unsubs.forEach((u) => u()); unsubs = [];
+  unsubs.forEach((u) => u()); unsubs = []; try { pollWatch.clear(); pollVotes.clear(); } catch {}
   clearInterval(heartbeat);
   if (roomMusicUrl && FS.currentMusic() === roomMusicUrl) FS.stopMusic();
   roomMusicUrl = null;
@@ -503,23 +503,58 @@ function renderRoom() {
       <div class="chat-typing" id="chatTyping"><span class="tbubble"><i class="bfill"></i><span class="tdots"><i></i><i></i><i></i></span></span><span class="tw"></span></div>
       <div class="reply-bar" id="replyBar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg><div><b></b><span></span></div><button type="button" id="replyX" aria-label="Cancel reply">×</button></div>
       <form class="chat-form" id="chatForm">
-        <button type="button" class="chat-attach" id="chatAttach" aria-label="Send a photo or video" title="Photo or video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+        <button type="button" class="chat-attach" id="chatAttach" aria-label="More" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+        <div class="attach-menu" id="attachMenu" hidden>
+          <button type="button" data-a="doc"><span class="am-ic am-doc"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span>Document</button>
+          <button type="button" data-a="media"><span class="am-ic am-photo"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-5 4 4 2.5-2.5L20 17"/></svg></span>Photos &amp; videos</button>
+          <button type="button" data-a="camera"><span class="am-ic am-cam"><svg viewBox="0 0 24 24"><path d="M4 8.5h3.5L9 6h6l1.5 2.5H20V19H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg></span>Camera</button>
+          <button type="button" data-a="poll"><span class="am-ic am-poll"><svg viewBox="0 0 24 24"><path d="M6 20V11M12 20V5M18 20v-6"/></svg></span>Poll</button>
+          <button type="button" data-a="sticker"><span class="am-ic am-stk"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-8-8h1a7 7 0 0 0 7 7z"/><path d="M9 14.5s1 1.5 3 1.5 3-1.5 3-1.5"/><circle cx="9.5" cy="10" r=".6"/><circle cx="14.5" cy="10" r=".6"/></svg></span>Stickers</button>
+        </div>
+        <input type="file" id="chatDoc" hidden />
         <input type="file" id="chatFile" accept="image/*,video/*" hidden />
         <div class="chat-field">
           <input id="chatInput" type="text" maxlength="500" placeholder="Message" autocomplete="off" />
+          <button type="button" class="chat-mic" id="chatMic" aria-label="Record a voice message" title="Voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+          <div class="chat-rec" id="chatRec" hidden>
+            <button type="button" class="rec-x" id="recCancel" aria-label="Delete recording" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+            <span class="rec-dot"></span><span class="rec-time" id="recTime">0:00</span>
+            <canvas class="rec-wave" id="recWave" width="400" height="56"></canvas>
+            <button type="button" class="rec-send" id="recSend" aria-label="Send voice message" title="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5"/></svg></button>
+          </div>
           <button class="chat-send" id="chatSend" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5"/></svg></button>
         </div>
       </form>`;
     const inp = $("#chatInput"), send = $("#chatSend");
-    inp.oninput = () => { send.disabled = !inp.value.trim(); onTyping(inp.value); };
+    const syncMic = () => $("#chatForm")?.classList.toggle("has-text", !!inp.value.trim());
+    inp.oninput = () => { send.disabled = !inp.value.trim(); syncMic(); onTyping(inp.value); };
+    inp.addEventListener("input", syncMic); syncMic();
+    $("#chatMic").onclick = startVoice;
+    $("#recCancel").onclick = () => stopVoice(false);
+    $("#recSend").onclick = () => stopVoice(true);
     inp.onblur = () => { if (!inp.value.trim()) stopTyping(); };
     $("#chatForm").onsubmit = (e) => {
       e.preventDefault(); if (!inp.value.trim()) return;
-      sendMessage(inp.value); inp.value = ""; send.disabled = true;
+      sendMessage(inp.value); inp.value = ""; send.disabled = true; $("#chatForm").classList.remove("has-text");
       send.classList.remove("sent"); void send.offsetWidth; send.classList.add("sent");
       inp.focus();
     };
-    $("#chatAttach").onclick = () => $("#chatFile").click();
+    // + opens a little menu and turns into ×
+    const am = $("#attachMenu"), ab = $("#chatAttach");
+    const setMenu = (open) => { am.hidden = !open; ab.classList.toggle("open", open); ab.setAttribute("aria-expanded", String(open)); ab.setAttribute("aria-label", open ? "Close" : "More"); };
+    ab.onclick = (e) => { e.stopPropagation(); setMenu(am.hidden); };
+    am.onclick = (e) => {
+      const b = e.target.closest("button[data-a]"); if (!b) return;
+      setMenu(false);
+      const a = b.dataset.a;
+      if (a === "media") $("#chatFile").click();
+      else if (a === "doc") $("#chatDoc").click();
+      else if (a === "camera") openCamera();
+      else if (a === "poll") openPollMaker();
+      else if (a === "sticker") openStickers();
+    };
+    document.addEventListener("click", (e) => { if (!am.hidden && !e.target.closest?.("#attachMenu, #chatAttach")) setMenu(false); });
+    $("#chatDoc").onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendDocument(f); };
     $("#chatFile").onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendFile(f); };
     inp.onkeydown = (e) => { if (e.key === "Escape" && replyTo) { e.stopPropagation(); if (threadId) closeThread(); else clearReply(); } };
     $("#replyX").onclick = () => { if (threadId) closeThread(); else clearReply(); };
@@ -547,6 +582,244 @@ function renderRoomHeader() {
   const o = $("#rOnline"); if (o) o.textContent = online ? `(${online})` : "";
 }
 
+const safeAudio = (d) => typeof d === "string" && d.length < 1100000 && /^data:audio\/[\w.+-]+(;codecs=[\w.,"-]+)?;base64,[A-Za-z0-9+/=]+$/.test(d);
+const fmtDur = (s) => { s = Math.max(0, Math.round(+s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+/* ---- voice messages: record, send, play ---- */
+let rec = null; // { mr, stream, chunks, ctx, an, t0, peaks, raf, timer }
+const VOICE_MAX = 120;
+async function startVoice() {
+  if (rec || !room) return;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { toast("Voice messages aren't supported in this browser"); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { toast("Allow the microphone to record a voice message"); return; }
+  const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
+  const mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
+  const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+  an.fftSize = 512; src.connect(an);
+  rec = { mr, stream, chunks: [], ctx, an, t0: Date.now(), peaks: [], send: false };
+  mr.ondataavailable = (e) => { if (e.data.size) rec?.chunks.push(e.data); };
+  mr.onstop = () => finishVoice();
+  mr.start(250);
+  $("#chatForm")?.classList.add("recording"); $("#chatRec").hidden = false;
+  const cv = $("#recWave"), g = cv.getContext("2d"), buf = new Uint8Array(an.fftSize);
+  const tick = () => {
+    if (!rec) return;
+    an.getByteTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += ((v - 128) / 128) ** 2;
+    const level = Math.min(1, Math.sqrt(sum / buf.length) * 3.2);
+    const el = (Date.now() - rec.t0) / 1000;
+    if (!rec.lastPeak || Date.now() - rec.lastPeak > 90) { rec.peaks.push(level); rec.lastPeak = Date.now(); }
+    $("#recTime").textContent = fmtDur(el);
+    // live waveform: the newest levels scroll in from the right
+    const W = cv.width, H = cv.height, n = 46, bw = W / n;
+    g.clearRect(0, 0, W, H); g.fillStyle = "rgba(255,255,255,.9)";
+    const last = rec.peaks.slice(-n);
+    last.forEach((v, i) => { const h = Math.max(4, v * H); const x = W - (last.length - i) * bw; g.beginPath(); g.roundRect?.(x + bw * .22, (H - h) / 2, bw * .56, h, bw * .28) ?? g.rect(x + bw * .22, (H - h) / 2, bw * .56, h); g.fill(); });
+    if (el >= VOICE_MAX) { stopVoice(true); return; }
+    rec.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+function stopVoice(send) {
+  if (!rec) return;
+  rec.send = send;
+  cancelAnimationFrame(rec.raf);
+  try { rec.mr.state !== "inactive" ? rec.mr.stop() : finishVoice(); } catch { finishVoice(); }
+}
+async function finishVoice() {
+  const r = rec; if (!r) return; rec = null;
+  r.stream.getTracks().forEach((t) => t.stop()); r.ctx.close?.();
+  $("#chatForm")?.classList.remove("recording"); const box = $("#chatRec"); if (box) box.hidden = true;
+  const dur = (Date.now() - r.t0) / 1000;
+  if (!r.send) return;
+  if (dur < 0.8) { toast("Hold on a little longer to record"); return; }
+  const blob = new Blob(r.chunks, { type: r.mr.mimeType || "audio/webm" });
+  const data = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+  if (data.length > 900000) { toast("That voice message is too long"); return; }
+  // squeeze the levels into ~36 bars for the bubble
+  const N = 36, p = r.peaks.length ? r.peaks : [.3], wave = [];
+  for (let i = 0; i < N; i++) { const a = Math.floor(i * p.length / N), b = Math.max(a + 1, Math.floor((i + 1) * p.length / N)); wave.push(+Math.max(...p.slice(a, b)).toFixed(2)); }
+  const mx = Math.max(...wave, .05);
+  sendMessage("", { kind: "audio", data: String(data).replace(/^data:audio\/([\w.+-]+)(;codecs=[^;,]*)?;base64,/, (m0, t) => `data:audio/${t};base64,`), dur: Math.round(dur * 10) / 10, wave: wave.map((v) => +(v / mx).toFixed(2)) });
+}
+const players = new Map(); // message id -> Audio
+let playingId = null;
+function audioFor(id) {
+  if (players.has(id)) return players.get(id);
+  const m = messages.find((x) => x.id === id); if (!m?.att?.data) return null;
+  const a = new Audio(m.att.data); players.set(id, a);
+  const ui = () => document.querySelectorAll(`.att-audio[data-aid="${CSS.escape(id)}"]`);
+  const paint = () => {
+    const d = isFinite(a.duration) && a.duration ? a.duration : (m.att.dur || 1), f = Math.min(1, a.currentTime / d);
+    ui().forEach((el) => {
+      el.classList.toggle("playing", !a.paused);
+      const bars = el.querySelectorAll(".au-wave i"); const k = Math.round(f * bars.length);
+      bars.forEach((b, i) => b.classList.toggle("on", i < k));
+      el.querySelector(".au-time").textContent = fmtDur(a.paused && !a.currentTime ? m.att.dur : (m.att.dur || d) - a.currentTime);
+    });
+  };
+  a.ontimeupdate = paint; a.onplay = paint; a.onpause = paint;
+  a.onended = () => { a.currentTime = 0; paint(); if (playingId === id) playingId = null; };
+  return a;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".att-audio .au-play"); if (!b) return;
+  const id = b.closest(".att-audio").dataset.aid, a = audioFor(id); if (!a) return;
+  if (playingId && playingId !== id) players.get(playingId)?.pause();
+  if (a.paused) { a.play().catch(() => toast("Couldn't play that")); playingId = id; } else a.pause();
+});
+// tap the waveform to jump
+document.addEventListener("click", (e) => {
+  const w = e.target.closest?.(".att-audio .au-wave"); if (!w) return;
+  const id = w.closest(".att-audio").dataset.aid, a = audioFor(id); if (!a) return;
+  const r = w.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const d = isFinite(a.duration) && a.duration ? a.duration : (messages.find((x) => x.id === id)?.att?.dur || 0);
+  a.currentTime = f * d; if (a.paused) { if (playingId && playingId !== id) players.get(playingId)?.pause(); a.play().catch(() => {}); playingId = id; }
+});
+/* ---- documents ---- */
+const fmtSize = (b) => { b = +b || 0; return b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB"; };
+async function sendDocument(file) {
+  if (!room || !file) return;
+  if (file.size > 5 * 1024 * 1024) { toast("Documents can be up to 5 MB"); return; }
+  const F = fb.F;
+  try {
+    const all = await readURL(file), CH = 700000, n = Math.ceil(all.length / CH);
+    const ref = F.doc(msgCol(room.code));
+    for (let i = 0; i < n; i++) {
+      toast(`Sending ${file.name}… ${Math.round((i / n) * 100)}%`);
+      await F.setDoc(F.doc(ref, "chunks", String(i).padStart(3, "0")), { d: all.slice(i * CH, (i + 1) * CH) });
+    }
+    const att = { kind: "file", name: file.name.slice(0, 120), size: file.size, type: (file.type || "").slice(0, 80), chunks: n };
+    await F.setDoc(ref, { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text: "", at: F.serverTimestamp(), att, ...(replyTo ? { rt: replyTo } : {}) });
+    clearReply(); toast("Sent " + file.name);
+  } catch (e) { fail(e, "Couldn't send that"); }
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.(".att-file"); if (!b) return;
+  const m = messages.find((x) => x.id === b.dataset.fid); if (!m?.att) return;
+  b.classList.add("loading");
+  try {
+    const snap = await fb.F.getDocs(fb.F.collection(fb.db, "rooms", room.code, "messages", m.id, "chunks"));
+    const url = snap.docs.sort((a, c) => a.id.localeCompare(c.id)).map((d) => d.data().d).join("");
+    if (!/^data:[\w.+-]*\/?[\w.+-]*;base64,/.test(url) && !/^data:;base64,/.test(url)) throw new Error("bad file");
+    const blob = await (await fetch(url)).blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" }));
+    a.download = m.att.name || "file"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch { toast("Couldn't download that"); }
+  b.classList.remove("loading");
+});
+
+/* ---- camera ---- */
+async function openCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) { toast("No camera available"); return; }
+  let stream, facing = "user";
+  const box = document.createElement("div"); box.className = "cam-sheet";
+  box.innerHTML = `<video autoplay playsinline muted></video><div class="cam-bar"><button type="button" class="cam-x" aria-label="Close">×</button><button type="button" class="cam-shoot" aria-label="Take photo"></button><button type="button" class="cam-flip" aria-label="Switch camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 12.5a3 3 0 0 1-5.2 2"/></svg></button></div>`;
+  $("#rPane").appendChild(box);
+  const v = $("video", box);
+  const start = async () => {
+    stream?.getTracks().forEach((t) => t.stop());
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 } }, audio: false }); v.srcObject = stream; }
+    catch { toast("Allow the camera to take a photo"); close(); }
+  };
+  const close = () => { stream?.getTracks().forEach((t) => t.stop()); box.remove(); };
+  $(".cam-x", box).onclick = close;
+  $(".cam-flip", box).onclick = () => { facing = facing === "user" ? "environment" : "user"; box.classList.toggle("back", facing !== "user"); start(); };
+  $(".cam-shoot", box).onclick = () => {
+    if (!v.videoWidth) return;
+    const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+    const g = c.getContext("2d"); if (facing === "user") { g.translate(c.width, 0); g.scale(-1, 1); }
+    g.drawImage(v, 0, 0);
+    box.classList.add("flash");
+    c.toBlob((blob) => { close(); if (blob) sendFile(new File([blob], "photo.jpg", { type: "image/jpeg" })); }, "image/jpeg", 0.9);
+  };
+  start();
+}
+
+/* ---- polls ---- */
+const pollVotes = new Map(), pollWatch = new Set();
+function openPollMaker() {
+  const box = document.createElement("div"); box.className = "poll-sheet";
+  box.innerHTML = `<form class="pm-card"><div class="pm-head"><b>New poll</b><button type="button" class="pm-x" aria-label="Close">×</button></div>
+    <input class="pm-q" maxlength="140" placeholder="Ask a question" required />
+    <div class="pm-opts"><input maxlength="80" placeholder="Option 1" /><input maxlength="80" placeholder="Option 2" /></div>
+    <button type="button" class="pm-add">+ Add option</button>
+    <button type="submit" class="pm-send">Send poll</button></form>`;
+  $("#rPane").appendChild(box);
+  const opts = $(".pm-opts", box);
+  $(".pm-q", box).focus();
+  $(".pm-x", box).onclick = () => box.remove();
+  $(".pm-add", box).onclick = () => {
+    if (opts.children.length >= 6) return;
+    const i = document.createElement("input"); i.maxLength = 80; i.placeholder = `Option ${opts.children.length + 1}`; opts.appendChild(i); i.focus();
+    if (opts.children.length >= 6) $(".pm-add", box).hidden = true;
+  };
+  $("form", box).onsubmit = (e) => {
+    e.preventDefault();
+    const q = $(".pm-q", box).value.trim(), list = $$("input", opts).map((i) => i.value.trim()).filter(Boolean);
+    if (!q) return;
+    if (list.length < 2) { toast("Add at least 2 options"); return; }
+    sendMessage("", { kind: "poll", q, opts: list.slice(0, 6) });
+    box.remove();
+  };
+}
+function watchPoll(id) {
+  if (pollWatch.has(id) || !room) return;
+  pollWatch.add(id);
+  const code = room.code;
+  unsubs.push(fb.F.onSnapshot(fb.F.collection(fb.db, "rooms", code, "messages", id, "votes"), (snap) => {
+    const v = {}; snap.forEach((d) => { v[d.id] = d.data().opt; });
+    pollVotes.set(id, v); paintPoll(id);
+  }, () => {}));
+}
+function paintPoll(id) {
+  const m = messages.find((x) => x.id === id); if (!m?.att) return;
+  const v = pollVotes.get(id) || {}, n = (m.att.opts || []).length, counts = new Array(n).fill(0);
+  Object.values(v).forEach((o) => { if (o >= 0 && o < n) counts[o]++; });
+  const total = counts.reduce((a, b) => a + b, 0), mine = v[user?.uid];
+  document.querySelectorAll(`.att-poll[data-pid="${CSS.escape(id)}"]`).forEach((el) => {
+    el.classList.toggle("voted", mine != null);
+    el.querySelectorAll(".ap-opt").forEach((b) => {
+      const i = +b.dataset.i, pct = total ? Math.round((counts[i] / total) * 100) : 0;
+      b.classList.toggle("mine", mine === i);
+      b.style.setProperty("--pct", (mine != null ? pct : 0) + "%");
+      b.querySelector(".ap-n").textContent = mine != null ? pct + "%" : "";
+    });
+    el.querySelector(".ap-total").textContent = total ? `${total} vote${total === 1 ? "" : "s"}` : "No votes yet";
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".att-poll .ap-opt"); if (!b || !room || !user) return;
+  const id = b.closest(".att-poll").dataset.pid, i = +b.dataset.i;
+  const ref = fb.F.doc(fb.db, "rooms", room.code, "messages", id, "votes", user.uid);
+  const cur = (pollVotes.get(id) || {})[user.uid];
+  (cur === i ? fb.F.deleteDoc(ref) : fb.F.setDoc(ref, { opt: i, at: fb.F.serverTimestamp() })).catch((err) => fail(err, "Vote"));
+});
+
+/* ---- stickers (an original focuspace pack) ---- */
+const STICKERS = [
+  { id: "lockin", e: "🔒", t: "lock in", c: "#7c6cff" }, { id: "brb", e: "☕", t: "brb", c: "#c98a5a" },
+  { id: "gotthis", e: "💪", t: "you got this", c: "#ff8a3d" }, { id: "done", e: "✅", t: "done!", c: "#34c759" },
+  { id: "gn", e: "🌙", t: "gn", c: "#5a7cff" }, { id: "letsgo", e: "🚀", t: "let's go", c: "#ff5f7a" },
+  { id: "help", e: "😭", t: "help", c: "#4fb3ff" }, { id: "break", e: "🍕", t: "break time", c: "#ffb020" },
+  { id: "focus", e: "🎧", t: "focus mode", c: "#a35cff" }, { id: "same", e: "🤝", t: "same", c: "#2ec4b6" },
+  { id: "proud", e: "🥹", t: "so proud", c: "#ff7eb6" }, { id: "hundred", e: "💯", t: "100%", c: "#ff4d4d" },
+  { id: "sleepy", e: "😴", t: "sleepy", c: "#8e9aaf" }, { id: "brain", e: "🧠", t: "big brain", c: "#ff6fae" },
+  { id: "coffee2", e: "🫠", t: "melting", c: "#ffb347" }, { id: "fire", e: "🔥", t: "on fire", c: "#ff6a00" },
+];
+const stickerHTML = (st, big) => `<div class="sticker ${big ? "big" : ""}" style="--sc:${st.c}" data-sid="${st.id}"><span class="st-e">${st.e}</span><b class="st-t">${esc(st.t)}</b></div>`;
+function openStickers() {
+  const old = $("#stickerSheet"); if (old) { old.remove(); return; }
+  const box = document.createElement("div"); box.className = "sticker-sheet"; box.id = "stickerSheet";
+  box.innerHTML = `<div class="ss-head"><b>Stickers</b><button type="button" class="pm-x" aria-label="Close">×</button></div><div class="ss-grid">${STICKERS.map((st) => `<button type="button" data-st="${st.id}" aria-label="${esc(st.t)}">${stickerHTML(st)}</button>`).join("")}</div>`;
+  $("#chatForm").appendChild(box);
+  $(".pm-x", box).onclick = () => box.remove();
+  box.onclick = (e) => { const b = e.target.closest("button[data-st]"); if (!b) return; sendMessage("", { kind: "sticker", id: b.dataset.st }); box.remove(); };
+  setTimeout(() => document.addEventListener("click", function off(ev) { if (!ev.target.closest?.("#stickerSheet, #attachMenu, #chatAttach")) { box.remove(); document.removeEventListener("click", off); } }), 0);
+}
+
 const safeImg = (d) => typeof d === "string" && d.length < 1100000 && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(d);
 function attHTML(m) {
   const a = m.att; if (!a) return "";
@@ -554,17 +827,31 @@ function attHTML(m) {
     const r = a.w && a.h ? `aspect-ratio:${+a.w}/${+a.h}` : "";
     return `<img class="att-img" src="${a.data}" style="${r}" alt="Photo" loading="lazy" data-zoom="1" />`;
   }
+  if (a.kind === "audio" && safeAudio(a.data)) {
+    const wave = (Array.isArray(a.wave) ? a.wave : []).slice(0, 48).map((v) => Math.max(.12, Math.min(1, +v || 0)));
+    while (wave.length < 28) wave.push(.25);
+    return `<div class="att-audio" data-aid="${esc(m.id)}"><button type="button" class="au-play" aria-label="Play voice message"><svg class="i-pl" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="i-pa" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg></button><span class="au-wave">${wave.map((v) => `<i style="--h:${v.toFixed(2)}"></i>`).join("")}</span><span class="au-time">${fmtDur(a.dur)}</span></div>`;
+  }
+  if (a.kind === "sticker") { const st = STICKERS.find((x) => x.id === a.id); return st ? stickerHTML(st, true) : ""; }
+  if (a.kind === "file") {
+    const ext = (String(a.name || "").split(".").pop() || "file").slice(0, 4).toUpperCase();
+    return `<button type="button" class="att-file" data-fid="${esc(m.id)}" title="Download"><span class="af-ic" data-ext="${esc(ext)}"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg><b>${esc(ext)}</b></span><span class="af-text"><b>${esc(String(a.name || "File").slice(0, 80))}</b><small>${fmtSize(a.size)} · ${esc(ext)}</small></span><span class="af-dl"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></span></button>`;
+  }
+  if (a.kind === "poll") {
+    const opts = (Array.isArray(a.opts) ? a.opts : []).slice(0, 6);
+    return `<div class="att-poll" data-pid="${esc(m.id)}"><div class="ap-q">${esc(String(a.q || "").slice(0, 140))}</div><div class="ap-sub">Poll · tap to vote</div>${opts.map((o, i) => `<button type="button" class="ap-opt" data-i="${i}"><span class="ap-fill"></span><span class="ap-check"></span><span class="ap-txt">${esc(String(o).slice(0, 80))}</span><span class="ap-n"></span></button>`).join("")}<div class="ap-total"></div></div>`;
+  }
   if (a.kind === "video") return `<div class="att-video" data-vid="${esc(m.id)}" data-n="${+a.chunks || 0}">Loading video…</div>`;
   return "";
 }
-const snippet = (m) => (m.text || (m.att ? (m.att.kind === "video" ? "🎬 Video" : "📷 Photo") : "")).slice(0, 90);
+const snippet = (m) => (m.text || (m.att ? ({ video: "🎬 Video", audio: "🎤 Voice message", file: "📄 " + (m.att.name || "Document"), poll: "📊 " + (m.att.q || "Poll"), sticker: "✨ Sticker" }[m.att.kind] || "📷 Photo") : "")).slice(0, 90);
 function msgHTML(m, mine, grouped, replies, inThread) {
   if (m.type === "system") return `<div class="msg-sys">${esc(m.text)}</div>`;
   const rt = m.rt && !inThread ? `<button type="button" class="rquote" data-thread="${esc(m.rt.id)}"><b>${esc(firstName(m.rt.name || ""))}</b> ${esc(m.rt.text || "")}</button>` : "";
   const more = replies && !inThread ? `<button type="button" class="rcount" data-thread="${esc(m.id)}">${replies} ${replies === 1 ? "Reply" : "Replies"}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>` : "";
   const rbtn = `<button type="button" class="rbtn" data-reply="${esc(m.id)}" aria-label="Reply" title="Reply"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg></button>`;
   const tick = mine ? `<b class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></b>` : "";
-  return `<div class="msg ${mine ? "me" : ""} ${grouped ? "grouped" : ""} ${m.att ? "has-att" : ""}">
+  return `<div class="msg ${mine ? "me" : ""} ${grouped ? "grouped" : ""} ${m.att && ["image", "video", "sticker"].includes(m.att.kind) ? "has-att" : ""} ${m.att ? "k-" + esc(m.att.kind) : ""} ${m.att?.kind === "audio" ? "has-audio" : ""}">
       ${mine ? "" : avatar(m.photo, m.name)}
       <div class="bubble-wrap">${(grouped && !rt) || mine ? "" : `<small class="who">${esc(firstName(m.name))}</small>`}${rt}
         <div class="bubble"><i class="bfill"></i>${attHTML(m)}${m.text ? `<span class="txt">${linkify(m.text)}</span>` : ""}${tick}${rbtn}<span class="meta"><time></time></span></div>${more}</div></div>`;
@@ -620,6 +907,7 @@ function renderChat(force) {
   if (nearBottom) list.scrollTop = list.scrollHeight;
   if (panelOpen() && tab === "chat") markRead();
   if (threadId) renderThread();
+  messages.forEach((m) => { if (m.att?.kind === "poll") { watchPoll(m.id); paintPoll(m.id); } });
 }
 function replyCounts() {
   const c = new Map();
