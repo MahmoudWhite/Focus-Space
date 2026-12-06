@@ -64,7 +64,8 @@
     $("#clock").textContent = text;
 
     const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night";
-    $("#greeting").textContent = settings.name ? `${part}, ${settings.name.split(" ")[0]}.` : `${part}.`;
+    const g = $("#greeting"); g.textContent = settings.name ? `${part}, ` : `${part}.`;
+    if (settings.name) { const b = document.createElement("b"); b.textContent = settings.name.split(" ")[0]; g.append(b, "."); }
     const fl = $(".focus-label");
     if (fl) fl.textContent = settings.name ? `What are you working towards today, ${settings.name.split(" ")[0]}?` : "What's your one focus today?";
   }

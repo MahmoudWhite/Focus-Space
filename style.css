@@ -2038,3 +2038,17 @@ body.no-blur .msg .bubble, body.no-blur .tbubble { -webkit-backdrop-filter: none
 .chat-send.sent { animation: sendPop .35s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes sendPop { 40% { transform: scale(.82); } }
 .chat-field input#chatInput { padding-right: 40px !important; }
+
+/* ✓ always sits in the bubble's bottom-right corner; a little space is kept on the last line so text never runs under it */
+.bubble .tick { position: absolute !important; right: 10px; bottom: 5px; top: auto !important; margin: 0 !important; }
+.msg.me .bubble .txt::after { content: ""; display: inline-block; width: 15px; }
+.msg.me.has-att .bubble .tick { right: 10px; bottom: 8px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.msg.me.has-att .bubble .txt { display: block; padding: 6px 12px 8px; }
+
+/* home: greeting + clock truly centred, with an even gap between them */
+.view-home { justify-content: center; }
+.view-home .greeting { margin: 0 0 clamp(10px, 1.6vh, 18px); line-height: 1.1; padding-left: 0.02em; }
+.view-home .clock { margin-top: 0 !important; line-height: .78 !important; padding-top: .04em;
+  /* negative letter-spacing leaves extra room after the last digit — shift back by half so the digits sit in the middle */
+  translate: calc(var(--tls, -0.055em) / 2) 0; }
+.greeting b { font-weight: 700; opacity: 1; }
