@@ -3626,7 +3626,8 @@
     r.setProperty("--gb", light ? "255, 255, 255" : "16, 16, 22");
     const t = Math.min(0.92, tint * 1.15);           // 0% = fully clear … 80% = nearly solid
     r.setProperty("--gt", String(light ? t * 0.7 : t));
-    r.setProperty("--gsheen", String(0.12 * (1 - t) + 0.03));
+    r.setProperty("--gsheen", String(Math.min(1, t * 4) * 0.08)); // no shine at 0% tint: blur only blurs
+    r.setProperty("--gsat", String(1 + t * 0.6));
     r.setProperty("--gblur", blur + "px");
     r.setProperty("--gedge", light ? ".38" : ".14");
     document.body.classList.toggle("glass-light", light);
