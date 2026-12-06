@@ -31,7 +31,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30,
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, calm: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -398,6 +398,7 @@
     renderVisual(text, frac);
     $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start";
     $("#startBtn").classList.toggle("is-running", timer.running);
+    document.body.classList.toggle("timer-running", timer.running);
     $$(".modes .mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
     document.body.dataset.mode = timer.mode;
     placeThumb($(".modes"));
@@ -480,7 +481,7 @@
     clearInterval(timer.handle);
     if (!skipped) playEnd(timer.mode);
     if (ttype() === "countdown") {
-      if (!skipped) { addSession(); toast("Time's up ⏰"); notify("Countdown finished", "Time's up."); }
+      if (!skipped) { addSession(); celebrate(); toast("Time's up ⏰"); notify("Countdown finished", "Time's up."); }
       logSession(timer.total - Math.max(0, timer.remaining));
       saveStats(); renderStats(); setMode("focus"); return;
     }
@@ -491,6 +492,7 @@
       timer.cycleDone += 1;
       next = timer.cycleDone >= settings.interval ? "long" : "short";
       if (!skipped) {
+        celebrate();
         toast(next === "long" ? "Cycle complete! Time for a long break 🌿" : "Session done! Take a short break ☕");
         notify("Focus session complete", next === "long" ? "Time for a long break." : "Time for a short break.");
       }
@@ -543,10 +545,7 @@
     $("#swTime").innerHTML = fmtDur(whole) + (sw.tenths ? `<small>.${Math.floor((e * 10) % 10)}</small>` : "");
     $("#swStart .lbl").textContent = sw.running ? "Pause" : e > 0 ? "Resume" : "Start";
     $("#swStart").classList.toggle("is-running", sw.running);
-    const chip = $("#swChip");
-    chip.classList.toggle("hidden", !(sw.running || e > 0));
-    chip.textContent = "⏱ " + fmtDur(whole);
-    chip.classList.toggle("live", sw.running);
+    $('.fp-dot[data-p="1"]')?.classList.toggle("live", sw.running);
   }
   function renderMarks() {
     const el = $("#swMarks");
@@ -595,7 +594,6 @@
   }
   $(".fp-nav").addEventListener("click", (e) => {
     const d = e.target.closest("[data-p]"); if (d) setFocusPage(+d.dataset.p);
-    if (e.target.closest("#swChip")) setFocusPage(1);
   });
   let wheelX = 0, wheelT = 0;
   $(".view-focus").addEventListener("wheel", (e) => {
@@ -722,7 +720,7 @@
       if (full && !was) toast(`✓ ${st.text}`);
     } else {
       const was = t.done; t.done = full; if (full) t.subs.forEach((x) => (x.done = true));
-      if (full && !was) { toast(`✓ Done: ${t.text} 🎉`); playSound("chime", Math.min(settings.alarmVol, 0.4)); }
+      if (full && !was) { toast(`✓ Done: ${t.text} 🎉`); playSound("chime", Math.min(settings.alarmVol, 0.4)); celebrate(); }
     }
   }
 
@@ -792,7 +790,7 @@
     const act = el.dataset.act;
     const sid = e.target.closest(".sub")?.dataset.sid;
     const st = sid && t.subs.find((x) => x.id === sid);
-    if (act === "done") { t.done = el.checked; if (t.done) { t.subs.forEach((x) => { x.done = true; if (x.goal) x.goal.done = x.goal.total; }); if (t.goal) t.goal.done = t.goal.total; } }
+    if (act === "done") { t.done = el.checked; if (t.done) celebrate(); if (t.done) { t.subs.forEach((x) => { x.done = true; if (x.goal) x.goal.done = x.goal.total; }); if (t.goal) t.goal.done = t.goal.total; } }
     else if (act === "del") tasks = tasks.filter((x) => x !== t);
     else if (act === "toggle") t.open = !t.open;
     else if (act === "addsub") { t.open = true; t.adding = true; saveTasks(); renderTasks(); $(`.task[data-id="${t.id}"] .sub-add input`)?.focus(); return; }
@@ -881,16 +879,16 @@
   }
   // the current task's amount, as a bar under the timer
   function renderFocusGoal() {
-    const box = $("#focusGoal"); if (!box) return;
+    const row = $("#focusGoal"); if (!row) return;
     const c = findCur();
-    const it = c ? (c.st || c.t) : null;
-    const g = it ? (c.st ? (c.st.goal ? { ...c.st.goal, own: true } : null) : goalOf(c.t)) : null;
-    box.classList.toggle("hidden", !g);
+    const g = c ? (c.st ? (c.st.goal ? { ...c.st.goal, own: true } : null) : goalOf(c.t)) : null;
+    $("#taskCard").classList.toggle("has-goal", !!g);
+    $("#taskCard").classList.toggle("full", !!g && g.done >= g.total);
+    row.classList.toggle("hidden", !g);
+    $("#tcAmount").textContent = g ? `${g.done} / ${g.total}${g.unit ? ` ${g.unit}` : ""}` : "";
     if (!g) return;
     const pct = Math.min(100, (g.done / g.total) * 100);
-    box.classList.toggle("full", g.done >= g.total);
-    box.innerHTML = `<div class="fg-top"><span>${escapeHtml(c.label)}</span><b>${g.done} / ${g.total}${g.unit ? ` ${escapeHtml(g.unit)}` : ""}</b></div>
-      <div class="fg-row">${g.own ? `<button data-fg="-1" aria-label="One less">−</button>` : ""}<span class="fg-bar"><i style="width:${pct}%"></i></span>${g.own ? `<button data-fg="1" aria-label="One more">+</button>` : ""}</div>`;
+    row.innerHTML = `${g.own ? `<button data-fg="-1" aria-label="One less">−</button>` : ""}<span class="fg-bar"><i style="width:${pct}%"></i></span>${g.own ? `<button data-fg="1" aria-label="One more">+</button>` : ""}`;
   }
   $("#focusGoal").addEventListener("click", (e) => {
     const b = e.target.closest("[data-fg]"); if (!b) return;
@@ -971,7 +969,7 @@
   $("#tpDone").addEventListener("click", () => {
     const c = findCur(); if (!c) return;
     if (c.st) { c.st.done = true; c.t.done = c.t.subs.every((x) => x.done); } else { c.t.done = true; c.t.subs.forEach((x) => (x.done = true)); }
-    saveTasks(); toast(`✓ Done: ${c.label}`); playSound("chime", Math.min(settings.alarmVol, 0.4));
+    saveTasks(); toast(`✓ Done: ${c.label}`); playSound("chime", Math.min(settings.alarmVol, 0.4)); celebrate();
     setCurrent(null); wo.value = ""; renderTasks();
     setTimeout(() => { if (tasks.some((t) => !t.done)) { wo.focus(); } }, 400);
   });
@@ -3036,6 +3034,15 @@
   }
   function applyBg() {
     const bg = $("#bg");
+    // crossfade: the old picture fades out over the new one
+    const key = settings.theme + "|" + (settings.customBg || "");
+    if (bg.dataset.cur && bg.dataset.cur !== key && settings.perfAnim !== false) {
+      const ghost = bg.cloneNode(true); ghost.removeAttribute("id"); ghost.classList.add("bg-ghost");
+      bg.after(ghost);
+      requestAnimationFrame(() => requestAnimationFrame(() => ghost.classList.add("go")));
+      setTimeout(() => ghost.remove(), 1100);
+    }
+    bg.dataset.cur = key;
     const art = settings.theme.startsWith("art:") && window.FS_ART?.[settings.theme.slice(4)];
     if (art) {
       if (bg.dataset.art !== settings.theme) { bg.innerHTML = art.svg("bg"); bg.dataset.art = settings.theme; }
@@ -3054,6 +3061,7 @@
     document.documentElement.style.setProperty("--dim", settings.dim);
     $$(".theme").forEach((t) => t.classList.toggle("active", t.dataset.theme === settings.theme));
     fx.set(settings.fx);
+    updateSceneColors();
   }
   let themeCat = store.get("themeCat", "Animated");
   function renderThemes() {
@@ -3262,12 +3270,140 @@
     if (key === "interval") renderTimer();
     if (key === "name" || key === "h24") updateClock();
     if (key === "showQuote") renderQuote();
+    if (key === "sceneColors") updateSceneColors();
+    if (key === "night") applyNight();
+    if (key === "drift") startDrift();
+    if (key === "calm") wake();
     if (key === "quoteEvery") { quoteIdx = -1; renderQuote(); }
     if (["focus", "short", "long"].includes(key) && !timer.running && timer.remaining === timer.total) setMode(timer.mode);
     if (key === "notify" && settings.notify && "Notification" in window) {
       Notification.requestPermission().then((p) => { if (p !== "granted") { settings.notify = false; $("#setNotify").checked = false; saveSettings(); toast("Notifications blocked by browser"); } });
     }
   }
+  // ================= look & feel =================
+  var lookReady = false;
+  // 1) colours taken from the background
+  const ART_COLORS = { nightdesk: "#ffc979", cafe: "#f6c27a", sunset: "#ff9fb8", cabin: "#ffb35c", rooftop: "#b9a7ff" };
+  const hexRgb = (h) => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map((c) => c + c).join(""); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  function rgbToHsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s2 = 0; const l = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; s2 = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s2, l]; }
+  const hsl = (h, s2, l) => `hsl(${Math.round(h * 360)} ${Math.round(s2 * 100)}% ${Math.round(l * 100)}%)`;
+  // turn any colour into a pleasant accent: bright enough, not too grey
+  function accentFrom(rgb) {
+    const [h, s2] = rgbToHsl(...rgb);
+    if (s2 < 0.12) return null;
+    return { ui: hsl(h, Math.min(0.85, Math.max(0.5, s2 * 1.25)), 0.68), glow: `hsl(${Math.round(h * 360)} 90% 65% / .45)`, h };
+  }
+  function vividColor(img) {
+    const c = document.createElement("canvas"), W = 40, H = 24; c.width = W; c.height = H;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data, buckets = new Array(18).fill(0).map(() => ({ w: 0, r: 0, g: 0, b: 0 }));
+    for (let i = 0; i < d.length; i += 4) {
+      const [h, s2, l] = rgbToHsl(d[i], d[i + 1], d[i + 2]);
+      if (s2 < 0.18 || l < 0.12 || l > 0.92) continue;
+      const w = s2 * (1 - Math.abs(l - 0.55)), k = Math.floor(h * 18) % 18, bk = buckets[k];
+      bk.w += w; bk.r += d[i] * w; bk.g += d[i + 1] * w; bk.b += d[i + 2] * w;
+    }
+    const best = buckets.reduce((a, b) => (b.w > a.w ? b : a));
+    return best.w > 0.5 ? [best.r / best.w, best.g / best.w, best.b / best.w] : null;
+  }
+  var colorJob = 0;
+  function setSceneAccent(a) {
+    const r = document.documentElement.style;
+    if (!a) { applyAccent(true); r.setProperty("--scene", "#ffffff"); r.setProperty("--scene-glow", "rgba(255,255,255,.25)"); return; }
+    r.setProperty("--ui", a.ui); r.setProperty("--on-ui", "#16121c"); r.setProperty("--ui-glow", a.glow);
+    r.setProperty("--scene", a.ui); r.setProperty("--scene-glow", a.glow);
+  }
+  function updateSceneColors() {
+    if (!lookReady) return;
+    const job = ++colorJob;
+    if (!settings.sceneColors || document.body.classList.contains("night")) { setSceneAccent(null); applyNight(); return; }
+    const vb = settings.videoBg || "", th = settings.theme || "";
+    const byName = (n) => /fire|ember|candle|stove|hearth|cabin|lamp|cozy/i.test(n) ? "#ffb35c" : /rain|night|city|neon|storm|street/i.test(n) ? "#8fb8ff" : /snow|winter|ice/i.test(n) ? "#cfe3ff" : /sun|sky|aurora|dusk|pink/i.test(n) ? "#ff9fb8" : /forest|leaf|nature|green/i.test(n) ? "#8fe3a0" : null;
+    const fromHex = (hx) => setSceneAccent(accentFrom(hexRgb(hx)));
+    const fromImg = (src, fallbackName) => {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => { if (job !== colorJob) return; try { const c = vividColor(img); if (c) { setSceneAccent(accentFrom(c)); return; } } catch {} const n = byName(fallbackName || ""); n ? fromHex(n) : setSceneAccent(null); };
+      img.onerror = () => { if (job !== colorJob) return; const n = byName(fallbackName || ""); n ? fromHex(n) : setSceneAccent(null); };
+      img.src = src;
+    };
+    if (vb.startsWith("mixkit:")) { const id = vb.slice(7), sc = allScenes.find((t) => String(t.mk) === id); fromImg(MKT(id, 0), sc?.name); return; }
+    if (th.startsWith("art:")) { fromHex(ART_COLORS[th.slice(4)] || "#ffffff"); return; }
+    if (th.startsWith("u:")) { const sc = allScenes.find((t) => "u:" + t.id === th); fromImg(U(th.slice(2), 120), sc?.name); return; }
+    if (themes[th]) { const m = themes[th].css.match(/#[0-9a-f]{6}/i); m ? fromHex(m[0]) : setSceneAccent(null); return; }
+    if (th === "custom" && settings.customBg) { fromImg(settings.customBg); return; }
+    setSceneAccent(null);
+  }
+  // 5) night mode: dim the scene, warm amber clock
+  function applyNight() {
+    const h = new Date().getHours();
+    const on = settings.night === "on" || (settings.night === "auto" && (h >= 20 || h < 6));
+    const was = document.body.classList.contains("night");
+    document.body.classList.toggle("night", on);
+    if (on) { const r = document.documentElement.style; r.setProperty("--ui", "#ffb35c"); r.setProperty("--on-ui", "#1d1206"); r.setProperty("--ui-glow", "rgba(255,170,80,.4)"); r.setProperty("--scene", "#ffb35c"); r.setProperty("--scene-glow", "rgba(255,160,70,.35)"); }
+    else if (was) updateSceneColors();
+  }
+  setInterval(() => { if (settings.night === "auto") applyNight(); }, 60000);
+  // 4) confetti when a session or a task is finished
+  function celebrate() {
+    if (!settings.confetti || settings.perfAnim === false) return;
+    const cv = document.createElement("canvas"); cv.className = "confetti";
+    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    document.body.appendChild(cv);
+    const g = cv.getContext("2d"), cs = getComputedStyle(document.documentElement);
+    const cols = [cs.getPropertyValue("--ui").trim() || "#fff", "#ffffff", "#ffd27a", "#ff9fb8", "#8fd3ff", "#b9a7ff"];
+    const P = Array.from({ length: 140 }, () => ({
+      x: cv.width / 2 + (Math.random() - .5) * 120 * dpr, y: cv.height * 0.45,
+      vx: (Math.random() - .5) * 16 * dpr, vy: (-6 - Math.random() * 12) * dpr,
+      r: (3 + Math.random() * 4) * dpr, a: Math.random() * 6.28, va: (Math.random() - .5) * 0.3, c: cols[Math.floor(Math.random() * cols.length)], round: Math.random() < 0.35,
+    }));
+    const t0 = performance.now();
+    (function frame(t) {
+      const k = (t - t0) / 1000; g.clearRect(0, 0, cv.width, cv.height);
+      for (const p of P) {
+        p.vy += 0.38 * dpr; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        g.save(); g.globalAlpha = Math.max(0, 1 - Math.max(0, k - 1.6) / 0.8); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = p.c;
+        if (p.round) { g.beginPath(); g.arc(0, 0, p.r * 0.6, 0, 6.28); g.fill(); } else g.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+        g.restore();
+      }
+      if (k < 2.4) requestAnimationFrame(frame); else cv.remove();
+    })(t0);
+  }
+  window.fsCelebrate = celebrate;
+  // 2) calm focus: everything but the time fades away after a few still seconds while the timer runs
+  let calmT = null;
+  function wake() {
+    document.body.classList.remove("calm-idle");
+    clearTimeout(calmT);
+    calmT = setTimeout(() => {
+      const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open") || document.activeElement?.matches?.("input, textarea, select");
+      if (settings.calm && document.body.dataset.view === "focus" && (timer.running || sw.running) && !busy) document.body.classList.add("calm-idle");
+    }, 4000);
+  }
+  ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
+  wake();
+  // 6) ambient screensaver: the clock (and the song) slowly drift around the screen
+  let driftRaf = null;
+  function driftLoop(t) {
+    driftRaf = null;
+    const el = $("#ambClock");
+    const on = settings.drift && document.body.dataset.view === "ambient";
+    el.classList.toggle("on", !!on);
+    if (!on) return;
+    const now = new Date(), hh = now.getHours(), mm = pad(now.getMinutes());
+    $("#ambTime").textContent = settings.h24 ? `${pad(hh)}:${mm}` : `${hh % 12 || 12}:${mm}`;
+    const playing = !$("#player").classList.contains("hidden") && $("#player").classList.contains("is-playing");
+    $("#ambSong").textContent = playing ? "♪ " + $("#playerTitle").textContent : "";
+    const r = el.getBoundingClientRect(), W = innerWidth - r.width - 60, H = innerHeight - r.height - 140;
+    const s1 = t / 1000;
+    const x = 30 + W * (0.5 + 0.5 * Math.sin(s1 * 0.031) * Math.cos(s1 * 0.017 + 1));
+    const y = 60 + H * (0.5 + 0.5 * Math.sin(s1 * 0.023 + 2) * Math.cos(s1 * 0.011));
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    driftRaf = requestAnimationFrame(driftLoop);
+  }
+  const startDrift = () => { if (!driftRaf) driftRaf = requestAnimationFrame(driftLoop); };
+  lookReady = true;
+  applyNight(); if (!document.body.classList.contains("night")) updateSceneColors(); startDrift();
+
   // accent colour for selected buttons
   const accents = {
     white:  ["#ffffff", "#111111", "rgba(255,255,255,.35)"],
@@ -3277,7 +3413,8 @@
     amber:  ["#ffb340", "#2a1600", "rgba(255,179,64,.5)"],
     rose:   ["#ff375f", "#ffffff", "rgba(255,55,95,.5)"],
   };
-  function applyAccent() {
+  function applyAccent(force) {
+    if (!force && (settings.sceneColors || document.body.classList.contains("night"))) { $$("#swatches button").forEach((b) => b.classList.toggle("active", b.dataset.accent === settings.accent)); updateSceneColors(); return; }
     const [ui, on, glow] = accents[settings.accent] || accents.white;
     const r = document.documentElement.style;
     r.setProperty("--ui", ui); r.setProperty("--on-ui", on); r.setProperty("--ui-glow", glow);
@@ -3294,6 +3431,11 @@
   bind("#setInterval", "interval", "num");
   bind("#set24h", "h24", "check");
   bind("#setQuote", "showQuote", "check");
+  bind("#setSceneColors", "sceneColors", "check");
+  bind("#setCalm", "calm", "check");
+  bind("#setConfetti", "confetti", "check");
+  bind("#setDrift", "drift", "check");
+  bind("#setNight", "night");
   bind("#setQuoteEvery", "quoteEvery");
   bind("#setNotify", "notify", "check");
 
@@ -3321,7 +3463,7 @@
   $("#cfgAuto").addEventListener("change", (e) => { settings.modeCfg[cfgMode].auto = e.target.checked; saveSettings(); });
   $("#alarmVol").value = settings.alarmVol;
   $("#alarmVol").addEventListener("change", (e) => { settings.alarmVol = +e.target.value; saveSettings(); playSound(settings.modeCfg[cfgMode].sound); });
-  $("#modeSettingsBtn").addEventListener("click", () => {
+  $("#modeSettingsBtn")?.addEventListener("click", () => {
     cfgMode = timer.mode; openPanel("settingsPanel");
     setTimeout(() => { renderModeCfg(); $("#timerSettings").scrollIntoView({ behavior: "smooth" }); }, 200);
   });
@@ -3521,6 +3663,7 @@
     placeThumbs();
     updateIsland();
     if (v === "ambient") { updateSceneName(); renderSide(); }
+    if (typeof startDrift === "function") { startDrift(); wake(); }
   }
   $$(".view-btn").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   $("#island").addEventListener("click", () => setView("focus"));

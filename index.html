@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261206-3" rel="stylesheet"/>
+<link href="style.css?v=20261206-6" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -19,6 +19,7 @@
 <div class="bg-overlay"></div>
 <div class="vignette"></div>
 <!-- Top -->
+<div aria-hidden="true" class="night-veil"></div><div aria-hidden="true" class="amb-clock" id="ambClock"><b id="ambTime">--:--</b><small id="ambSong"></small></div>
 <header class="topbar">
 <div class="brand-wrap" id="brandWrap">
 <button aria-expanded="false" aria-haspopup="menu" aria-label="focuspace menu" class="brand" id="brandBtn" type="button"><span class="b-focu">focu</span><span class="b-s">s</span><span class="b-pace">pace</span><svg aria-hidden="true" class="brand-chev" viewbox="0 0 24 24"><path d="M7 10l5 5 5-5"></path></svg></button>
@@ -66,27 +67,20 @@
 <div class="time" id="time">25:00</div>
 <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
 </div>
-<div class="session-dots" id="sessionDots" title="Focus sessions until your long break. Hold ↺ to reset"></div>
+<div class="session-dots" id="sessionDots" title="Focus sessions until your long break. Hold ↺ to reset"></div><div class="session-info" id="sessionInfo">Session 1</div>
 <div class="timer-controls">
 <button aria-label="Reset" class="round" id="resetBtn" title="Reset (R). Hold to reset sessions too"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 107.5-7.5H8.5M8.5 4.5L11 2M8.5 4.5L11 7"></path></svg></button>
 <button class="btn primary" id="startBtn"><svg aria-hidden="true" class="ic i-play" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg><svg aria-hidden="true" class="ic i-pause" viewbox="0 0 24 24"><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="6.5" y="5"></rect><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="13.9" y="5"></rect></svg><span class="lbl">Start</span></button>
 <button aria-label="Skip" class="round" id="skipBtn" title="Skip"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"></path></svg></button>
-
 </div>
 <div class="quick-add">
 <button data-add="1">+1 min</button><button data-add="5">+5 min</button><button data-add="10">+10 min</button>
 </div>
-<div class="session-meta">
-<div class="task-pick" id="taskPick">
+<div class="task-card" id="taskCard"><div class="tc-row"><div class="task-pick" id="taskPick">
 <button aria-label="Mark this task done" class="tp-check" id="tpDone" title="Mark this task done" type="button"></button>
 <input autocomplete="off" id="workingOn" maxlength="120" placeholder="Pick a task, or type a new one" type="text"/>
 <div class="tp-menu glass hidden" id="tpMenu"></div>
-</div>
-<button aria-label="Settings for this mode" class="round sm" id="modeSettingsBtn" title="Settings for this mode"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><circle cx="12" cy="13" r="7.5"></circle><path d="M12 9v4l2.5 2M9.5 2.8h5"></path></svg></button>
-</div>
-<div class="focus-goal hidden" id="focusGoal"></div>
-<div class="session-info" id="sessionInfo">Session 1</div>
-
+</div><b class="tc-amount" id="tcAmount"></b></div><div class="fg-row hidden" id="focusGoal"></div></div>
 </div><div aria-label="Stopwatch" class="fp-page fp-sw">
 <div class="sw-title">Stopwatch</div>
 <div class="time sw-time" id="swTime">00:00</div>
@@ -102,9 +96,10 @@
 <div class="sw-info" id="swInfo">Runs on its own, even while your focus timer is going.</div>
 <ol class="marks" id="swMarks"></ol>
 </div>
-<div class="fp-nav"><button aria-label="Timer" class="fp-dot active" data-p="0"></button><button aria-label="Stopwatch" class="fp-dot" data-p="1"></button><button class="sw-chip hidden" id="swChip" title="Stopwatch"></button></div></section>
+<div class="fp-nav"><button aria-label="Timer" class="fp-dot active" data-p="0"></button><button aria-label="Stopwatch" class="fp-dot" data-p="1"></button></div></section>
 <!-- AMBIENT -->
 <section aria-label="Ambient" class="view view-ambient">
+
 <div class="scene-switch glass">
 <button aria-label="Previous scene" class="round sm" id="scenePrev"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg></button>
 <div class="scene-name"><small>Scene</small><b id="sceneName">—</b></div>
@@ -177,8 +172,8 @@
 <button aria-label="Home" class="view-btn" data-tip="Home" data-view="home" title="Home (2)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5V19a1 1 0 01-1 1h-4.5v-5.5h-5V20H5a1 1 0 01-1-1z"></path></svg></button>
 <button aria-label="Focus" class="view-btn" data-tip="Focus" data-view="focus" title="Focus (3)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><circle cx="12" cy="13" r="7.5"></circle><path d="M12 9v4l2.5 2M9.5 2.8h5"></path></svg></button>
 </div>
-<button aria-label="Backgrounds" class="cbtn" data-panel="themesPanel" data-tip="Backgrounds" title="Backgrounds (B)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><rect height="15" rx="3" width="17" x="3.5" y="4.5"></rect><path d="M3.5 16l5-5 4 4 2.5-2.5 5.5 5"></path><circle cx="15.5" cy="9" r="1.5"></circle></svg></button>
-<button aria-label="Settings" class="cbtn" data-panel="settingsPanel" data-tip="Settings" title="Settings"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"></path></svg></button>
+<button aria-label="Backgrounds" class="cbtn in-menu" data-panel="themesPanel" data-tip="Backgrounds" title="Backgrounds (B)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><rect height="15" rx="3" width="17" x="3.5" y="4.5"></rect><path d="M3.5 16l5-5 4 4 2.5-2.5 5.5 5"></path><circle cx="15.5" cy="9" r="1.5"></circle></svg></button>
+<button aria-label="Settings" class="cbtn in-menu" data-panel="settingsPanel" data-tip="Settings" title="Settings"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"></path></svg></button>
 <button aria-label="Fullscreen" class="cbtn" data-tip="Fullscreen" id="fullscreenBtn" title="Fullscreen (F)"><svg aria-hidden="true" class="ic enter" viewbox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg><svg aria-hidden="true" class="ic exit" viewbox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"></path></svg></button>
 </nav>
 <aside class="panel glass left" id="notesPanel">
@@ -332,6 +327,11 @@
 <section class="set-sec">
 <h4>Appearance</h4>
 <div class="field">Accent<div class="swatches" id="swatches"></div></div>
+<label class="check"><input id="setSceneColors" type="checkbox"/> Colours from the background</label>
+<label class="check"><input id="setCalm" type="checkbox"/> Fade everything but the time while focusing</label>
+<label class="check"><input id="setConfetti" type="checkbox"/> Celebrate finished sessions &amp; tasks</label>
+<label class="check"><input id="setDrift" type="checkbox"/> Ambient screensaver (drifting clock)</label>
+<label class="field">Night mode <select id="setNight"><option value="off">Off</option><option value="on">On</option><option value="auto">Automatic (8 PM – 6 AM)</option></select></label>
 <div class="field">Timer style<div class="style-grid" id="styleGrid"></div></div>
 <div class="field">Clock size<div class="size-grid" id="sizeGrid"></div></div>
 <div class="field">Clock &amp; timer font<div class="font-grid" id="fontGrid"></div></div>
@@ -398,11 +398,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261206-3"></script>
-<script src="firebase-config.js?v=20261206-3"></script>
-<script src="scenes.js?v=20261206-3"></script>
-<script src="app.js?v=20261206-3"></script>
-<script src="rooms.js?v=20261206-3" type="module"></script>
+<script src="icons.js?v=20261206-6"></script>
+<script src="firebase-config.js?v=20261206-6"></script>
+<script src="scenes.js?v=20261206-6"></script>
+<script src="app.js?v=20261206-6"></script>
+<script src="rooms.js?v=20261206-6" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>
