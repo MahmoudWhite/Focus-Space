@@ -31,7 +31,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30,
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, ytShuffle: false, recStyle: "marble", recSpeed: 14, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -1537,6 +1537,12 @@
           .catch(() => null));
     Promise.all([loadYtApi(), firstVideo, idsPromise]).then(([, vid, ids]) => {
       if (ids?.length) e = { ...e, ids, index: Math.min(e.index || 0, ids.length - 1) };
+      // shuffle: random order, but a song you picked from the list still plays first
+      if (settings.ytShuffle && e.ids?.length > 1) {
+        const first = (e.index || 0) > 0 ? e.ids[e.index] : null, rest = e.ids.filter((x, k) => !(first && k === e.index));
+        for (let k = rest.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [rest[k], rest[r]] = [rest[r], rest[k]]; }
+        e = { ...e, ids: first ? [first, ...rest] : rest, index: 0, vid: undefined };
+      }
       e = { ...e, vid: e.ids ? e.ids[e.index || 0] : (vid || e.vid) };
       try { ytPlayer?.destroy?.(); } catch {}
       const vars = { autoplay: autoplay ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin };
@@ -1554,6 +1560,11 @@
             $("#player").classList.toggle("is-playing", ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.BUFFERING);
             if (ev.data === YT.PlayerState.PLAYING) {
               ytSkips = 0;
+              // a playlist YouTube loaded itself: turn on its shuffle and jump to a random song, once
+              if (settings.ytShuffle && !e.ids && !e._shuf) {
+                e._shuf = true;
+                try { const n = ytPlayer.getPlaylist?.()?.length || 0; if (n > 1) { ytPlayer.setShuffle(true); ytPlayer.playVideoAt(Math.floor(Math.random() * n)); } } catch {}
+              }
               const d = ytPlayer.getVideoData?.() || {};
               if (d.title) { $("#playerTitle").textContent = d.title; $("#pwTabTitle").textContent = d.title; }
               if (d.video_id) setArt(`https://i.ytimg.com/vi/${d.video_id}/mqdefault.jpg`);
@@ -3515,6 +3526,7 @@
     $("#cmTitle").textContent = $("#playerTitle")?.textContent || "";
     $("#cmSub").textContent = $("#pbSub")?.textContent || "";
     const art = $("#pbArt")?.style.backgroundImage || "";
+    cm.style.setProperty("--art", art && art !== "none" ? art : "none");
     if (cm.dataset.art !== art) { cm.dataset.art = art; musicColors(art).then((c) => c.forEach((v, i) => cm.style.setProperty(`--m${i + 1}`, v))); }
   }
   // the music's colours, from its cover art (or the accent colour when the art can't be read)
@@ -3623,6 +3635,29 @@
   bind("#setSceneColors", "sceneColors", "check");
   bind("#setCalm", "calm", "check");
   bind("#setCalmKeep", "calmKeep");
+  // the record: style + how fast it turns (seconds per turn)
+  function applyRecord() {
+    const cm = $("#calmMusic"); if (cm) cm.dataset.rec = settings.recStyle || "marble";
+    const sp = +settings.recSpeed || 14;
+    document.documentElement.style.setProperty("--rec-spin", sp + "s");
+    const v = $("#recSpeedVal"); if (v) v.textContent = sp <= 7 ? "fast" : sp >= 28 ? "very slow" : sp >= 18 ? "slow" : "normal";
+    $$("#recStyles button").forEach((b) => b.classList.toggle("active", b.dataset.r === (settings.recStyle || "marble")));
+  }
+  $("#recStyles")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-r]"); if (!b) return; settings.recStyle = b.dataset.r; saveSettings(); applyRecord(); });
+  (() => { const r = $("#recSpeed"); if (!r) return; r.value = 44 - (+settings.recSpeed || 14);  // right = faster
+    r.addEventListener("input", () => { settings.recSpeed = 44 - +r.value; applyRecord(); });
+    r.addEventListener("change", () => saveSettings()); })();
+  applyRecord();
+  // shuffle YouTube playlists (also flips it on the song that's playing now)
+  (() => {
+    const el = $("#ytShuffle"); if (!el) return;
+    el.checked = !!settings.ytShuffle;
+    el.addEventListener("change", () => {
+      settings.ytShuffle = el.checked; saveSettings();
+      try { if (ytPlayer?.getPlaylist?.()?.length > 1) { ytPlayer.setShuffle(el.checked); if (el.checked) ytPlayer.nextVideo?.(); } } catch {}
+      toast(el.checked ? "Shuffle on" : "Shuffle off");
+    });
+  })();
   // glass: dark / light, how blurry, how tinted (live while dragging)
   function applyGlass() {
     const r = document.documentElement.style, light = settings.glassTone === "light";
