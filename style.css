@@ -2609,3 +2609,9 @@ body[data-view="ambient"] .calm-music .cm-rec { box-shadow: 0 6px 22px -4px rgba
 /* Ambient: the song sits at the bottom left */
 body[data-view="ambient"] .calm-music { top: auto !important; bottom: 5vh !important; left: 4vw !important; translate: 0 0 !important; padding-left: 0 !important; transform: translateY(14px) scale(.96); }
 body[data-view="ambient"].calm-idle.calm-music-on .calm-music { transform: none; }
+/* Home: the song floats with no pill behind it */
+body[data-view="home"] .calm-music { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body[data-view="home"] .calm-music .cm-text b { text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+body[data-view="home"] .calm-music .cm-text small { text-shadow: 0 1px 10px rgba(0,0,0,.55); }
+/* Ambient: when the music bar is showing, the scene switch moves up above it (both stay visible) */
+body[data-view="ambient"]:has(#player:not(.hidden)) .view-ambient { bottom: calc(var(--pl-h, 64px) + 40px) !important; transition: bottom .5s var(--ease); }
