@@ -2050,5 +2050,8 @@ body.no-blur .msg .bubble, body.no-blur .tbubble { -webkit-backdrop-filter: none
 .view-home .greeting { margin: 0 0 clamp(10px, 1.6vh, 18px); line-height: 1.1; padding-left: 0.02em; }
 .view-home .clock { margin-top: 0 !important; line-height: .78 !important; padding-top: .04em;
   /* negative letter-spacing leaves extra room after the last digit — shift back by half so the digits sit in the middle */
-  translate: calc(var(--tls, -0.055em) / 2) 0; }
+}
 .greeting b { font-weight: 700; opacity: 1; }
+
+.view-home .clock { line-height: 1 !important; padding: 0 !important; translate: var(--cx, 0) 0; margin-top: var(--cmt, 0) !important; margin-bottom: var(--cmb, 0) !important; }
+.view-home .greeting { margin-bottom: 0 !important; }

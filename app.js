@@ -54,6 +54,53 @@
   const saveSettings = () => store.set("settings", settings);
 
   // ---------- clock & greeting ----------
+  // Fonts draw their digits differently (italic ones lean past their box, tall ones poke above it),
+  // so measure the real ink and centre that, with a steady gap under the greeting.
+  const fitCv = document.createElement("canvas");
+  function fitClock() {
+    const el = document.getElementById("clock"); if (!el || !el.textContent || !el.offsetWidth) return;
+    const cs = getComputedStyle(el), size = parseFloat(cs.fontSize) || 100, text = el.textContent;
+    // italic/oblique fonts here are slanted by the browser: work out how much it leans
+    let k = 0;
+    const ob = /oblique\s+(-?[\d.]+)deg/.exec(cs.fontStyle);
+    if (ob) k = Math.tan((+ob[1] * Math.PI) / 180); else if (/oblique|italic/.test(cs.fontStyle)) k = 0.25;
+    const st = parseFloat(cs.fontStretch) || 100;
+    const setFont = (ctx) => {
+      ctx.font = `normal ${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      try { ctx.fontStretch = st >= 125 ? "expanded" : st >= 112 ? "semi-expanded" : st <= 75 ? "condensed" : "normal"; } catch {}
+      try { ctx.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing; } catch {}
+    };
+    let ctx = fitCv.getContext("2d", { willReadFrequently: true });
+    setFont(ctx);
+    const m = ctx.measureText(text);
+    const pad = Math.ceil(size * 0.6), base = Math.round(size * 1.2);
+    fitCv.width = Math.ceil(m.width + pad * 2); fitCv.height = Math.ceil(size * 1.7);
+    setFont(ctx); ctx.fillStyle = "#000"; ctx.fillText(text, pad, base);
+    const { data } = ctx.getImageData(0, 0, fitCv.width, fitCv.height), W = fitCv.width;
+    let L = Infinity, R = -Infinity, T = Infinity, B = -Infinity;
+    for (let y = 0; y < fitCv.height; y++) {
+      let a = -1, b = -1;
+      for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 60) { if (a < 0) a = x; b = x; }
+      if (a < 0) continue;
+      const lean = k * (base - y);
+      L = Math.min(L, a + lean); R = Math.max(R, b + 1 + lean); T = Math.min(T, y); B = Math.max(B, y + 1);
+    }
+    if (!isFinite(L)) return;
+    const inkL = L - pad, inkR = R - pad, ascent = base - T, descent = B - base; // (ascent used below)
+    // slanted digits look further right than they measure (their tops lean toward the greeting) — nudge them back for the eye
+    const shift = m.width / 2 - (inkL + inkR) / 2 - k * ascent * 0.25;
+    const fA = m.fontBoundingBoxAscent || ascent, fD = m.fontBoundingBoxDescent || 0;
+    const baseline = (size - (fA + fD)) / 2 + fA;      // line-height: 1
+    const inkTop = baseline - ascent, inkBottom = baseline + descent;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--csize")) || 1;
+    const g = document.getElementById("greeting"), gap = (g ? parseFloat(getComputedStyle(g).fontSize) * 1.5 : 44) / zoom;
+    el.style.setProperty("--cx", `${shift.toFixed(1)}px`);
+    el.style.setProperty("--cmt", `${(gap - inkTop).toFixed(1)}px`);
+    el.style.setProperty("--cmb", `${(inkBottom - size).toFixed(1)}px`);
+  }
+  addEventListener("resize", () => requestAnimationFrame(fitClock));
+  document.fonts?.addEventListener?.("loadingdone", () => fitClock());
+  document.fonts?.ready.then(() => fitClock());
   function updateClock() {
     const now = new Date();
     let h = now.getHours();
@@ -61,7 +108,7 @@
     let text;
     if (settings.h24) text = `${pad(h)}:${m}`;
     else { const h12 = h % 12 || 12; text = `${h12}:${m}`; }
-    $("#clock").textContent = text;
+    const ce = $("#clock"); if (ce.textContent !== text) { ce.textContent = text; fitClock(); }
 
     const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night";
     const g = $("#greeting"); g.textContent = settings.name ? `${part}, ` : `${part}.`;
@@ -3496,6 +3543,7 @@
     r.setProperty("--tfont", f.css); r.setProperty("--tweight", f.weight);
     r.setProperty("--tstyle", f.style || "normal"); r.setProperty("--tstretch", f.stretch || "100%"); r.setProperty("--tls", f.ls || "-0.055em");
     setTimeout(() => placeThumbs(), 300);
+    fitClock(); setTimeout(fitClock, 400); setTimeout(fitClock, 1500);
   }
   let allFontsLoaded = false;
   function renderFontGrid() {
@@ -3537,7 +3585,7 @@
 
   // --- clock size ---
   const clockSizes = { small: { name: "Small", z: 0.62 }, regular: { name: "Regular", z: 1 }, huge: { name: "Huge", z: 1.32 } };
-  function applyClockSize() { document.documentElement.style.setProperty("--csize", (clockSizes[settings.clockSize] || clockSizes.regular).z); }
+  function applyClockSize() { document.documentElement.style.setProperty("--csize", (clockSizes[settings.clockSize] || clockSizes.regular).z); fitClock(); }
   function renderSizeGrid() {
     const now = new Date(), t = settings.h24 ? `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}` : `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}`;
     $("#sizeGrid").innerHTML = Object.entries(clockSizes).map(([k, z]) =>
