@@ -26,6 +26,8 @@ const typingSeen = new Map();   // uid → { name, t } of people typing (t = whe
 let lastTypingWrite = 0;
 const chatNodes = new Map();    // message id → { el, sig } so the list updates without redrawing
 let chatNodesList = null;
+let replyTo = null;               // { id, name, text } – the message you're answering (always the thread's first message)
+let threadId = null;              // the thread that's open, if any
 const videoUrls = new Map();    // message id → object URL of an assembled video
 let members = [];
 let pendingCode = null;
@@ -141,7 +143,7 @@ async function join(code, { quiet = false } = {}) {
     if (room) await leave({ silent: true });
     room = { code, ref: roomRef(code), data: snap.data() };
     store.set("roomCode", code);
-    tab = "chat"; messages = []; members = []; lastTimerSeq = null; typingSeen.clear(); chatNodes.clear(); chatNodesList = null;
+    replyTo = null; threadId = null; tab = "chat"; messages = []; members = []; lastTimerSeq = null; typingSeen.clear(); chatNodes.clear(); chatNodesList = null;
     await F.setDoc(memberRef(code, user.uid), { uid: user.uid, name: myName(), photo: user.photoURL || "", joinedAt: F.serverTimestamp(), lastSeen: F.serverTimestamp(), ...profileData() });
     if (!quiet) F.addDoc(msgCol(code), { type: "system", uid: user.uid, text: `${firstName(myName())} joined`, at: F.serverTimestamp() }).catch(() => {});
     subscribe();
@@ -305,6 +307,8 @@ function sendMessage(text, att) {
   stopTyping();
   const data = { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text, at: fb.F.serverTimestamp() };
   if (att) data.att = att;
+  if (replyTo) data.rt = replyTo;
+  clearReply();
   return fb.F.addDoc(msgCol(room.code), data).catch((e) => fail(e, "Message not sent"));
 }
 const typingRef = () => fb.F.doc(fb.db, "rooms", room.code, "typing", user.uid);
@@ -363,7 +367,8 @@ async function sendFile(file) {
         toast(`Sending video… ${Math.round((i / n) * 100)}%`);
         await F.setDoc(F.doc(ref, "chunks", String(i).padStart(3, "0")), { d: all.slice(i * CH, (i + 1) * CH) });
       }
-      await F.setDoc(ref, { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text: "", at: F.serverTimestamp(), att: { kind: "video", chunks: n, size: file.size } });
+      await F.setDoc(ref, { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text: "", at: F.serverTimestamp(), att: { kind: "video", chunks: n, size: file.size }, ...(replyTo ? { rt: replyTo } : {}) });
+      clearReply();
       toast("Video sent");
     } else toast("You can send photos and videos");
   } catch (e) { fail(e, "Couldn't send that"); }
@@ -494,12 +499,16 @@ function renderRoom() {
   renderRoomHeader();
   if (tab === "chat") {
     $("#rPane").innerHTML = `<div class="chat-list" id="chatList"></div>
-      <div class="chat-typing" id="chatTyping"><span class="tdots"><i></i><i></i><i></i></span><span class="tw"></span></div>
+      <div class="chat-thread" id="chatThread" hidden><div class="ct-head"><span>Thread</span><button type="button" class="ct-x" id="ctClose" aria-label="Close thread">Done</button></div><div class="ct-list" id="ctList"></div></div>
+      <div class="chat-typing" id="chatTyping"><span class="tbubble"><i class="bfill"></i><span class="tdots"><i></i><i></i><i></i></span></span><span class="tw"></span></div>
+      <div class="reply-bar" id="replyBar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg><div><b></b><span></span></div><button type="button" id="replyX" aria-label="Cancel reply">×</button></div>
       <form class="chat-form" id="chatForm">
-        <button type="button" class="chat-attach" id="chatAttach" aria-label="Send a photo or video" title="Photo or video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="chat-attach" id="chatAttach" aria-label="Send a photo or video" title="Photo or video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
         <input type="file" id="chatFile" accept="image/*,video/*" hidden />
-        <input id="chatInput" type="text" maxlength="500" placeholder="Message ${esc(room.data.name)}…" autocomplete="off" />
-        <button class="chat-send" id="chatSend" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.2 19.4 5.1c.6-.3 1.3.3 1 1l-7 14.9c-.3.7-1.3.6-1.5-.1l-1.6-5.6a1 1 0 0 0-.6-.6l-5.1-1.6c-.7-.2-.8-1.1-.1-1.4z"/></svg></button>
+        <div class="chat-field">
+          <input id="chatInput" type="text" maxlength="500" placeholder="Message" autocomplete="off" />
+        </div>
+        <button class="chat-send" id="chatSend" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6V10l12.6 2-12.6 2z"/></svg></button>
       </form>`;
     const inp = $("#chatInput"), send = $("#chatSend");
     inp.oninput = () => { send.disabled = !inp.value.trim(); onTyping(inp.value); };
@@ -512,7 +521,11 @@ function renderRoom() {
     };
     $("#chatAttach").onclick = () => $("#chatFile").click();
     $("#chatFile").onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendFile(f); };
+    inp.onkeydown = (e) => { if (e.key === "Escape" && replyTo) { e.stopPropagation(); if (threadId) closeThread(); else clearReply(); } };
+    $("#replyX").onclick = () => { if (threadId) closeThread(); else clearReply(); };
+    $("#ctClose").onclick = closeThread;
     renderChat(true); renderTyping();
+    if (threadId) openThread(threadId);
   } else if (tab === "people") renderPeople();
   else renderRoomTab();
 }
@@ -542,13 +555,23 @@ function attHTML(m) {
   if (a.kind === "video") return `<div class="att-video" data-vid="${esc(m.id)}" data-n="${+a.chunks || 0}">Loading video…</div>`;
   return "";
 }
-function msgHTML(m, mine, grouped) {
+const snippet = (m) => (m.text || (m.att ? (m.att.kind === "video" ? "🎬 Video" : "📷 Photo") : "")).slice(0, 90);
+function msgHTML(m, mine, grouped, replies, inThread) {
   if (m.type === "system") return `<div class="msg-sys">${esc(m.text)}</div>`;
+  const rt = m.rt && !inThread ? `<button type="button" class="rquote" data-thread="${esc(m.rt.id)}"><b>${esc(firstName(m.rt.name || ""))}</b> ${esc(m.rt.text || "")}</button>` : "";
+  const more = replies && !inThread ? `<button type="button" class="rcount" data-thread="${esc(m.id)}">${replies} ${replies === 1 ? "Reply" : "Replies"}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>` : "";
+  const rbtn = `<button type="button" class="rbtn" data-reply="${esc(m.id)}" aria-label="Reply" title="Reply"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg></button>`;
   const tick = mine ? `<b class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></b>` : "";
   return `<div class="msg ${mine ? "me" : ""} ${grouped ? "grouped" : ""} ${m.att ? "has-att" : ""}">
-      ${mine || grouped ? "" : avatar(m.photo, m.name)}
-      <div class="bubble-wrap">${grouped || mine ? "" : `<small class="who">${esc(firstName(m.name))}</small>`}
-        <div class="bubble">${attHTML(m)}${m.text ? `<span class="txt">${linkify(m.text)}</span>` : ""}</div><span class="meta"><time></time>${tick}</span></div></div>`;
+      ${mine ? "" : avatar(m.photo, m.name)}
+      <div class="bubble-wrap">${(grouped && !rt) || mine ? "" : `<small class="who">${esc(firstName(m.name))}</small>`}${rt}
+        <div class="bubble"><i class="bfill"></i>${attHTML(m)}${m.text ? `<span class="txt">${linkify(m.text)}</span>` : ""}${tick}${rbtn}<span class="meta"><time></time></span></div>${more}</div></div>`;
+}
+function sepLabel(t) {
+  const d = new Date(t), now = new Date(), day = 86400000;
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const when = t >= midnight ? "Today" : t >= midnight - day ? "Yesterday" : t >= midnight - 6 * day ? d.toLocaleDateString([], { weekday: "long" }) : d.toLocaleDateString([], { month: "short", day: "numeric" });
+  return `${when} ${timeOf(t)}`;
 }
 function renderChat(force) {
   const list = $("#chatList"); if (!list) return;
@@ -559,14 +582,15 @@ function renderChat(force) {
   let lastUid = null, lastT = 0, prev = null;
   const keep = new Set();
   const label = (m) => timeOf(ms(m.at));
+  const counts = replyCounts();
   messages.forEach((m, i) => {
     const t = ms(m.at), mine = m.uid === user.uid;
     const grouped = m.type !== "system" && m.uid === lastUid && t - lastT < 5 * 60000;
     lastUid = m.type === "system" ? null : m.uid; lastT = t;
-    const sig = `${m.type}|${mine}|${grouped}|${m.text}|${m.att ? m.att.kind + (m.att.data ? m.att.data.length : m.att.chunks) : ""}|${m.name}`;
+    const sig = `${m.type}|${mine}|${grouped}|${counts.get(m.id) || 0}|${m.rt ? m.rt.id : ""}|${m.text}|${m.att ? m.att.kind + (m.att.data ? m.att.data.length : m.att.chunks) : ""}|${m.name}`;
     let n = chatNodes.get(m.id);
     if (!n || n.sig !== sig) {
-      const tmp = document.createElement("div"); tmp.innerHTML = msgHTML(m, mine, grouped);
+      const tmp = document.createElement("div"); tmp.innerHTML = msgHTML(m, mine, grouped, counts.get(m.id) || 0);
       const el = tmp.firstElementChild; el.dataset.id = m.id;
       if (!force && !n) el.classList.add("enter");
       if (n) n.el.replaceWith(el);
@@ -579,6 +603,13 @@ function renderChat(force) {
     const nx = messages[i + 1];
     const sameRun = nx && nx.type !== "system" && m.type !== "system" && nx.uid === m.uid && label(nx) === label(m);
     n.el.classList.toggle("show-time", !sameRun || !!m.pending);
+    // like iMessage: a centred time above a message that comes 10+ minutes after the previous one
+    const pv = messages[i - 1];
+    const gap = !pv || ms(m.at) - ms(pv.at) >= 10 * 60000;
+    n.el.classList.toggle("sep", gap && m.type !== "system");
+    if (gap) n.el.dataset.sep = sepLabel(ms(m.at)); else delete n.el.dataset.sep;
+    const sameSender = nx && nx.type !== "system" && m.type !== "system" && nx.uid === m.uid && ms(nx.at) - ms(m.at) < 5 * 60000;
+    n.el.classList.toggle("tail", !sameSender);
     const want = prev ? prev.nextSibling : list.firstChild;
     if (n.el !== want) list.insertBefore(n.el, want);
     prev = n.el; keep.add(m.id);
@@ -586,7 +617,62 @@ function renderChat(force) {
   for (const [id, n] of chatNodes) if (!keep.has(id)) { n.el.remove(); chatNodes.delete(id); }
   if (nearBottom) list.scrollTop = list.scrollHeight;
   if (panelOpen() && tab === "chat") markRead();
+  if (threadId) renderThread();
 }
+function replyCounts() {
+  const c = new Map();
+  for (const m of messages) if (m.rt && m.rt.id) c.set(m.rt.id, (c.get(m.rt.id) || 0) + 1);
+  return c;
+}
+/* ---- replies ---- */
+function startReply(id) {
+  const m = messages.find((x) => x.id === id); if (!m || m.type === "system") return;
+  const root = m.rt && m.rt.id ? (messages.find((x) => x.id === m.rt.id) || { id: m.rt.id, name: m.rt.name, text: m.rt.text }) : m;
+  replyTo = { id: root.id, name: root.name || "", text: root.rt ? root.rt.text : snippet(root) };
+  const bar = $("#replyBar"); if (!bar) return;
+  $("b", bar).textContent = threadId ? "Reply in thread" : `Replying to ${firstName(root.name || "")}`;
+  $("span", bar).textContent = replyTo.text;
+  bar.hidden = false; bar.classList.remove("in"); void bar.offsetWidth; bar.classList.add("in");
+  $("#chatInput")?.focus();
+}
+function clearReply() {
+  if (threadId) return; // inside a thread every message is a reply
+  replyTo = null; const bar = $("#replyBar"); if (bar) bar.hidden = true;
+}
+function openThread(id) {
+  threadId = id;
+  const sheet = $("#chatThread"); if (!sheet) return;
+  sheet.hidden = false; sheet.classList.remove("in"); void sheet.offsetWidth; sheet.classList.add("in");
+  renderThread(); startReply(id);
+}
+function closeThread() {
+  threadId = null; const sheet = $("#chatThread"); if (sheet) sheet.hidden = true;
+  clearReply();
+}
+function renderThread() {
+  const list = $("#ctList"); if (!list || !threadId) return;
+  const root = messages.find((m) => m.id === threadId);
+  const items = messages.filter((m) => m.id === threadId || (m.rt && m.rt.id === threadId));
+  const near = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  list.innerHTML = (root ? "" : `<div class="msg-sys">The first message is too old to show</div>`) + items.map((m, i) => {
+    const nx = items[i + 1], mine = m.uid === user.uid;
+    const tail = !(nx && nx.uid === m.uid);
+    const grouped = i > 0 && items[i - 1].uid === m.uid;
+    return msgHTML(m, mine, grouped, 0, true).replace('<div class="msg ', `<div data-id="${esc(m.id)}" class="msg show-time ${tail ? "tail" : ""} ${i === 0 ? "root" : ""} `);
+  }).join("");
+  list.querySelectorAll("time").forEach((t, i) => { t.textContent = timeOf(ms(items[i]?.at)); });
+  list.querySelectorAll(".att-video").forEach((v) => loadVideo(v.dataset.vid, +v.dataset.n, v));
+  if (near) list.scrollTop = list.scrollHeight;
+}
+document.addEventListener("click", (e) => {
+  const r = e.target.closest?.("#rPane .rbtn"); if (r) { startReply(r.dataset.reply); return; }
+  const t = e.target.closest?.("#rPane [data-thread]"); if (t) { openThread(t.dataset.thread); return; }
+});
+// double-click a bubble to reply, like double-tapping in iMessage
+document.addEventListener("dblclick", (e) => {
+  const b = e.target.closest?.("#rPane .bubble"); if (!b) return;
+  const id = b.closest(".msg")?.dataset.id; if (id) { e.preventDefault(); window.getSelection()?.removeAllRanges(); startReply(id); }
+});
 // tap a photo to see it big
 document.addEventListener("click", (e) => {
   const img = e.target.closest?.("#chatList img[data-zoom]");

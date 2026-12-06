@@ -1814,3 +1814,213 @@ body.night .amb-clock b { background: linear-gradient(180deg, #ffe3bf 30%, #ffb3
   50% { filter: drop-shadow(0 6px 34px rgba(0,0,0,.22)) drop-shadow(0 0 28px rgba(255,255,255,.28)); }
 }
 body.timer-running .fp-timer .time { animation: breathe 4.5s ease-in-out infinite !important; }
+
+/* chat: tick back inside the bubble, smaller time underneath */
+.bubble .tick { display: inline-flex; align-items: center; vertical-align: -2px; margin-left: 6px; opacity: .65; }
+.bubble .tick svg { width: 13px; height: 13px; }
+.msg.has-att .bubble .tick { position: absolute; right: 9px; bottom: 9px; margin: 0; padding: 3px 5px; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; opacity: 1; }
+.msg.pending .bubble .tick svg { display: none; }
+.msg.pending .bubble .tick::before { content: ""; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; border-top-color: transparent; animation: spin .8s linear infinite; display: block; }
+.msg .meta { font-size: 9.5px !important; margin-top: 2px !important; opacity: .85 !important; }
+
+/* ================= chat: iMessage-style ================= */
+#roomsPanel { --me-b: #0a84ff; --them-b: #3a3a3c; }
+.chat-list { gap: 2px !important; padding: 6px 4px 4px !important; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+.msg { align-items: flex-end !important; gap: 6px !important; }
+.msg.tail { margin-bottom: 6px; }
+.msg.show-time.tail { margin-bottom: 2px; }
+.bubble { max-width: 255px; padding: 7px 12px 8px !important; border-radius: 18px !important; font-size: 15px !important; line-height: 1.32 !important; letter-spacing: -0.01em; color: #fff !important; position: relative; }
+.msg .bubble { background: var(--them-b) !important; }
+.msg.me .bubble { background: var(--me-b) !important; color: #fff !important; }
+.bubble a { color: #fff !important; }
+/* the little tail on the last bubble of a group */
+.msg.tail .bubble { border-bottom-left-radius: 6px !important; }
+.msg.me.tail .bubble { border-bottom-left-radius: 18px !important; border-bottom-right-radius: 6px !important; }
+.msg.tail .bubble::after {
+  content: ""; position: absolute; bottom: 0; left: -6px; width: 14px; height: 15px; background: var(--them-b);
+  -webkit-mask: radial-gradient(12px 13px at 0 0, transparent 99%, #000 100%); mask: radial-gradient(12px 13px at 0 0, transparent 99%, #000 100%);
+}
+.msg.me.tail .bubble::after { left: auto; right: -6px; background: var(--me-b);
+  -webkit-mask: radial-gradient(12px 13px at 100% 0, transparent 99%, #000 100%); mask: radial-gradient(12px 13px at 100% 0, transparent 99%, #000 100%); }
+.msg.has-att .bubble { background: transparent !important; padding: 0 !important; }
+.msg.has-att .bubble::after { display: none; }
+.att-img, .att-video video { border-radius: 18px !important; }
+/* avatar sits next to the last bubble of someone's group */
+.msg:not(.me) .av { width: 28px; height: 28px; flex-shrink: 0; font-size: 12px; }
+.msg:not(.me):not(.tail) .av { visibility: hidden; }
+.msg .who { margin-left: 12px; font-size: 11px; color: rgba(235,235,245,.6); }
+/* tick + time */
+.bubble .tick { opacity: .75; } .bubble .tick svg { width: 12px; height: 12px; }
+.msg .meta { color: rgba(235,235,245,.5) !important; font-size: 9.5px !important; margin: 2px 10px 0 !important; }
+.msg:not(.me) .meta { margin-left: 46px !important; }
+/* pop like iMessage */
+.msg.enter .bubble { animation: imPop .45s cubic-bezier(.3, 1.45, .55, 1) both !important; }
+.msg.me.enter .bubble { transform-origin: 100% 100%; } .msg:not(.me).enter .bubble { transform-origin: 0% 100%; }
+@keyframes imPop { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+/* typing: a grey bubble with bouncing dots */
+.chat-typing { gap: 8px; padding-left: 34px !important; }
+.chat-typing.on { height: 34px !important; }
+.tbubble { position: relative; display: inline-flex; padding: 9px 12px; border-radius: 18px 18px 18px 6px; background: var(--them-b); }
+.tbubble::after { content: ""; position: absolute; bottom: 0; left: -6px; width: 14px; height: 15px; background: var(--them-b);
+  -webkit-mask: radial-gradient(12px 13px at 0 0, transparent 99%, #000 100%); mask: radial-gradient(12px 13px at 0 0, transparent 99%, #000 100%); }
+.tbubble .tdots { padding: 0 !important; background: none !important; gap: 4px; }
+.tbubble .tdots i { width: 7px; height: 7px; background: #8e8e93; opacity: 1; animation: imDot 1.3s ease-in-out infinite; }
+@keyframes imDot { 0%, 60%, 100% { transform: none; opacity: .45; } 30% { transform: translateY(-3px); opacity: 1; } }
+.chat-typing .tw { font-size: 11px; color: rgba(235,235,245,.5); }
+/* the message field: round pill, blue ↑ inside that pops in when you type */
+.chat-form { background: transparent !important; border: 0 !important; padding: 6px 2px 0 !important; gap: 8px !important; }
+.chat-attach { width: 32px !important; height: 32px !important; background: rgba(120,120,128,.32) !important; }
+.chat-attach:hover { transform: none !important; background: rgba(120,120,128,.48) !important; }
+.chat-field { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.18); }
+.chat-field input#chatInput { flex: 1; padding: 8px 40px 8px 14px !important; font-size: 15px; }
+.chat-send { position: absolute !important; right: 3px; width: 28px !important; height: 28px !important; background: var(--me-b, #0a84ff) !important; box-shadow: none !important; filter: none !important; opacity: 1 !important;
+  transform: scale(1) !important; transition: transform .3s cubic-bezier(.3, 1.5, .5, 1), opacity .2s !important; }
+.chat-send svg { width: 16px !important; height: 16px !important; fill: none !important; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transform: none !important; }
+.chat-send:disabled { transform: scale(0) !important; opacity: 0 !important; }
+.chat-send:hover:not(:disabled) { transform: scale(1.08) !important; }
+.chat-send.sent svg { animation: none !important; }
+.msg.grouped { padding-left: 0 !important; margin-left: 0 !important; margin-top: 0 !important; }
+.msg.tail .bubble::after { width: 16px; height: 18px; left: -7px;
+  -webkit-mask: radial-gradient(14px 16px at 0 0, transparent 98%, #000 100%); mask: radial-gradient(14px 16px at 0 0, transparent 98%, #000 100%); }
+.msg.me.tail .bubble::after { left: auto; right: -7px;
+  -webkit-mask: radial-gradient(14px 16px at 100% 0, transparent 98%, #000 100%); mask: radial-gradient(14px 16px at 100% 0, transparent 98%, #000 100%); }
+.chat-typing { padding-left: 38px !important; }
+
+/* ===== chat: closer to iMessage ===== */
+/* the real tail shape: sweeps out of the bubble's side to a point at the bottom corner */
+.msg.tail .bubble::after {
+  content: ""; position: absolute; bottom: 0; width: 17px; height: 21px; left: -6px; right: auto;
+  background: var(--them-b);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.msg.me.tail .bubble::after { left: auto; right: -6px; background: var(--me-b); transform: scaleX(-1); }
+.msg.tail .bubble { border-bottom-left-radius: 18px !important; }
+.msg.me.tail .bubble { border-bottom-right-radius: 18px !important; }
+.tbubble { border-radius: 18px !important; }
+.tbubble::after { width: 17px !important; height: 21px !important; left: -6px !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important; }
+/* ✓ sits on the text's baseline, at the bottom of the bubble */
+.bubble .tick { display: inline-block !important; vertical-align: baseline !important; position: relative; top: 2px; margin-left: 5px; line-height: 1; }
+.bubble .tick svg { display: block; width: 12px !important; height: 12px !important; }
+/* time: centred above a new stretch of conversation… */
+.msg { flex-wrap: wrap; }
+.msg.sep::before { content: attr(data-sep); flex: 0 0 100%; order: -1; text-align: center; margin: 10px 0 6px; font-size: 11px; font-weight: 600; color: rgba(235,235,245,.55); letter-spacing: .01em; }
+.msg.sep:first-child::before { margin-top: 2px; }
+.msg.sep .who { margin-top: 0; }
+/* …and each bubble's exact time appears beside it when you hover, like swiping in iMessage */
+.bubble-wrap { position: relative; }
+.msg .meta, .msg.show-time .meta { display: inline-flex !important; position: absolute !important; bottom: 6px; margin: 0 !important; opacity: 0 !important; pointer-events: none; transition: opacity .2s, transform .25s var(--spring); white-space: nowrap; font-size: 10.5px !important; }
+.msg.me .meta { right: calc(100% + 8px); left: auto; transform: translateX(6px); }
+.msg:not(.me) .meta { left: calc(100% + 8px) !important; right: auto; transform: translateX(-6px); }
+.msg:hover .meta { opacity: 1 !important; transform: none; }
+.msg.tail { margin-bottom: 8px !important; }
+.msg.me.tail .bubble::after {
+  width: 17px; height: 21px; left: auto; right: -6px; background: var(--me-b); transform: scaleX(-1);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+/* ===== chat: glass look (matches the reference) + replies ===== */
+#roomsPanel { --me-b: #0b84ff; --them-b: rgba(58,58,72,.95); }
+#rPane { position: relative; }
+/* the fill and its tail are one see-through layer, so they don't overlap darker */
+.bubble, .msg .bubble, .msg.me .bubble { background: none !important; isolation: isolate; box-shadow: none !important; }
+.msg.tail .bubble::after, .msg.me.tail .bubble::after, .tbubble::after { display: none !important; }
+.bfill { position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none; }
+.msg .bfill, .tbubble .bfill { background: var(--them-b); opacity: .52; }
+.msg.me .bfill { opacity: .92; background: linear-gradient(180deg, #2f9bff, var(--me-b) 70%); }
+.msg .bubble { -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
+.msg:not(.me) .bubble { box-shadow: inset 0 0 0 1px rgba(255,255,255,.13), inset 0 1px 0 rgba(255,255,255,.08) !important; }
+.msg.me .bubble { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 6px 18px -10px rgba(11,132,255,.9) !important; }
+.tbubble { background: none !important; isolation: isolate; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+body.no-blur .msg .bubble, body.no-blur .tbubble { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.msg.tail .bfill::after, .tbubble .bfill::after {
+  content: ""; position: absolute; bottom: 0; left: -6px; width: 17px; height: 21px; background: inherit;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 21'%3E%3Cpath d='M17 0H11C11 10 8 17 0 21C5.5 21.6 9.5 20.6 12.5 18.8C13.8 20 15.2 20.7 17 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.msg.me.tail .bfill::after { left: auto; right: -6px; background: var(--me-b); transform: scaleX(-1); }
+.msg.has-att .bfill { display: none; }
+.msg.has-att .bubble { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none !important; }
+/* hover: reply arrow right beside the bubble, the time just past it */
+.bubble .meta { bottom: 50% !important; translate: 0 50%; }
+.msg.me .bubble .meta { right: calc(100% + 40px) !important; }
+.msg:not(.me) .bubble .meta { left: calc(100% + 40px) !important; }
+.rbtn { position: absolute; top: 50%; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%; display: grid; place-items: center; color: #fff; opacity: 0; pointer-events: none;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.14); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: opacity .2s, transform .3s var(--spring), background .2s; }
+.msg.me .rbtn { right: calc(100% + 8px); transform: translateX(8px) scale(.8); }
+.msg:not(.me) .rbtn { left: calc(100% + 8px); transform: translateX(-8px) scale(.8); }
+.msg:hover .rbtn { opacity: 1; pointer-events: auto; transform: none; }
+.rbtn:hover { background: rgba(255,255,255,.24); }
+.rbtn svg, .reply-bar svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chat-thread .rbtn { display: none; }
+/* a reply shows a faded copy of the message it answers above it */
+.rquote { display: block; max-width: 230px; margin: 2px 0 3px; padding: 5px 11px; border-radius: 14px; font: inherit; font-size: 12.5px; line-height: 1.3; text-align: left; color: rgba(235,235,245,.62);
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background .2s; }
+.rquote b { font-weight: 600; color: rgba(235,235,245,.8); }
+.rquote:hover { background: rgba(255,255,255,.12); }
+.msg.me .rquote { margin-left: auto; }
+.msg:not(.me) .rquote { position: relative; margin-left: 10px; }
+/* "3 Replies ›" under the first message, with the curved thread line */
+.rcount { position: relative; display: inline-flex; align-items: center; gap: 2px; margin: 4px 0 2px 26px; padding: 0; background: none; border: 0; font: inherit; font-size: 13px; font-weight: 600; color: #fff; cursor: pointer; }
+.rcount svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--spring); }
+.rcount:hover svg { transform: translateX(3px); }
+.rcount::before { content: ""; position: absolute; left: -16px; top: -6px; width: 10px; height: 26px; border-left: 2px solid rgba(255,255,255,.22); border-bottom: 2px solid rgba(255,255,255,.22); border-bottom-left-radius: 12px; }
+.msg.me .rcount { margin: 4px 26px 2px auto; display: flex; width: max-content; }
+.msg.me .rcount::before { left: auto; right: -16px; border-left: 0; border-right: 2px solid rgba(255,255,255,.22); border-bottom-left-radius: 0; border-bottom-right-radius: 12px; }
+.msg.me .bubble-wrap { display: flex; flex-direction: column; align-items: flex-end; }
+/* the bar above the field while you're replying */
+.reply-bar { display: flex; align-items: center; gap: 10px; margin: 4px 2px 0; padding: 7px 8px 7px 12px; border-radius: 16px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); color: rgba(235,235,245,.7); }
+.reply-bar[hidden] { display: none; }
+.reply-bar.in { animation: rbIn .35s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes rbIn { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+.reply-bar div { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.3; }
+.reply-bar b { display: block; font-size: 11.5px; color: var(--me-b); font-weight: 600; }
+.reply-bar span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reply-bar button { width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font-size: 16px; line-height: 1; display: grid; place-items: center; }
+/* the thread: slides up over the chat, everything else blurred behind it */
+.chat-thread { position: absolute; top: 0; left: 0; right: 0; height: min(46vh, 420px); z-index: 5; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
+  background: rgba(20,20,28,.55); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2); }
+.chat-thread[hidden] { display: none; }
+.chat-thread.in { animation: ctIn .4s cubic-bezier(.25,1.2,.4,1) both; }
+@keyframes ctIn { from { opacity: 0; transform: translateY(24px) scale(.98); } }
+.ct-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px; font-size: 13px; font-weight: 600; color: rgba(235,235,245,.7); }
+.ct-x { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--me-b); font: inherit; font-weight: 600; }
+.ct-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 10px; scrollbar-width: none; }
+.ct-list .msg.root { margin-bottom: 10px !important; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ct-list .msg .meta { position: static !important; opacity: .7 !important; translate: none; transform: none !important; margin: 3px 4px 0 !important; display: block !important; font-size: 10px !important; }
+.ct-list .msg.me .meta { text-align: right; }
+.chat-thread ~ .chat-form, .chat-thread ~ .reply-bar { position: relative; z-index: 6; }
+/* the send button is back to the original: gradient circle + paper plane that flies off */
+.chat-send { position: relative !important; right: auto; width: 36px !important; height: 36px !important; opacity: 1 !important;
+  background: linear-gradient(135deg, var(--ui), color-mix(in srgb, var(--ui) 55%, #ff5fa2)) !important;
+  box-shadow: 0 4px 16px -4px var(--ui-glow, rgba(0,0,0,.4)), inset 0 1px 0 rgba(255,255,255,.35) !important;
+  transform: none !important; transition: transform .3s var(--spring), opacity .2s, filter .2s !important; }
+.chat-send svg { width: 17px !important; height: 17px !important; fill: currentColor !important; stroke: none !important; transform: translate(-1px, 1px) !important; }
+.chat-send:hover:not(:disabled) { transform: scale(1.1) rotate(-8deg) !important; }
+.chat-send:active:not(:disabled) { transform: scale(.92) !important; }
+.chat-send:disabled { transform: none !important; opacity: .35 !important; filter: grayscale(.6) !important; cursor: default; }
+.chat-send.fly svg { animation: fly .55s var(--ease) !important; }
+.chat-field input#chatInput { padding-right: 14px !important; }
+.chat-field { background: rgba(255,255,255,.06); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.ct-list .msg { flex-wrap: nowrap !important; }
+.ct-list .msg.root { border-bottom: 0; margin-bottom: 14px !important; }
+
+/* ===== tail drawn like the reference: the side runs straight down into a hook that curls out below ===== */
+.msg.tail .bfill::after, .tbubble .bfill::after {
+  width: 20px !important; height: 26px !important; bottom: -5px !important; top: auto !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 26'%3E%3Cpath d='M0 0H8V13C8 18 11 22 17 24.5C12 25.6 6.5 24.2 3.4 20.2C2.4 20.7 1.2 21 0 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 26'%3E%3Cpath d='M0 0H8V13C8 18 11 22 17 24.5C12 25.6 6.5 24.2 3.4 20.2C2.4 20.7 1.2 21 0 21Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important;
+}
+.msg.me.tail .bfill::after { left: auto !important; right: -12px !important; transform: none !important; }
+.msg:not(.me).tail .bfill::after, .tbubble .bfill::after { right: auto !important; left: -12px !important; transform: scaleX(-1) !important; }
+.msg.me.tail .bubble { border-bottom-right-radius: 18px !important; }
+.msg.tail { margin-bottom: 10px !important; }
+.chat-typing.on { height: 40px !important; }
+/* tail v2: grows out of the round bottom corner into a hook (follows the bubble's curve, no square corner) */
+.msg.tail .bfill::after, .tbubble .bfill::after { width: 26px !important; height: 25px !important; bottom: -5px !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 25'%3E%3Cpath d='M14.7 12.3C13 14.8 15.5 21.5 21.5 24.5C17 25.2 12 23.6 9 20.5C6 20.2 3 20 0 20V10Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 25'%3E%3Cpath d='M14.7 12.3C13 14.8 15.5 21.5 21.5 24.5C17 25.2 12 23.6 9 20.5C6 20.2 3 20 0 20V10Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important; }
+.msg.me.tail .bfill::after { right: -8px !important; }
+.msg:not(.me).tail .bfill::after, .tbubble .bfill::after { left: -8px !important; }
