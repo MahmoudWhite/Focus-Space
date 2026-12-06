@@ -31,7 +31,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30,
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, calm: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -388,7 +388,7 @@
   $("#gaugeArc").style.strokeDasharray = C_GAUGE;
   $("#pieArc").style.strokeDasharray = `${C_PIE} ${C_PIE}`;
   $("#tvDots").innerHTML = Array.from({ length: DOTS }, () => "<i></i>").join("");
-  $("#tvFlip").innerHTML = `<span class="fd"><b></b></span><span class="fd"><b></b></span><span class="fcolon">:</span><span class="fd"><b></b></span><span class="fd"><b></b></span>`;
+  $("#tvFlip").innerHTML = `<span class="fd"><span class="fh fu"><b></b></span><span class="fh fl"><b></b></span><span class="fh ff1"><b></b></span><span class="fh ff2"><b></b></span></span><span class="fd"><span class="fh fu"><b></b></span><span class="fh fl"><b></b></span><span class="fh ff1"><b></b></span><span class="fh ff2"><b></b></span></span><span class="fcolon"><i></i><i></i></span><span class="fd"><span class="fh fu"><b></b></span><span class="fh fl"><b></b></span><span class="fh ff1"><b></b></span><span class="fh ff2"><b></b></span></span><span class="fd"><span class="fh fu"><b></b></span><span class="fh fl"><b></b></span><span class="fh ff1"><b></b></span><span class="fh ff2"><b></b></span></span>`;
   let lastFlip = "";
   function renderVisual(text, frac) {
     const st = settings.timerStyle;
@@ -402,8 +402,14 @@
       if (digits.length === 4 && digits !== lastFlip) {
         $$("#tvFlip .fd").forEach((el, i) => {
           if (lastFlip[i] === digits[i]) return;
-          const b = $("b", el); b.textContent = digits[i];
+          const nw = digits[i], ol = lastFlip[i];
+          const [up, lo, f1, f2] = [".fu", ".fl", ".ff1", ".ff2"].map((c) => $(c + " b", el));
+          clearTimeout(el._t);
+          if (ol == null || document.hidden) { up.textContent = lo.textContent = f1.textContent = f2.textContent = nw; el.classList.remove("flip"); return; }
+          // split-flap: the old top folds down, the new bottom lands
+          f1.textContent = ol; f2.textContent = nw; up.textContent = nw; lo.textContent = ol;
           el.classList.remove("flip"); void el.offsetWidth; el.classList.add("flip");
+          el._t = setTimeout(() => { lo.textContent = nw; el.classList.remove("flip"); }, 620);
         });
         lastFlip = digits;
       }
@@ -3321,6 +3327,7 @@
     if (key === "sceneColors") updateSceneColors();
     if (key === "night") applyNight();
     if (key === "calm") wake();
+    if (["calmKeep", "calmMusic", "calmLines"].includes(key)) { if (document.body.classList.contains("calm-idle")) { calmExit(); calmEnter(); } }
     if (key === "quoteEvery") { quoteIdx = -1; renderQuote(); }
     if (["focus", "short", "long"].includes(key) && !timer.running && timer.remaining === timer.total) setMode(timer.mode);
     if (key === "notify" && settings.notify && "Notification" in window) {
@@ -3419,13 +3426,129 @@
   // 2) calm focus: everything but the time fades away after a few still seconds while the timer runs
   let calmT = null;
   function wake() {
-    document.body.classList.remove("calm-idle");
+    if (document.body.classList.contains("calm-idle")) calmExit();
     clearTimeout(calmT);
     calmT = setTimeout(() => {
       const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open") || document.activeElement?.matches?.("input, textarea, select");
-      if (settings.calm && document.body.dataset.view === "focus" && (timer.running || sw.running) && !busy) document.body.classList.add("calm-idle");
+      if (settings.calm && document.body.dataset.view === "focus" && (timer.running || sw.running) && !busy) calmEnter();
     }, 4000);
   }
+  // the calm stage: the time (and the one thing you chose to keep) glide to the middle,
+  // a gentle line of encouragement up top, and a little record / sound bars when music plays
+  const CALM_KEEP = { task: "#taskCard", dots: "#sessionDots" };
+  let calmMoved = [], calmTimer = null, calmLineAt = 0, calmLineIdx = -1;
+  const LINES = {
+    focus: ["Keep going.", "You're doing great.", "One thing at a time.", "Stay with it.", "Small steps add up.", "You've got this.",
+      "Deep breath. Keep going.", "Future you says thanks.", "Progress, not perfection.", "Just this one thing.", "Every minute counts.", "Look how far you've come."],
+    end: ["Almost there.", "Final stretch.", "Finish strong."],
+    break: ["Rest well.", "Stretch a little.", "Drink some water.", "Look away from the screen.", "Breathe.", "You earned this."],
+  };
+  function calmPlace() {
+    calmMoved.forEach((el) => { el.style.removeProperty("--cx-t"); el.style.removeProperty("--cy-t"); });
+    calmMoved = [];
+    if (!document.body.classList.contains("calm-idle")) return;
+    const swPage = document.querySelector(".fp-dot.active")?.dataset.p === "1";
+    const face = swPage ? $("#swTime") : $("#timerFace");
+    const keep = !swPage && CALM_KEEP[settings.calmKeep] ? $(CALM_KEEP[settings.calmKeep]) : null;
+    if (!face) return;
+    const z = (el) => parseFloat(getComputedStyle(el).zoom) || 1;
+    // measure where things sit now (with no calm offsets applied)
+    face.style.transition = "none"; face.style.scale = "1"; if (keep) keep.style.transition = "none";
+    const fr = face.getBoundingClientRect(), kr = keep?.getBoundingClientRect();
+    void face.offsetWidth; face.style.transition = ""; face.style.scale = ""; if (keep) keep.style.transition = "";
+    const gap = keep ? Math.max(26, fr.height * 0.12) : 0;
+    const total = fr.height + (keep ? gap + kr.height : 0);
+    const top = (innerHeight - total) / 2;
+    const set = (el, r, y, zz) => {
+      el.style.setProperty("--cx-t", `${((innerWidth / 2 - (r.left + r.width / 2)) / zz).toFixed(1)}px`);
+      el.style.setProperty("--cy-t", `${((y - r.top) / zz).toFixed(1)}px`);
+      calmMoved.push(el);
+    };
+    set(face, fr, top, z(face));
+    if (keep) set(keep, kr, top + fr.height + gap, z(keep));
+  }
+  function calmEnter() {
+    const b = document.body;
+    b.classList.remove("calm-keep-progress", "calm-keep-task", "calm-keep-dots", "calm-keep-none");
+    b.classList.add("calm-idle", "calm-keep-" + (settings.calmKeep || "progress"));
+    calmPlace();
+    calmLineAt = 0; calmTick();
+    clearInterval(calmTimer); calmTimer = setInterval(calmTick, 1000);
+  }
+  function calmExit() {
+    const b = document.body;
+    b.classList.remove("calm-idle", "calm-line-on", "calm-music-on");
+    calmPlace();
+    clearInterval(calmTimer); calmTimer = null;
+  }
+  function calmTick() {
+    const b = document.body;
+    if (!b.classList.contains("calm-idle")) return;
+    // encouragement: a new line every ~12s, cross-fading
+    const running = timer.running || sw.running;
+    const lineOn = settings.calmLines !== false && running;
+    b.classList.toggle("calm-line-on", lineOn);
+    if (lineOn && Date.now() - calmLineAt > 12000) {
+      calmLineAt = Date.now();
+      const pool = timer.running && timer.mode !== "focus" ? LINES.break
+        : timer.running && timer.remaining < 120 && ttype() !== "countup" ? LINES.end : LINES.focus;
+      let i; do { i = Math.floor(Math.random() * pool.length); } while (pool.length > 1 && pool[i] === $("#calmLine").textContent);
+      const el = $("#calmLine");
+      el.classList.remove("show");
+      setTimeout(() => { el.textContent = pool[i]; el.classList.add("show"); }, el.textContent ? 900 : 50);
+    }
+    // music: record or sound bars
+    const pl = $("#player");
+    const playing = pl && !pl.classList.contains("hidden") && pl.classList.contains("is-playing");
+    const kind = settings.calmMusic || "record";
+    b.classList.toggle("calm-music-on", !!playing && kind !== "none");
+    const cm = $("#calmMusic");
+    cm.dataset.kind = kind;
+    $("#cmTitle").textContent = $("#playerTitle")?.textContent || "";
+    $("#cmSub").textContent = $("#pbSub")?.textContent || "";
+    const art = $("#pbArt")?.style.backgroundImage || "";
+    if (cm.dataset.art !== art) { cm.dataset.art = art; musicColors(art).then((c) => c.forEach((v, i) => cm.style.setProperty(`--m${i + 1}`, v))); }
+  }
+  // the music's colours, from its cover art (or the accent colour when the art can't be read)
+  const colorCache = new Map();
+  const cv2 = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const mHsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h * 60 + 360) % 360, s, l]; };
+  const mCss = (h, s, l) => `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
+  function accentTrio() {
+    cv2.fillStyle = "#ff9f5a"; cv2.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ui").trim() || "#ff9f5a";
+    const hx = cv2.fillStyle; const n = parseInt(hx.slice(1), 16);
+    const [h, s] = mHsl(n >> 16, (n >> 8) & 255, n & 255);
+    const ss = Math.max(.55, s);
+    return [mCss(h, ss, .6), mCss(h + 40, ss, .55), mCss(h - 50, ss * .9, .5)];
+  }
+  function musicColors(artCss) {
+    const url = /url\(["']?(.*?)["']?\)/.exec(artCss || "")?.[1];
+    if (!url) return Promise.resolve(accentTrio());
+    if (colorCache.has(url)) return Promise.resolve(colorCache.get(url));
+    return new Promise((res) => {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          cv2.canvas.width = cv2.canvas.height = 32; cv2.drawImage(img, 0, 0, 32, 32);
+          const d = cv2.getImageData(0, 0, 32, 32).data, buckets = Array.from({ length: 12 }, () => ({ w: 0, h: 0, s: 0, l: 0 }));
+          for (let i = 0; i < d.length; i += 4) {
+            const [h, s, l] = mHsl(d[i], d[i + 1], d[i + 2]);
+            if (l < .1 || l > .93) continue;
+            const w = s * (1 - Math.abs(l - .55)) + .02, bk = buckets[Math.floor(h / 30) % 12];
+            bk.w += w; bk.h += h * w; bk.s += s * w; bk.l += l * w;
+          }
+          const top = buckets.filter((b) => b.w > 0).sort((a, b) => b.w - a.w).slice(0, 3)
+            .map((b) => mCss(b.h / b.w, Math.min(1, Math.max(.45, (b.s / b.w) * 1.25)), Math.min(.68, Math.max(.42, b.l / b.w))));
+          const acc = accentTrio(); while (top.length < 3) top.push(acc[top.length]);
+          colorCache.set(url, top); res(top);
+        } catch { res(accentTrio()); }
+      };
+      img.onerror = () => res(accentTrio());
+      img.src = url;
+    });
+  }
+  addEventListener("resize", () => { if (document.body.classList.contains("calm-idle")) calmPlace(); });
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
   wake();
   // (the drifting ambient clock was removed)
@@ -3462,6 +3585,9 @@
   bind("#setQuote", "showQuote", "check");
   bind("#setSceneColors", "sceneColors", "check");
   bind("#setCalm", "calm", "check");
+  bind("#setCalmKeep", "calmKeep");
+  bind("#setCalmMusic", "calmMusic");
+  bind("#setCalmLines", "calmLines", "check");
   bind("#setConfetti", "confetti", "check");
   bind("#setNight", "night");
   bind("#setQuoteEvery", "quoteEvery");
