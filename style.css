@@ -2564,3 +2564,29 @@ body[data-tstyle="default"] .timer-face .progress-bar, body[data-tstyle="flip"] 
 .msg.k-sticker .bubble .tick svg { width: 13px !important; height: 13px !important; }
 .msg.k-sticker .bubble .rbtn, .msg.k-sticker .bubble .meta { top: 40%; }
 .msg.k-sticker .bubble .tick { background: none !important; box-shadow: none !important; padding: 0 !important; width: auto !important; height: auto !important; border-radius: 0 !important; }
+
+/* replies: tidy placement */
+.rcount { margin: 3px 0 4px 12px !important; font-size: 11.5px !important; font-weight: 600 !important; color: rgba(255,255,255,.6) !important; gap: 1px !important; display: inline-flex !important; width: max-content; }
+.rcount::before { display: none !important; }
+.rcount svg { width: 12px !important; height: 12px !important; }
+.rcount:hover { color: #fff !important; }
+.msg.me .rcount { margin: 3px 12px 4px auto !important; align-self: flex-end; }
+.msg:not(.me) .rcount { align-self: flex-start; }
+.msg:not(.me) .bubble-wrap { display: flex; flex-direction: column; align-items: flex-start; }
+.rquote { position: relative; max-width: min(220px, 100%); margin: 2px 0 3px !important; padding: 4px 10px !important; border-radius: 12px !important; border: 0 !important;
+  font-size: 12px !important; background: rgba(255,255,255,.07) !important; color: rgba(235,235,245,.6) !important; }
+.msg.me .rquote { margin-right: 6px !important; align-self: flex-end; }
+.msg:not(.me) .rquote { margin-left: 6px !important; }
+.rquote b { font-size: 12px; }
+.msg.k-sticker .rcount { margin-top: 0 !important; }
+/* the thread line: hooks from under the bubble into "N Replies ›" */
+.rcount { position: relative !important; }
+.rcount::before { display: block !important; content: "" !important; position: absolute !important; top: -7px !important; width: 10px !important; height: 15px !important;
+  border: 0 solid rgba(255,255,255,.3) !important; border-bottom-width: 1.6px !important; }
+.msg:not(.me) .rcount { margin-left: 26px !important; }
+.msg:not(.me) .rcount::before { left: -15px !important; right: auto !important; border-left-width: 1.6px !important; border-right-width: 0 !important; border-radius: 0 0 0 10px !important; }
+.msg.me .rcount { margin-right: 26px !important; }
+.msg.me .rcount::before { right: -15px !important; left: auto !important; border-right-width: 1.6px !important; border-left-width: 0 !important; border-radius: 0 0 10px 0 !important; }
+/* breathing room under "N Replies ›" */
+.msg .rcount { margin-bottom: 14px !important; }
+.msg.me .rcount { margin-top: 4px !important; }
