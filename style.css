@@ -2024,3 +2024,17 @@ body.no-blur .msg .bubble, body.no-blur .tbubble { -webkit-backdrop-filter: none
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 25'%3E%3Cpath d='M14.7 12.3C13 14.8 15.5 21.5 21.5 24.5C17 25.2 12 23.6 9 20.5C6 20.2 3 20 0 20V10Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 25'%3E%3Cpath d='M14.7 12.3C13 14.8 15.5 21.5 21.5 24.5C17 25.2 12 23.6 9 20.5C6 20.2 3 20 0 20V10Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat !important; }
 .msg.me.tail .bfill::after { right: -8px !important; }
 .msg:not(.me).tail .bfill::after, .tbubble .bfill::after { left: -8px !important; }
+.amb-clock { display: none !important; }
+
+/* send button: back to the blue ↑ circle inside the field (pops in when you type) */
+.chat-send { position: absolute !important; right: 4px; top: 50%; margin-top: -14px; width: 28px !important; height: 28px !important; padding: 0 !important;
+  display: grid !important; place-items: center !important; border-radius: 50% !important;
+  background: var(--me-b, #0a84ff) !important; box-shadow: none !important; filter: none !important; opacity: 1 !important;
+  transform: scale(1) !important; transition: transform .3s cubic-bezier(.3, 1.5, .5, 1), opacity .2s !important; }
+.chat-send svg { display: block; width: 16px !important; height: 16px !important; fill: none !important; stroke: #fff !important; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transform: none !important; animation: none !important; }
+.chat-send:disabled { transform: scale(0) !important; opacity: 0 !important; filter: none !important; }
+.chat-send:hover:not(:disabled) { transform: scale(1.08) !important; }
+.chat-send:active:not(:disabled) { transform: scale(.9) !important; }
+.chat-send.sent { animation: sendPop .35s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes sendPop { 40% { transform: scale(.82); } }
+.chat-field input#chatInput { padding-right: 40px !important; }

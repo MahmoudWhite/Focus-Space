@@ -3272,7 +3272,6 @@
     if (key === "showQuote") renderQuote();
     if (key === "sceneColors") updateSceneColors();
     if (key === "night") applyNight();
-    if (key === "drift") startDrift();
     if (key === "calm") wake();
     if (key === "quoteEvery") { quoteIdx = -1; renderQuote(); }
     if (["focus", "short", "long"].includes(key) && !timer.running && timer.remaining === timer.total) setMode(timer.mode);
@@ -3381,26 +3380,8 @@
   }
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
   wake();
-  // 6) ambient screensaver: the clock (and the song) slowly drift around the screen
-  let driftRaf = null;
-  function driftLoop(t) {
-    driftRaf = null;
-    const el = $("#ambClock");
-    const on = settings.drift && document.body.dataset.view === "ambient";
-    el.classList.toggle("on", !!on);
-    if (!on) return;
-    const now = new Date(), hh = now.getHours(), mm = pad(now.getMinutes());
-    $("#ambTime").textContent = settings.h24 ? `${pad(hh)}:${mm}` : `${hh % 12 || 12}:${mm}`;
-    const playing = !$("#player").classList.contains("hidden") && $("#player").classList.contains("is-playing");
-    $("#ambSong").textContent = playing ? "♪ " + $("#playerTitle").textContent : "";
-    const r = el.getBoundingClientRect(), W = innerWidth - r.width - 60, H = innerHeight - r.height - 140;
-    const s1 = t / 1000;
-    const x = 30 + W * (0.5 + 0.5 * Math.sin(s1 * 0.031) * Math.cos(s1 * 0.017 + 1));
-    const y = 60 + H * (0.5 + 0.5 * Math.sin(s1 * 0.023 + 2) * Math.cos(s1 * 0.011));
-    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    driftRaf = requestAnimationFrame(driftLoop);
-  }
-  const startDrift = () => { if (!driftRaf) driftRaf = requestAnimationFrame(driftLoop); };
+  // (the drifting ambient clock was removed)
+  const startDrift = () => {};
   lookReady = true;
   applyNight(); if (!document.body.classList.contains("night")) updateSceneColors(); startDrift();
 
@@ -3434,7 +3415,6 @@
   bind("#setSceneColors", "sceneColors", "check");
   bind("#setCalm", "calm", "check");
   bind("#setConfetti", "confetti", "check");
-  bind("#setDrift", "drift", "check");
   bind("#setNight", "night");
   bind("#setQuoteEvery", "quoteEvery");
   bind("#setNotify", "notify", "check");

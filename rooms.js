@@ -507,8 +507,8 @@ function renderRoom() {
         <input type="file" id="chatFile" accept="image/*,video/*" hidden />
         <div class="chat-field">
           <input id="chatInput" type="text" maxlength="500" placeholder="Message" autocomplete="off" />
+          <button class="chat-send" id="chatSend" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5"/></svg></button>
         </div>
-        <button class="chat-send" id="chatSend" aria-label="Send" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6V10l12.6 2-12.6 2z"/></svg></button>
       </form>`;
     const inp = $("#chatInput"), send = $("#chatSend");
     inp.oninput = () => { send.disabled = !inp.value.trim(); onTyping(inp.value); };
@@ -516,7 +516,7 @@ function renderRoom() {
     $("#chatForm").onsubmit = (e) => {
       e.preventDefault(); if (!inp.value.trim()) return;
       sendMessage(inp.value); inp.value = ""; send.disabled = true;
-      send.classList.remove("fly"); void send.offsetWidth; send.classList.add("fly");
+      send.classList.remove("sent"); void send.offsetWidth; send.classList.add("sent");
       inp.focus();
     };
     $("#chatAttach").onclick = () => $("#chatFile").click();

@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261206-11" rel="stylesheet"/>
+<link href="style.css?v=20261206-12" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -19,7 +19,7 @@
 <div class="bg-overlay"></div>
 <div class="vignette"></div>
 <!-- Top -->
-<div aria-hidden="true" class="night-veil"></div><div aria-hidden="true" class="amb-clock" id="ambClock"><b id="ambTime">--:--</b><small id="ambSong"></small></div>
+<div aria-hidden="true" class="night-veil"></div>
 <header class="topbar">
 <div class="brand-wrap" id="brandWrap">
 <button aria-expanded="false" aria-haspopup="menu" aria-label="focuspace menu" class="brand" id="brandBtn" type="button"><span class="b-focu">focu</span><span class="b-s">s</span><span class="b-pace">pace</span><svg aria-hidden="true" class="brand-chev" viewbox="0 0 24 24"><path d="M7 10l5 5 5-5"></path></svg></button>
@@ -330,7 +330,6 @@
 <label class="check"><input id="setSceneColors" type="checkbox"/> Colours from the background</label>
 <label class="check"><input id="setCalm" type="checkbox"/> Fade everything but the time while focusing</label>
 <label class="check"><input id="setConfetti" type="checkbox"/> Celebrate finished sessions &amp; tasks</label>
-<label class="check"><input id="setDrift" type="checkbox"/> Ambient screensaver (drifting clock)</label>
 <label class="field">Night mode <select id="setNight"><option value="off">Off</option><option value="on">On</option><option value="auto">Automatic (8 PM – 6 AM)</option></select></label>
 <div class="field">Timer style<div class="style-grid" id="styleGrid"></div></div>
 <div class="field">Clock size<div class="size-grid" id="sizeGrid"></div></div>
@@ -398,11 +397,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261206-11"></script>
-<script src="firebase-config.js?v=20261206-11"></script>
-<script src="scenes.js?v=20261206-11"></script>
-<script src="app.js?v=20261206-11"></script>
-<script src="rooms.js?v=20261206-11" type="module"></script>
+<script src="icons.js?v=20261206-12"></script>
+<script src="firebase-config.js?v=20261206-12"></script>
+<script src="scenes.js?v=20261206-12"></script>
+<script src="app.js?v=20261206-12"></script>
+<script src="rooms.js?v=20261206-12" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>
