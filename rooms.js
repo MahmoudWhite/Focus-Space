@@ -548,7 +548,7 @@ function msgHTML(m, mine, grouped) {
   return `<div class="msg ${mine ? "me" : ""} ${grouped ? "grouped" : ""} ${m.att ? "has-att" : ""}">
       ${mine || grouped ? "" : avatar(m.photo, m.name)}
       <div class="bubble-wrap">${grouped || mine ? "" : `<small class="who">${esc(firstName(m.name))}</small>`}
-        <div class="bubble">${attHTML(m)}${m.text ? `<span class="txt">${linkify(m.text)}</span>` : ""}<span class="meta"><time></time>${tick}</span></div></div></div>`;
+        <div class="bubble">${attHTML(m)}${m.text ? `<span class="txt">${linkify(m.text)}</span>` : ""}</div><span class="meta"><time></time>${tick}</span></div></div>`;
 }
 function renderChat(force) {
   const list = $("#chatList"); if (!list) return;
@@ -558,7 +558,8 @@ function renderChat(force) {
   list.querySelectorAll(":scope > .msg-sys.empty, :scope > .msg-sys:not([data-id])").forEach((e) => { if (!e.dataset.id) e.remove(); });
   let lastUid = null, lastT = 0, prev = null;
   const keep = new Set();
-  for (const m of messages) {
+  const label = (m) => timeOf(ms(m.at));
+  messages.forEach((m, i) => {
     const t = ms(m.at), mine = m.uid === user.uid;
     const grouped = m.type !== "system" && m.uid === lastUid && t - lastT < 5 * 60000;
     lastUid = m.type === "system" ? null : m.uid; lastT = t;
@@ -573,11 +574,15 @@ function renderChat(force) {
       const v = el.querySelector(".att-video"); if (v) loadVideo(m.id, +v.dataset.n, v);
     }
     n.el.classList.toggle("pending", !!m.pending);
-    const tm = n.el.querySelector("time"); if (tm) tm.textContent = timeOf(t);
+    const tm = n.el.querySelector("time"); if (tm) tm.textContent = label(m);
+    // the time shows once, under the last of the messages someone sent in the same minute
+    const nx = messages[i + 1];
+    const sameRun = nx && nx.type !== "system" && m.type !== "system" && nx.uid === m.uid && label(nx) === label(m);
+    n.el.classList.toggle("show-time", !sameRun || !!m.pending);
     const want = prev ? prev.nextSibling : list.firstChild;
     if (n.el !== want) list.insertBefore(n.el, want);
     prev = n.el; keep.add(m.id);
-  }
+  });
   for (const [id, n] of chatNodes) if (!keep.has(id)) { n.el.remove(); chatNodes.delete(id); }
   if (nearBottom) list.scrollTop = list.scrollHeight;
   if (panelOpen() && tab === "chat") markRead();

@@ -329,6 +329,7 @@
   const modeLabels = { focus: "Focus", short: "Short break", long: "Long break" };
   const modeMsgs = { focus: "Let's get to work", short: "Breathe. Stretch. Hydrate.", long: "Take a real break, you earned it" };
 
+  if (settings.timerType === "countup") settings.timerType = "pomodoro"; // the stopwatch has its own page now
   const ttype = () => settings.timerType || "pomodoro";
   function durationFor(mode) { return ttype() === "countdown" ? (+settings.countdownMin || 30) * 60 : settings[mode] * 60; }
   const fmtDur = (r) => r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
@@ -531,26 +532,83 @@
     setMode(timer.mode); pushTimer("reset");
   });
   $("#resetSessions").addEventListener("click", resetSessions);
-  // count-up marks: elapsed time + the real clock time
+  // ---------- stopwatch (its own page in Focus: swipe right). Runs alongside the focus timer ----------
+  const sw = Object.assign({ running: false, base: 0, startedAt: 0, marks: [], tenths: true, stats: false }, store.get("sw", {}));
+  const saveSw = () => store.set("sw", sw);
+  const swElapsed = () => sw.base + (sw.running ? (Date.now() - sw.startedAt) / 1000 : 0);
+  const clockAt = (t) => new Date(t).toLocaleTimeString([], settings.h24 ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false } : { hour: "numeric", minute: "2-digit", second: "2-digit" });
+  let swLoop = null, swLast = 0;
+  function renderSw() {
+    const e = swElapsed(), whole = Math.floor(e);
+    $("#swTime").innerHTML = fmtDur(whole) + (sw.tenths ? `<small>.${Math.floor((e * 10) % 10)}</small>` : "");
+    $("#swStart .lbl").textContent = sw.running ? "Pause" : e > 0 ? "Resume" : "Start";
+    $("#swStart").classList.toggle("is-running", sw.running);
+    const chip = $("#swChip");
+    chip.classList.toggle("hidden", !(sw.running || e > 0));
+    chip.textContent = "⏱ " + fmtDur(whole);
+    chip.classList.toggle("live", sw.running);
+  }
   function renderMarks() {
-    const el = $("#marks");
-    el.innerHTML = marks.map((m, i) => {
-      const prev = i ? marks[i - 1].e : 0;
-      return `<li><b>#${i + 1}</b><span class="mk-e">${fmtDur(Math.floor(m.e))}</span><span class="mk-d">+${fmtDur(Math.floor(m.e - prev))}</span><span class="mk-at">${new Date(m.at).toLocaleTimeString([], settings.h24 ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false } : { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span></li>`;
+    const el = $("#swMarks");
+    el.innerHTML = sw.marks.map((m, i) => {
+      const prev = i ? sw.marks[i - 1].e : 0;
+      return `<li><b>#${i + 1}</b><span class="mk-e">${fmtDur(Math.floor(m.e))}</span><span class="mk-d">+${fmtDur(Math.floor(m.e - prev))}</span><span class="mk-at">${clockAt(m.at)}</span></li>`;
     }).reverse().join("");
-    el.classList.toggle("has", marks.length > 0);
+    el.classList.toggle("has", sw.marks.length > 0);
+    $("#swInfo").textContent = sw.marks.length ? `${sw.marks.length} mark${sw.marks.length > 1 ? "s" : ""}` : "Runs on its own, even while your focus timer is going.";
+  }
+  function swTick() {
+    const now = Date.now();
+    // counts toward stats only if you asked for it, and not on top of a running focus session
+    if (sw.stats && sw.running && !(timer.running && timer.mode === "focus")) addFocusSeconds((now - swLast) / 1000);
+    swLast = now;
+    renderSw();
+  }
+  function swStartLoop() { clearInterval(swLoop); swLast = Date.now(); if (sw.running) swLoop = setInterval(swTick, 100); }
+  function swToggle() {
+    if (sw.running) { sw.base = swElapsed(); sw.running = false; saveStats(); }
+    else { sw.startedAt = Date.now(); sw.running = true; }
+    saveSw(); swStartLoop(); renderSw();
+  }
+  function swReset() {
+    if (sw.stats && swElapsed() >= 60) { logSession(swElapsed()); saveStats(); renderStats(); }
+    Object.assign(sw, { running: false, base: 0, startedAt: 0, marks: [] }); saveSw(); swStartLoop(); renderSw(); renderMarks();
   }
   function addMark() {
-    if (ttype() !== "countup" || (!timer.running && timer.elapsed <= 0)) return;
-    if (timer.running) tick();
-    marks.push({ e: timer.elapsed, at: Date.now() }); if (marks.length > 99) marks.shift();
-    store.set("cuMarks", marks); renderMarks(); renderTimer();
-    const li = $("#marks li"); li?.classList.add("new");
+    const e = swElapsed(); if (e <= 0) return;
+    sw.marks.push({ e, at: Date.now() }); if (sw.marks.length > 99) sw.marks.shift();
+    saveSw(); renderMarks(); $("#swMarks li")?.classList.add("new");
   }
-  $("#markBtn").addEventListener("click", addMark);
-  renderMarks();
+  $("#swStart").addEventListener("click", swToggle);
+  $("#swReset").addEventListener("click", swReset);
+  $("#swMark").addEventListener("click", addMark);
+  $("#swTenths").checked = sw.tenths; $("#swStats").checked = sw.stats;
+  $("#swTenths").addEventListener("change", (e) => { sw.tenths = e.target.checked; saveSw(); renderSw(); });
+  $("#swStats").addEventListener("change", (e) => { sw.stats = e.target.checked; saveSw(); });
+  renderSw(); renderMarks(); swStartLoop();
+  // pages: swipe, drag, dots or ← →
+  let fpPage = 0;
+  function setFocusPage(n) {
+    fpPage = Math.max(0, Math.min(1, n));
+    document.body.classList.toggle("sw-page", fpPage === 1);
+    $$(".fp-dot").forEach((d) => d.classList.toggle("active", +d.dataset.p === fpPage));
+  }
+  $(".fp-nav").addEventListener("click", (e) => {
+    const d = e.target.closest("[data-p]"); if (d) setFocusPage(+d.dataset.p);
+    if (e.target.closest("#swChip")) setFocusPage(1);
+  });
+  let wheelX = 0, wheelT = 0;
+  $(".view-focus").addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    const now = Date.now(); if (now - wheelT > 400) wheelX = 0; wheelT = now;
+    wheelX += e.deltaX;
+    if (Math.abs(wheelX) > 80) { setFocusPage(fpPage + (wheelX > 0 ? 1 : -1)); wheelX = -9999 * Math.sign(wheelX); }
+  }, { passive: true });
+  let dragX = null;
+  $(".view-focus").addEventListener("pointerdown", (e) => { if (e.target.closest("button, input, select, textarea, a, .tp-menu, .tag-menu, .marks")) return; dragX = e.clientX; });
+  addEventListener("pointerup", (e) => { if (dragX === null) return; const dx = e.clientX - dragX; dragX = null; if (Math.abs(dx) > 70) setFocusPage(fpPage + (dx < 0 ? 1 : -1)); });
   // timer type (Settings)
-  const typeHelp = { pomodoro: "Focus sessions with short and long breaks in between.", countdown: "One simple countdown. No breaks, no cycle.", countup: "A stopwatch that keeps counting up. Press the flag to mark a time." };
+  const typeHelp = { pomodoro: "Focus sessions with short and long breaks in between.", countdown: "One simple countdown. No breaks, no cycle. (The stopwatch is on its own page: swipe right in Focus.)" };
   function renderTypeTabs() {
     $$("#typeTabs button").forEach((b) => b.classList.toggle("active", b.dataset.t === ttype()));
     $("#typeHelp").textContent = typeHelp[ttype()];
@@ -630,6 +688,44 @@
     return { text: rest || hostOf(m[0]), link: m[0] };
   }
 
+  // amounts: "12 / 20 slides" on a task or subtask; reaching the total ticks it off
+  let goalEditing = null; // "taskId" or "taskId:subId"
+  const goalOf = (t) => {
+    if (t.goal && t.goal.total > 0) return { ...t.goal, own: true };
+    const gs = (t.subs || []).filter((x) => x.goal && x.goal.total > 0);
+    if (!gs.length) return null;
+    const total = gs.reduce((a, x) => a + x.goal.total, 0), done = gs.reduce((a, x) => a + Math.min(x.goal.done, x.goal.total), 0);
+    const units = [...new Set(gs.map((x) => x.goal.unit).filter(Boolean))];
+    return { total, done, unit: units.length === 1 ? units[0] : "", own: false };
+  };
+  const goalChip = (g, small) => {
+    if (!g) return "";
+    const pct = Math.min(100, Math.round((g.done / g.total) * 100));
+    return `<span class="goal ${small ? "sm" : ""} ${g.done >= g.total ? "full" : ""}">
+      ${g.own !== false ? `<button type="button" data-act="gminus" aria-label="One less">−</button>` : ""}
+      <span class="goal-bar"><i style="width:${pct}%"></i></span>
+      <b data-act="goal">${g.done}/${g.total}</b>${g.unit ? `<em>${escapeHtml(g.unit)}</em>` : ""}
+      ${g.own !== false ? `<button type="button" data-act="gplus" aria-label="One more">+</button>` : ""}</span>`;
+  };
+  const goalForm = (g) => `<form class="goal-form" data-act="goalform">
+      <input type="number" name="done" min="0" value="${g ? g.done : 0}" aria-label="Done" /> <span>of</span>
+      <input type="number" name="total" min="1" value="${g ? g.total : ""}" placeholder="20" aria-label="Total" required />
+      <input type="text" name="unit" maxlength="20" value="${g ? escapeHtml(g.unit || "") : ""}" placeholder="pages, slides…" list="goalUnits" aria-label="What" />
+      <button class="btn primary small">Save</button>${g ? `<button type="button" class="link-btn" data-act="goalclear">Remove</button>` : ""}</form>`;
+  function stepGoal(t, st, d) {
+    const it = st || t; if (!it.goal) return;
+    it.goal.done = Math.max(0, Math.min(it.goal.total, it.goal.done + d));
+    const full = it.goal.done >= it.goal.total;
+    if (st) {
+      const was = st.done; st.done = full;
+      t.done = t.subs.length > 0 && t.subs.every((x) => x.done);
+      if (full && !was) toast(`✓ ${st.text}`);
+    } else {
+      const was = t.done; t.done = full; if (full) t.subs.forEach((x) => (x.done = true));
+      if (full && !was) { toast(`✓ Done: ${t.text} 🎉`); playSound("chime", Math.min(settings.alarmVol, 0.4)); }
+    }
+  }
+
   function renderTasks() {
     const list = $("#taskList");
     if (!tasks.length) {
@@ -644,14 +740,17 @@
             <input type="checkbox" data-act="done" ${t.done ? "checked" : ""} aria-label="Done" />
             <div class="task-main">
               <span class="task-text" data-act="edit" title="Double-click to edit">${escapeHtml(t.text)}</span>
-              ${(t.link || t.subs.length) ? `<div class="task-meta">
+              ${(t.link || t.subs.length || goalOf(t)) ? `<div class="task-meta">
+                ${goalChip(goalOf(t))}
                 ${t.link ? `<a class="link-chip" href="${escapeHtml(t.link)}" target="_blank" rel="noopener">${icon("link")}<span>${escapeHtml(hostOf(t.link))}</span></a>` : ""}
                 ${t.subs.length ? `<button class="sub-count" data-act="toggle">${icon("caretright", "caret")}${doneSubs}/${t.subs.length}</button>` : ""}
               </div>` : ""}
+              ${goalEditing === t.id ? goalForm(t.goal) : ""}
               ${linkEditing === t.id ? `<form class="link-form" data-act="linkform"><input type="text" inputmode="url" placeholder="https://…" value="${escapeHtml(t.link)}" /><button class="btn primary small">Save</button>${t.link ? `<button type="button" class="link-btn" data-act="unlink">Remove</button>` : ""}</form>` : ""}
             </div>
             <div class="task-actions">
               <button data-act="focuson" title="Focus on this">${icon("target")}</button>
+              <button data-act="setgoal" title="${t.goal ? "Edit amount" : "Add an amount (pages, slides…)"}">${icon("progress")}</button>
               <button data-act="addsub" title="Add subtask">${icon("plus")}</button>
               <button data-act="link" title="${t.link ? "Edit link" : "Add link"}">${icon("link")}</button>
               <button data-act="del" title="Delete">${icon("trash")}</button>
@@ -661,7 +760,10 @@
             ${t.subs.map((st) => `<li class="sub ${st.done ? "done" : ""}" data-sid="${st.id}">
               <input type="checkbox" data-act="subdone" ${st.done ? "checked" : ""} aria-label="Done" />
               <span data-act="subedit">${escapeHtml(st.text)}</span>
-              <button data-act="subdel" title="Delete">${icon("x")}</button></li>`).join("")}
+              ${st.goal ? goalChip({ ...st.goal, own: true }, true) : ""}
+              <button data-act="subgoal" class="sub-goal-btn" title="${st.goal ? "Edit amount" : "Add an amount"}">${icon("progress")}</button>
+              <button data-act="subdel" title="Delete">${icon("x")}</button>
+              ${goalEditing === t.id + ":" + st.id ? goalForm(st.goal) : ""}</li>`).join("")}
             <li class="sub-add"><form data-act="subform"><input type="text" placeholder="Add a subtask…" maxlength="120" /></form></li>
           </ul>` : ""}
         </li>`;
@@ -670,6 +772,7 @@
     const left = tasks.filter((t) => !t.done).length;
     $("#taskCount").textContent = `${left} of ${tasks.length} left`;
     if (typeof renderWorking === "function" && document.getElementById("taskPick")) try { renderWorking(); } catch {}
+    if (typeof renderFocusGoal === "function") try { renderFocusGoal(); } catch {}
   }
 
   $("#taskForm").addEventListener("submit", (e) => {
@@ -689,13 +792,17 @@
     const act = el.dataset.act;
     const sid = e.target.closest(".sub")?.dataset.sid;
     const st = sid && t.subs.find((x) => x.id === sid);
-    if (act === "done") { t.done = el.checked; if (t.done) t.subs.forEach((x) => (x.done = true)); }
+    if (act === "done") { t.done = el.checked; if (t.done) { t.subs.forEach((x) => { x.done = true; if (x.goal) x.goal.done = x.goal.total; }); if (t.goal) t.goal.done = t.goal.total; } }
     else if (act === "del") tasks = tasks.filter((x) => x !== t);
     else if (act === "toggle") t.open = !t.open;
     else if (act === "addsub") { t.open = true; t.adding = true; saveTasks(); renderTasks(); $(`.task[data-id="${t.id}"] .sub-add input`)?.focus(); return; }
     else if (act === "link") { linkEditing = linkEditing === t.id ? null : t.id; renderTasks(); $(`.task[data-id="${t.id}"] .link-form input`)?.focus(); return; }
     else if (act === "unlink") { t.link = ""; linkEditing = null; }
-    else if (act === "subdone") { st.done = el.checked; t.done = t.subs.length > 0 && t.subs.every((x) => x.done); }
+    else if (act === "setgoal" || (act === "goal" && !st)) { goalEditing = goalEditing === t.id ? null : t.id; renderTasks(); $(`.task[data-id="${t.id}"] .goal-form input[name=total]`)?.focus(); return; }
+    else if (act === "subgoal" || (act === "goal" && st)) { const k = t.id + ":" + st.id; goalEditing = goalEditing === k ? null : k; renderTasks(); $(`.sub[data-sid="${st.id}"] .goal-form input[name=total]`)?.focus(); return; }
+    else if (act === "gplus" || act === "gminus") stepGoal(t, st, act === "gplus" ? 1 : -1);
+    else if (act === "goalclear") { if (st) delete st.goal; else delete t.goal; goalEditing = null; }
+    else if (act === "subdone") { st.done = el.checked; if (st.goal && st.done) st.goal.done = st.goal.total; t.done = t.subs.length > 0 && t.subs.every((x) => x.done); }
     else if (act === "subdel") t.subs = t.subs.filter((x) => x !== st);
     else return;
     saveTasks(); renderTasks();
@@ -703,6 +810,13 @@
   $("#taskList").addEventListener("submit", (e) => {
     e.preventDefault();
     const li = e.target.closest(".task"); const t = tasks.find((x) => x.id === li.dataset.id);
+    if (e.target.dataset.act === "goalform") {
+      const f = new FormData(e.target), total = Math.max(1, Math.round(+f.get("total") || 0));
+      const done = Math.max(0, Math.min(total, Math.round(+f.get("done") || 0)));
+      const sid = e.target.closest(".sub")?.dataset.sid, st = sid && t.subs.find((x) => x.id === sid);
+      const it = st || t; it.goal = { total, done, unit: String(f.get("unit") || "").trim().slice(0, 20) };
+      goalEditing = null; stepGoal(t, st, 0); saveTasks(); renderTasks(); return;
+    }
     const input = $("input", e.target); const v = input.value.trim();
     if (e.target.dataset.act === "subform") {
       if (!v) return;
@@ -765,6 +879,24 @@
     if (ct.sid) { const st = t.subs.find((x) => x.id === ct.sid); return st ? { t, st, label: st.text, sub: t.text } : null; }
     return { t, label: t.text };
   }
+  // the current task's amount, as a bar under the timer
+  function renderFocusGoal() {
+    const box = $("#focusGoal"); if (!box) return;
+    const c = findCur();
+    const it = c ? (c.st || c.t) : null;
+    const g = it ? (c.st ? (c.st.goal ? { ...c.st.goal, own: true } : null) : goalOf(c.t)) : null;
+    box.classList.toggle("hidden", !g);
+    if (!g) return;
+    const pct = Math.min(100, (g.done / g.total) * 100);
+    box.classList.toggle("full", g.done >= g.total);
+    box.innerHTML = `<div class="fg-top"><span>${escapeHtml(c.label)}</span><b>${g.done} / ${g.total}${g.unit ? ` ${escapeHtml(g.unit)}` : ""}</b></div>
+      <div class="fg-row">${g.own ? `<button data-fg="-1" aria-label="One less">−</button>` : ""}<span class="fg-bar"><i style="width:${pct}%"></i></span>${g.own ? `<button data-fg="1" aria-label="One more">+</button>` : ""}</div>`;
+  }
+  $("#focusGoal").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fg]"); if (!b) return;
+    const c = findCur(); if (!c) return;
+    stepGoal(c.t, c.st || null, +b.dataset.fg); saveTasks(); renderTasks();
+  });
   function renderWorking() {
     const c = findCur();
     if (curTask && !c) { curTask = null; store.set("curTask", null); }
@@ -778,7 +910,7 @@
     const c = findCur(); wo.value = c ? c.label : "";
     store.set("workingOn", wo.value);
     $("#tpMenu").classList.add("hidden");
-    renderWorking(); renderTasks();
+    renderWorking(); renderTasks(); renderFocusGoal();
   }
   function openTaskMenu() {
     const q = wo.value.trim().toLowerCase();
@@ -850,7 +982,7 @@
     const id = b.closest(".task").dataset.id;
     setCurrent({ id }); closePanels(); setView("focus");
   }, true);
-  renderWorking();
+  renderWorking(); renderFocusGoal();
 
   // ---------- focuspace menu (click the name) ----------
   const MENU = [
@@ -1577,7 +1709,7 @@
       const item = addToHistory(url, app);
       if (title) { item.title = title; saveHistory(); }
       renderHistory();
-      openYtApp(real, app);
+      if (POPUP_APPS.has(app)) openAppPopup(app, real); else openYtApp(real, app);
       return;
     }
     if (app === "soundcloud") { toast("Install the focuspace helper to play SoundCloud inside focuspace"); return; }
@@ -1759,7 +1891,7 @@
   const frames = {}; // app → iframe
   function renderAppTabs() {
     $("#yaApps").innerHTML = Object.entries(APPS).map(([k, a]) =>
-      `<button class="ya-app ${k === curApp ? "on" : ""} ${frames[k] ? "open" : ""}" data-app="${k}" style="--c:${a.color}"><i></i>${a.name}</button>`).join("");
+      `<button class="ya-app ${k === curApp ? "on" : ""} ${frames[k] ? "open" : ""}" data-app="${k}" style="--c:${a.color}" ${POPUP_APPS.has(k) ? 'title="Opens in its own window (so you can sign in)"' : ""}><i></i>${a.name}${POPUP_APPS.has(k) ? " ↗" : ""}</button>`).join("");
   }
   function showApp(key, url) {
     const A = APPS[key] || APPS.youtube;
@@ -1808,8 +1940,28 @@
     document.body.classList.toggle("app-open", on);
     $$("#bgVideo video").forEach((v) => { if (on || settings.perfVideo === false) v.pause(); else if (v.classList.contains("on") && v.classList.contains("top")) v.play().catch(() => {}); });
   }
+  const appWindowOpen = () => !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min");
+  // Apple Music and Spotify only let you sign in in a normal window, so they open in their own window
+  // (linked to the mini player through the helper) instead of inside focuspace
+  const POPUP_APPS = new Set(["apple", "spotify"]);
+  const popupWins = {};
+  function openAppPopup(key, url) {
+    const w = Math.min(1100, Math.round(screen.availWidth * 0.55)), h = Math.min(860, Math.round(screen.availHeight * 0.85));
+    const left = Math.round((screen.availLeft || 0) + screen.availWidth - w - 24), top = Math.round((screen.availTop || 0) + 40);
+    const target = (url || APPS[key].home).replace(/#.*$/, "") + "#focuspace";
+    const old = popupWins[key];
+    if (old && !old.closed && !url) { try { old.focus(); return; } catch {} }
+    const win = window.open(target, "focuspace-" + key, `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+    if (!win) { toast("Chrome blocked the window. Allow pop-ups for this site"); return; }
+    popupWins[key] = win;
+    if (!store.get("popupTip_" + key)) { store.set("popupTip_" + key, true); toast(`${APPS[key].name} opens in its own window so you can sign in. What plays there shows in the mini player`); }
+  }
   function openMusicApp(key) {
-    if (detectHelper()) { openYtApp(undefined, key); return; }
+    if (POPUP_APPS.has(key)) { if (detectHelper()) openAppPopup(key); else openMusicAppNoHelper(key); return; }
+    if (detectHelper()) { if (appWindowOpen() && curApp === key) { minimiseYtApp(); return; } openYtApp(undefined, key); return; }
+    openMusicAppNoHelper(key);
+  }
+  function openMusicAppNoHelper(key) {
     const w = Math.min(1180, Math.round(screen.availWidth * 0.62)), h = Math.min(860, Math.round(screen.availHeight * 0.86));
     toast("The focuspace helper isn't running, so apps can't open inside focuspace. Check it's turned on in chrome://extensions");
     const win = window.open(APPS[key].home, "focuspace-" + key, `popup=yes,width=${w},height=${h}`);
@@ -1829,7 +1981,54 @@
     $("#ytApp").classList.add("hidden"); $("#ytApp").classList.remove("ya-min", "ya-max");
     setAppOpen(false);
   }
-  $("#yaApps").addEventListener("click", (e) => { const b = e.target.closest("[data-app]"); if (b) showApp(b.dataset.app); });
+  // resize from any edge or corner, move by dragging the top bar; remembered
+  (() => {
+    const app = $("#ytApp");
+    ["n", "s", "e", "w", "ne", "nw", "se", "sw"].forEach((d) => { const h = document.createElement("i"); h.className = "ya-h ya-h-" + d; h.dataset.dir = d; app.appendChild(h); });
+    const MINW = 420, MINH = 300;
+    const clamp = (r) => {
+      const W = innerWidth, H = innerHeight;
+      r.w = Math.max(MINW, Math.min(W - 16, r.w)); r.h = Math.max(MINH, Math.min(H - 16, r.h));
+      r.x = Math.max(8 - r.w + 120, Math.min(W - 120, r.x)); r.y = Math.max(8, Math.min(H - 60, r.y));
+      return r;
+    };
+    const apply = (r) => {
+      app.classList.add("ya-free"); app.classList.remove("ya-max");
+      Object.assign(app.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+    };
+    const saved = store.get("yaRect", null);
+    if (saved) apply(clamp({ ...saved }));
+    let drag = null;
+    const start = (e, dir) => {
+      const b = app.getBoundingClientRect();
+      drag = { dir, sx: e.clientX, sy: e.clientY, r: { x: b.left, y: b.top, w: b.width, h: b.height } };
+      document.body.classList.add("ya-dragging"); e.preventDefault();
+      if (app.classList.contains("ya-max") || !app.classList.contains("ya-free")) apply(drag.r);
+    };
+    app.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest(".ya-h"); if (h) { start(e, h.dataset.dir); return; }
+      if (e.target.closest(".ya-bar") && !e.target.closest("button, input, a")) start(e, "move");
+    });
+    addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy, r = { ...drag.r }, d = drag.dir;
+      if (d === "move") { r.x += dx; r.y += dy; }
+      else {
+        if (d.includes("e")) r.w += dx;
+        if (d.includes("s")) r.h += dy;
+        if (d.includes("w")) { r.w -= dx; r.x += dx; if (r.w < MINW) { r.x -= MINW - r.w; } }
+        if (d.includes("n")) { r.h -= dy; r.y += dy; if (r.h < MINH) { r.y -= MINH - r.h; } }
+      }
+      apply(clamp(r));
+    });
+    addEventListener("pointerup", () => {
+      if (!drag) return; drag = null; document.body.classList.remove("ya-dragging");
+      const b = app.getBoundingClientRect(); store.set("yaRect", { x: b.left, y: b.top, w: b.width, h: b.height });
+    });
+    app.querySelector(".ya-bar").addEventListener("dblclick", (e) => { if (!e.target.closest("button")) app.classList.toggle("ya-max"); });
+    addEventListener("resize", () => { if (app.classList.contains("ya-free")) { const b = app.getBoundingClientRect(); apply(clamp({ x: b.left, y: b.top, w: b.width, h: b.height })); } });
+  })();
+  $("#yaApps").addEventListener("click", (e) => { const b = e.target.closest("[data-app]"); if (!b) return; if (POPUP_APPS.has(b.dataset.app)) openAppPopup(b.dataset.app); else showApp(b.dataset.app); });
   // Music panel → open an app
   $("#musicApps")?.addEventListener("click", (e) => { const b = e.target.closest("[data-app]"); if (b) openMusicApp(b.dataset.app); });
   $("#ytApp").addEventListener("click", (e) => {
@@ -1870,7 +2069,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.8.0";
+  const NEED_HELPER = "1.9.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -1906,9 +2105,14 @@
       if (frames[key]) { appHello.delete(key); frames[key].src = A.home; setTimeout(() => { if (!appHello.has(key) && frames[key] && curApp === key) showYtStuck(key); }, 9000); }
     }
   });
+  const popupStandIns = new WeakSet();
+  const sendToApp = (win, origin, msg) => {
+    if (win && popupStandIns.has(win)) window.postMessage({ ...msg, type: "focuspace-relay-cmd", app: win.popup }, location.origin);
+    else win?.postMessage(msg, origin);
+  };
   const ytwCmd = (cmd, value) => {
     const win = ytwWin || $("#yaView")?.contentWindow, origin = ytwOrigin || (APPS[curApp] || APPS.youtube).origin;
-    win?.postMessage({ type: "focuspace-yt-cmd", cmd, value }, origin);
+    sendToApp(win, origin, { type: "focuspace-yt-cmd", cmd, value });
   };
   function barShowYtw(st) {
     const pl = $("#player");
@@ -1946,20 +2150,26 @@
       $('[data-panel="musicPanel"]')?.classList.remove("playing");
     }
   }
+  const popupSrc = {}; // a stable stand-in "window" for each app that runs in its own window
   window.addEventListener("message", (e) => {
-    const key = appByOrigin(e.origin);
+    const relayed = e.origin === location.origin && e.source === window && e.data && e.data.relay && POPUP_APPS.has(e.data.relayApp);
+    const key = relayed ? e.data.relayApp : appByOrigin(e.origin);
     if (!key || !e.data || typeof e.data.type !== "string") return;
+    if (relayed && !popupSrc[key]) { popupSrc[key] = { popup: key }; popupStandIns.add(popupSrc[key]); }
+    const src = relayed ? popupSrc[key] : e.source;
+    const srcOrigin = relayed ? location.origin : e.origin;
+    e = { data: e.data, source: src, origin: srcOrigin, relayed };
     const d = { ...e.data, app: key };
-    if (d.type === "focuspace-yt-hello") { e.source?.postMessage({ type: "focuspace-yt-cmd", cmd: "glass", value: settings.perfYtGlass !== false }, e.origin); appHello.add(key); if (key === curApp) $("#yaWarn")?.classList.add("hidden"); return; }
+    if (d.type === "focuspace-yt-hello") { if (!e.relayed) e.source?.postMessage({ type: "focuspace-yt-cmd", cmd: "glass", value: settings.perfYtGlass !== false }, e.origin); appHello.add(key); if (key === curApp) $("#yaWarn")?.classList.add("hidden"); return; }
     if (d.type === "focuspace-yt-started") {
       // you started something from inside the window: tuck the window away, the bar takes over
-      if (d.byClick && !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) setTimeout(minimiseYtApp, 900);
+      if (d.byClick && !e.relayed && !$("#ytApp").classList.contains("hidden") && !$("#ytApp").classList.contains("ya-min")) setTimeout(minimiseYtApp, 900);
     } else if (d.type === "focuspace-yt-state") {
       const fromBarApp = e.source === ytwWin;
       if (d.has && ytwDismissed === (d.v || d.title) && (d.paused || d.ended)) return; // you closed it from the bar
       if (d.has && (!d.paused || fromBarApp || barSrc !== "ytw")) {
         // another app started playing: pause the one that was in the bar
-        if (!fromBarApp && !d.paused && ytwWin && ytwWin !== e.source) ytwWin.postMessage({ type: "focuspace-yt-cmd", cmd: "pause" }, ytwOrigin);
+        if (!fromBarApp && !d.paused && ytwWin && ytwWin !== e.source) sendToApp(ytwWin, ytwOrigin, { type: "focuspace-yt-cmd", cmd: "pause" });
         ytwWin = e.source; ytwOrigin = e.origin;
         ytwDismissed = null; ytw = d; barShowYtw(d);
       } else if (!d.has && fromBarApp && barSrc === "ytw") { ytw = null; barBackToOwn(); }
@@ -1974,6 +2184,8 @@
     else if (b.id === "pbPrev") ytwCmd("prev");
     else if (b.id === "pbNext") ytwCmd("next");
     else if (b.id === "playerClose") { ytwDismissed = ytw?.v || ytw?.title || null; ytwCmd("pause"); barBackToOwn(); }
+    else if (ytw && POPUP_APPS.has(ytw.app)) openAppPopup(ytw.app); // its own window: bring it to the front
+    else if (appWindowOpen() && curApp === (ytw?.app || curApp)) minimiseYtApp(); // click again: tuck it away
     else openYtApp(undefined, ytw?.app); // title / queue: bring that app's window back
   }, true);
   $("#pbVol").addEventListener("input", (e) => { if (barSrc === "ytw") { e.stopImmediatePropagation(); ytwCmd("volume", +e.target.value); } }, true);
@@ -3270,6 +3482,14 @@
   const closePanels = () => { document.body.classList.remove("left-open"); $$(".panel").forEach((p) => p.classList.remove("open")); $$(".cbtn[data-panel]").forEach((b) => b.classList.remove("active")); };
   $$(".cbtn[data-panel]").forEach((b) => b.addEventListener("click", () => openPanel(b.dataset.panel)));
   $$(".panel .close").forEach((b) => b.addEventListener("click", closePanels));
+  // click anywhere else (outside the open panel and its button) to close it
+  document.addEventListener("pointerdown", (e) => {
+    if (!document.querySelector(".panel.open")) return;
+    if (e.target.closest?.(".panel, .cbtn[data-panel], .brand-wrap, .chat-lightbox, .toast, .tag-menu, .tp-menu, .ya-bar, #ytApp")) return;
+    closePanels();
+  }, true);
+  // clicking into a music app (an iframe) doesn't reach us, but the page loses focus: close then too
+  addEventListener("blur", () => { setTimeout(() => { if (document.activeElement?.closest?.("#ytApp") && document.querySelector(".panel.open")) closePanels(); }, 0); });
 
   // fullscreen
   function toggleFullscreen() {
@@ -3366,9 +3586,11 @@
       return;
     }
     const k = e.key.toLowerCase();
-    if (e.code === "Space") { e.preventDefault(); $("#startBtn").click(); }
+    if (e.code === "Space") { e.preventDefault(); (document.body.dataset.view === "focus" && fpPage === 1 ? $("#swStart") : $("#startBtn")).click(); }
     else if (k === "r") $("#resetBtn").click();
-    else if (k === "m" && ttype() === "countup") addMark();
+    else if (k === "m" && document.body.dataset.view === "focus" && fpPage === 1) addMark();
+    else if (k === "arrowright" && document.body.dataset.view === "focus") setFocusPage(1);
+    else if (k === "arrowleft" && document.body.dataset.view === "focus") setFocusPage(0);
     else if (k === "t") openPanel("tasksPanel");
     else if (k === "s") openPanel("soundsPanel");
     else if (k === "b") openPanel("themesPanel");

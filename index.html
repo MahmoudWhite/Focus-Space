@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261206-1" rel="stylesheet"/>
+<link href="style.css?v=20261206-3" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -46,7 +46,7 @@
 <div class="clock" id="clock">00:00</div><button class="up-next hidden" id="upNext"></button>
 </section>
 <!-- FOCUS -->
-<section aria-label="Focus timer" class="view view-focus">
+<section aria-label="Focus timer" class="view view-focus"><div class="fp-page fp-timer">
 <div class="focus-head">
 <button class="tag-pill" id="tagPill" title="Tag this session"><span class="tag-dot"></span><span id="tagPillName">No tag</span><svg aria-hidden="true" class="ic chev" viewbox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg></button>
 <div class="tag-menu glass hidden" id="tagMenu"></div>
@@ -71,7 +71,7 @@
 <button aria-label="Reset" class="round" id="resetBtn" title="Reset (R). Hold to reset sessions too"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 107.5-7.5H8.5M8.5 4.5L11 2M8.5 4.5L11 7"></path></svg></button>
 <button class="btn primary" id="startBtn"><svg aria-hidden="true" class="ic i-play" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg><svg aria-hidden="true" class="ic i-pause" viewbox="0 0 24 24"><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="6.5" y="5"></rect><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="13.9" y="5"></rect></svg><span class="lbl">Start</span></button>
 <button aria-label="Skip" class="round" id="skipBtn" title="Skip"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"></path></svg></button>
-<button aria-label="Mark this time" class="round" id="markBtn" title="Mark this time (M)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 21V4M6 4h10l-2 4 2 4H6"></path></svg></button>
+
 </div>
 <div class="quick-add">
 <button data-add="1">+1 min</button><button data-add="5">+5 min</button><button data-add="10">+10 min</button>
@@ -84,9 +84,25 @@
 </div>
 <button aria-label="Settings for this mode" class="round sm" id="modeSettingsBtn" title="Settings for this mode"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><circle cx="12" cy="13" r="7.5"></circle><path d="M12 9v4l2.5 2M9.5 2.8h5"></path></svg></button>
 </div>
+<div class="focus-goal hidden" id="focusGoal"></div>
 <div class="session-info" id="sessionInfo">Session 1</div>
-<ol class="marks" id="marks"></ol>
-</section>
+
+</div><div aria-label="Stopwatch" class="fp-page fp-sw">
+<div class="sw-title">Stopwatch</div>
+<div class="time sw-time" id="swTime">00:00</div>
+<div class="timer-controls">
+<button aria-label="Reset stopwatch" class="round" id="swReset" title="Reset"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 107.5-7.5H8.5M8.5 4.5L11 2M8.5 4.5L11 7"></path></svg></button>
+<button class="btn primary" id="swStart"><svg aria-hidden="true" class="ic i-play" viewbox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg><svg aria-hidden="true" class="ic i-pause" viewbox="0 0 24 24"><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="6.5" y="5"></rect><rect fill="currentColor" height="14" rx="1.2" stroke="none" width="3.6" x="13.9" y="5"></rect></svg><span class="lbl">Start</span></button>
+<button aria-label="Mark this time" class="round" id="swMark" title="Mark this time (M)"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 21V4M6 4h10l-2 4 2 4H6"></path></svg></button>
+</div>
+<div class="sw-opts">
+<label class="sw-opt"><input id="swTenths" type="checkbox"/><span>Show tenths</span></label>
+<label class="sw-opt"><input id="swStats" type="checkbox"/><span>Count in my stats</span></label>
+</div>
+<div class="sw-info" id="swInfo">Runs on its own, even while your focus timer is going.</div>
+<ol class="marks" id="swMarks"></ol>
+</div>
+<div class="fp-nav"><button aria-label="Timer" class="fp-dot active" data-p="0"></button><button aria-label="Stopwatch" class="fp-dot" data-p="1"></button><button class="sw-chip hidden" id="swChip" title="Stopwatch"></button></div></section>
 <!-- AMBIENT -->
 <section aria-label="Ambient" class="view view-ambient">
 <div class="scene-switch glass">
@@ -119,12 +135,12 @@
 </button>
 <div class="pb-group">
 <button aria-label="Up next" class="pb-btn" id="pbQueue" title="Up next"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M9.5 7h10M9.5 12h10M9.5 17h10"></path><g fill="currentColor" stroke="none"><circle cx="5" cy="7" r="1.3"></circle><circle cx="5" cy="12" r="1.3"></circle><circle cx="5" cy="17" r="1.3"></circle></g></svg></button>
-<div class="pb-vol yt-only"><button aria-label="Volume" class="pb-btn" id="pbVolBtn" title="Volume"><svg aria-hidden="true" class="ic i-vol" viewbox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"></path></svg><svg aria-hidden="true" class="ic i-mute" viewbox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path d="M16 10l4 4M20 10l-4 4"></path></svg></button><div class="vol-panel" id="volPanel" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+<div class="pb-vol yt-only"><button aria-label="Volume" class="pb-btn" id="pbVolBtn" title="Volume"><svg aria-hidden="true" class="ic i-vol" viewbox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"></path></svg><svg aria-hidden="true" class="ic i-mute" viewbox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path d="M16 10l4 4M20 10l-4 4"></path></svg></button><div aria-label="Volume" aria-valuemax="100" aria-valuemin="0" class="vol-panel" id="volPanel" role="slider" tabindex="0">
 <div class="vol-num" id="volNum"><b>80</b></div>
 <div class="vol-pill" id="volPill"><i class="vol-fill"></i><span class="vol-ticks"></span>
-<button class="vol-mute" id="volMute" type="button" aria-label="Mute"><svg aria-hidden="true" viewbox="0 0 24 24"><path class="spk" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path class="w1" d="M15.5 9.5a3.5 3.5 0 010 5"></path><path class="w2" d="M18 7a7 7 0 010 10"></path><path class="x" d="M16 10l4 4M20 10l-4 4"></path></svg></button>
+<button aria-label="Mute" class="vol-mute" id="volMute" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><path class="spk" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"></path><path class="w1" d="M15.5 9.5a3.5 3.5 0 010 5"></path><path class="w2" d="M18 7a7 7 0 010 10"></path><path class="x" d="M16 10l4 4M20 10l-4 4"></path></svg></button>
 </div></div>
-<input aria-label="Volume" id="pbVol" max="100" min="0" type="range" value="80" hidden/></div>
+<input aria-label="Volume" hidden="" id="pbVol" max="100" min="0" type="range" value="80"/></div>
 <button aria-label="Stop and close" class="pb-btn" id="playerClose" title="Stop and close"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 </div>
 </div>
@@ -337,7 +353,7 @@
 <section class="set-sec" id="timerSettings">
 <h4>Timer</h4>
 <div class="field">Timer type in Focus mode
-<div class="seg tabs" id="typeTabs"><span class="seg-thumb"></span><button data-t="pomodoro">Pomodoro</button><button data-t="countdown">Countdown</button><button data-t="countup">Count-up</button></div>
+<div class="seg tabs" id="typeTabs"><span class="seg-thumb"></span><button data-t="pomodoro">Pomodoro</button><button data-t="countdown">Countdown</button></div>
 <p class="muted small" id="typeHelp"></p>
 </div>
 <div class="field cd-only">Countdown length
@@ -382,10 +398,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261206-1"></script>
-<script src="firebase-config.js?v=20261206-1"></script>
-<script src="scenes.js?v=20261206-1"></script>
-<script src="app.js?v=20261206-1"></script>
-<script src="rooms.js?v=20261206-1" type="module"></script>
+<script src="icons.js?v=20261206-3"></script>
+<script src="firebase-config.js?v=20261206-3"></script>
+<script src="scenes.js?v=20261206-3"></script>
+<script src="app.js?v=20261206-3"></script>
+<script src="rooms.js?v=20261206-3" type="module"></script>
+<datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>
