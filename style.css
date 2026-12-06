@@ -2558,3 +2558,9 @@ body[data-tstyle="default"] .timer-face .progress-bar, body[data-tstyle="flip"] 
 .ss-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 230px; overflow-y: auto; scrollbar-width: none; }
 .ss-grid button { padding: 10px 2px 8px; border-radius: 12px; display: grid; place-items: center; transition: background .2s, transform .25s cubic-bezier(.3, 1.6, .5, 1); }
 .ss-grid button:hover { background: rgba(255,255,255,.08); transform: scale(1.08) rotate(-2deg); }
+/* stickers: the ✓ sits just below the sticker, on the right */
+.msg.k-sticker .bubble { display: flex !important; flex-direction: column; align-items: flex-end; }
+.msg.k-sticker .bubble .tick { display: block !important; position: static !important; margin: 4px 6px 0 0 !important; opacity: .75; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+.msg.k-sticker .bubble .tick svg { width: 13px !important; height: 13px !important; }
+.msg.k-sticker .bubble .rbtn, .msg.k-sticker .bubble .meta { top: 40%; }
+.msg.k-sticker .bubble .tick { background: none !important; box-shadow: none !important; padding: 0 !important; width: auto !important; height: auto !important; border-radius: 0 !important; }
