@@ -2206,3 +2206,19 @@ body[data-tstyle="flip"] .tv-flip { display: flex !important; align-items: cente
 .cm-eq i:nth-child(5) { color: var(--m2); background: linear-gradient(0deg, var(--m2), var(--m1)) !important; animation-duration: 2s !important; }
 @keyframes cmEq2 { 0%, 100% { transform: scaleY(.3); } 30% { transform: scaleY(.85); } 55% { transform: scaleY(.5); } 80% { transform: scaleY(.7); } }
 .calm-music .cm-text b { color: #fff; }
+
+/* record + bars: tones of the site's accent (which follows the background), not rainbow colours */
+.calm-music { --m1: var(--ui, #ff9f5a); --m2: color-mix(in srgb, var(--ui, #ff9f5a) 45%, #fff); --m3: color-mix(in srgb, var(--ui, #ff9f5a) 55%, #1b1622); }
+.cm-rec { box-shadow: 0 6px 18px -4px rgba(0,0,0,.55), 0 0 18px -8px var(--m1), inset 0 0 0 1px rgba(255,255,255,.15) !important; }
+.cm-eq i { box-shadow: none !important; opacity: .95; }
+
+/* performance: no blur filters on big things (the music player holds a video frame — blurring it can freeze the page) */
+body.calm-idle .topbar, body.calm-idle .corner, body.calm-idle .player, body.calm-idle .fp-nav,
+body.calm-idle .fp-timer > *:not(.timer-face), body.calm-idle .fp-sw > *:not(.sw-time) { filter: none !important; }
+.topbar, .corner, .player, .fp-nav { transition: opacity .9s var(--ease) !important; }
+/* flip glass: lighter to draw */
+.tv-flip .fd { filter: none !important; }
+.tv-flip .ff1, .tv-flip .ff2 { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.tv-flip .fu, .tv-flip .fl { -webkit-backdrop-filter: blur(14px) saturate(1.4) !important; backdrop-filter: blur(14px) saturate(1.4) !important; }
+.tv-flip .fl { box-shadow: inset 0 -1px 0 rgba(255,255,255,.15), 0 18px 30px -16px rgba(0,0,0,.5) !important; }
+body.no-blur .tv-flip .fh { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

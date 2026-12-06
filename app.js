@@ -98,9 +98,12 @@
     el.style.setProperty("--cmt", `${(gap - inkTop).toFixed(1)}px`);
     el.style.setProperty("--cmb", `${(inkBottom - size).toFixed(1)}px`);
   }
-  addEventListener("resize", () => requestAnimationFrame(fitClock));
-  document.fonts?.addEventListener?.("loadingdone", () => fitClock());
-  document.fonts?.ready.then(() => fitClock());
+  // run at most once per frame, never from inside itself
+  let fitQueued = false;
+  const queueFit = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; try { fitClock(); } catch {} }); };
+  addEventListener("resize", queueFit);
+  document.fonts?.ready.then(queueFit);
+  setTimeout(queueFit, 1500); setTimeout(queueFit, 4000);
   function updateClock() {
     const now = new Date();
     let h = now.getHours();
@@ -108,7 +111,7 @@
     let text;
     if (settings.h24) text = `${pad(h)}:${m}`;
     else { const h12 = h % 12 || 12; text = `${h12}:${m}`; }
-    const ce = $("#clock"); if (ce.textContent !== text) { ce.textContent = text; fitClock(); }
+    const ce = $("#clock"); if (ce.textContent !== text) { ce.textContent = text; queueFit(); }
 
     const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night";
     const g = $("#greeting"); g.textContent = settings.name ? `${part}, ` : `${part}.`;
@@ -3312,6 +3315,7 @@
   // ---------- settings panel ----------
   const bind = (id, key, type = "value") => {
     const el = $(id);
+    if (!el) return; // never let one missing switch stop the whole app
     el[type === "check" ? "checked" : "value"] = settings[key];
     el.addEventListener("change", () => {
       let v = type === "check" ? el.checked : type === "num" ? Math.max(+el.min || 1, Math.min(+el.max || 999, parseInt(el.value) || defaults[key])) : el.value.trim();
@@ -3483,7 +3487,7 @@
   }
   function calmTick() {
     const b = document.body;
-    if (!b.classList.contains("calm-idle")) return;
+    if (!b.classList.contains("calm-idle") || !$("#calmLine") || !$("#calmMusic")) return;
     // encouragement: a new line every ~12s, cross-fading
     const running = timer.running || sw.running;
     const lineOn = settings.calmLines !== false && running;
@@ -3669,7 +3673,7 @@
     r.setProperty("--tfont", f.css); r.setProperty("--tweight", f.weight);
     r.setProperty("--tstyle", f.style || "normal"); r.setProperty("--tstretch", f.stretch || "100%"); r.setProperty("--tls", f.ls || "-0.055em");
     setTimeout(() => placeThumbs(), 300);
-    fitClock(); setTimeout(fitClock, 400); setTimeout(fitClock, 1500);
+    queueFit(); setTimeout(queueFit, 500); setTimeout(queueFit, 1800);
   }
   let allFontsLoaded = false;
   function renderFontGrid() {
@@ -3711,7 +3715,7 @@
 
   // --- clock size ---
   const clockSizes = { small: { name: "Small", z: 0.62 }, regular: { name: "Regular", z: 1 }, huge: { name: "Huge", z: 1.32 } };
-  function applyClockSize() { document.documentElement.style.setProperty("--csize", (clockSizes[settings.clockSize] || clockSizes.regular).z); fitClock(); }
+  function applyClockSize() { document.documentElement.style.setProperty("--csize", (clockSizes[settings.clockSize] || clockSizes.regular).z); queueFit(); }
   function renderSizeGrid() {
     const now = new Date(), t = settings.h24 ? `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}` : `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}`;
     $("#sizeGrid").innerHTML = Object.entries(clockSizes).map(([k, z]) =>
