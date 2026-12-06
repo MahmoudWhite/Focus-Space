@@ -31,7 +31,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30,
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -3585,11 +3585,41 @@
 
   bind("#nameInput", "name");
   bind("#setInterval", "interval", "num");
+  document.querySelectorAll("[data-iv]").forEach((b) => b.addEventListener("click", () => {
+    const el = $("#setInterval"); el.value = Math.max(1, Math.min(12, (parseInt(el.value) || 4) + +b.dataset.iv));
+    el.dispatchEvent(new Event("change"));
+  }));
   bind("#set24h", "h24", "check");
   bind("#setQuote", "showQuote", "check");
   bind("#setSceneColors", "sceneColors", "check");
   bind("#setCalm", "calm", "check");
   bind("#setCalmKeep", "calmKeep");
+  // glass: dark / light, how blurry, how tinted (live while dragging)
+  function applyGlass() {
+    const r = document.documentElement.style, light = settings.glassTone === "light";
+    const blur = +settings.glassBlur, tint = +settings.glassTint / 100;
+    r.setProperty("--gb", light ? "255, 255, 255" : "16, 16, 22");
+    r.setProperty("--gt", String(light ? tint * 0.75 : tint));
+    r.setProperty("--gblur", blur + "px");
+    r.setProperty("--gedge", light ? ".38" : ".14");
+    document.body.classList.toggle("glass-light", light);
+    const bv = $("#glassBlurVal"), tv = $("#glassTintVal");
+    if (bv) bv.textContent = document.body.classList.contains("no-blur") ? "off (Performance)" : blur ? blur + " px" : "none";
+    if (tv) tv.textContent = Math.round(tint * 100) + "%";
+    const seg = $("#glassTone");
+    if (seg) { $$("button", seg).forEach((b) => b.classList.toggle("active", b.dataset.g === (settings.glassTone || "dark"))); setTimeout(() => placeThumbs?.(), 0); }
+  }
+  [["#glassBlur", "glassBlur"], ["#glassTint", "glassTint"]].forEach(([id, key]) => {
+    const el = $(id); if (!el) return;
+    el.value = settings[key];
+    el.addEventListener("input", () => { settings[key] = +el.value; applyGlass(); });
+    el.addEventListener("change", () => { settings[key] = +el.value; saveSettings(); applyGlass(); });
+  });
+  $("#glassTone")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-g]"); if (!b) return;
+    settings.glassTone = b.dataset.g; saveSettings(); applyGlass();
+  });
+  applyGlass();
   bind("#setCalmMusic", "calmMusic");
   bind("#setCalmLines", "calmLines", "check");
   bind("#setConfetti", "confetti", "check");
@@ -3698,6 +3728,7 @@
     b.classList.toggle("no-anim", settings.perfAnim === false);
     b.classList.toggle("no-motion-bg", settings.perfVideo === false);
     b.classList.toggle("yt-solid", settings.perfYtGlass === false);
+    if (typeof applyGlass === "function") applyGlass();
     $$("#bgVideo video").forEach((v) => { if (settings.perfVideo === false) v.pause(); else if (v.classList.contains("top") && !b.classList.contains("app-open")) v.play().catch(() => {}); });
     $$("#yaBody iframe").forEach((f) => { try { f.contentWindow.postMessage({ type: "focuspace-yt-cmd", cmd: "glass", value: settings.perfYtGlass !== false }, new URL(f.src).origin); } catch {} });
     PERF.forEach((k) => { $("#" + k).checked = settings[k] !== false; });
@@ -3715,15 +3746,27 @@
 
   // --- clock size ---
   const clockSizes = { small: { name: "Small", z: 0.62 }, regular: { name: "Regular", z: 1 }, huge: { name: "Huge", z: 1.32 } };
-  function applyClockSize() { document.documentElement.style.setProperty("--csize", (clockSizes[settings.clockSize] || clockSizes.regular).z); queueFit(); }
+  // a slider from 50% to 150%, with Small / Regular / Huge pills as quick picks
+  const clockZ = () => { const n = +settings.clockScale; return n >= 0.5 && n <= 1.5 ? n : (clockSizes[settings.clockSize] || clockSizes.regular).z; };
+  function applyClockSize() { document.documentElement.style.setProperty("--csize", clockZ()); queueFit(); }
   function renderSizeGrid() {
-    const now = new Date(), t = settings.h24 ? `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}` : `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}`;
-    $("#sizeGrid").innerHTML = Object.entries(clockSizes).map(([k, z]) =>
-      `<button class="size-opt ${(settings.clockSize || "regular") === k ? "active" : ""}" data-size="${k}"><span class="size-prev"><b style="font-size:${Math.round(22 * z.z * z.z * 1.1)}px">${t}</b></span><small>${z.name}</small></button>`).join("");
+    const z = clockZ(), box = $("#sizeGrid"); if (!box) return;
+    if (!box.dataset.built) {
+      box.dataset.built = "1";
+      box.innerHTML = `<div class="size-slider"><span class="ss-a">A</span><input type="range" id="clockScale" min="50" max="150" step="1" aria-label="Clock size" /><span class="ss-b">A</span><b class="ss-val"></b></div>
+        <div class="size-pills">${Object.entries(clockSizes).map(([k, s]) => `<button type="button" data-size="${k}">${s.name}</button>`).join("")}</div>`;
+      const r = $("#clockScale", box);
+      r.addEventListener("input", () => { settings.clockScale = +r.value / 100; applyClockSize(); renderSizeGrid(); });
+      r.addEventListener("change", () => saveSettings());
+    }
+    const r = $("#clockScale", box); if (document.activeElement !== r) r.value = Math.round(z * 100);
+    r.style.setProperty("--p", ((z * 100 - 50) / 100 * 100) + "%");
+    $(".ss-val", box).textContent = Math.round(z * 100) + "%";
+    $$(".size-pills button", box).forEach((b) => b.classList.toggle("active", Math.abs(clockSizes[b.dataset.size].z - z) < 0.015));
   }
   $("#sizeGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-size]"); if (!b) return;
-    settings.clockSize = b.dataset.size; saveSettings(); applyClockSize(); renderSizeGrid();
+    settings.clockSize = b.dataset.size; settings.clockScale = clockSizes[b.dataset.size].z; saveSettings(); applyClockSize(); renderSizeGrid();
   });
   applyClockSize();
 

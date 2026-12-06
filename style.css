@@ -2222,3 +2222,99 @@ body.calm-idle .fp-timer > *:not(.timer-face), body.calm-idle .fp-sw > *:not(.sw
 .tv-flip .fu, .tv-flip .fl { -webkit-backdrop-filter: blur(14px) saturate(1.4) !important; backdrop-filter: blur(14px) saturate(1.4) !important; }
 .tv-flip .fl { box-shadow: inset 0 -1px 0 rgba(255,255,255,.15), 0 18px 30px -16px rgba(0,0,0,.5) !important; }
 body.no-blur .tv-flip .fh { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* the calm record + sound bars keep moving even with reduced motion / animations off (they're tiny and gentle) */
+@media (prefers-reduced-motion: reduce) {
+  .calm-music .cm-disc { animation: cmSpin 14s linear infinite !important; }
+  .calm-music .cm-eq i { animation: cmEq2 1.8s cubic-bezier(.45, 0, .55, 1) infinite !important; }
+  .calm-music .cm-eq i:nth-child(2) { animation-duration: 1.5s !important; } .calm-music .cm-eq i:nth-child(3) { animation-duration: 2.2s !important; }
+  .calm-music .cm-eq i:nth-child(4) { animation-duration: 1.7s !important; } .calm-music .cm-eq i:nth-child(5) { animation-duration: 2s !important; }
+}
+body.no-anim .calm-music .cm-disc, body.no-anim .calm-music .cm-eq i { animation-iteration-count: infinite !important; }
+body.no-anim .calm-music .cm-disc { animation-duration: 14s !important; }
+body.no-anim .calm-music .cm-eq i { animation-duration: 1.8s !important; }
+
+/* ===== clearer settings ===== */
+#settingsPanel .set-hint { margin: -2px 0 6px; font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.5); }
+#settingsPanel .set-sub { margin: 2px 0 8px 4px; padding: 4px 0 2px 14px; border-left: 2px solid rgba(255,255,255,.12); display: grid; gap: 8px;
+  transition: opacity .3s var(--ease); }
+#settingsPanel .set-sec:has(#setCalm:not(:checked)) #calmOpts,
+#settingsPanel .set-sec:has(#setQuote:not(:checked)) #quoteOpts { opacity: .35; pointer-events: none; }
+#settingsPanel .set-sec h4 { letter-spacing: .08em; }
+#settingsPanel a { color: rgba(255,255,255,.75); text-decoration: underline; text-underline-offset: 2px; }
+#settingsPanel a:hover { color: #fff; }
+#settingsPanel .perf-main { font-weight: 600; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.1); }
+
+/* ================= one glass for everything, set in Settings → Glass ================= */
+:root { --gb: 16, 16, 22; --gt: .26; --gblur: 22px; --gedge: .14; }
+/* light chrome: buttons, music bar, task box, view switch */
+.cbtn:not(.active), .views, .player, .task-card, .scene-switch, .chat-field, .island {
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 60%), rgba(var(--gb), var(--gt)) !important;
+  border: 1px solid rgba(255,255,255, var(--gedge)) !important;
+  -webkit-backdrop-filter: blur(var(--gblur)) saturate(1.5) !important; backdrop-filter: blur(var(--gblur)) saturate(1.5) !important; }
+.cbtn:not(.active):hover { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.02) 60%), rgba(var(--gb), var(--gt)) !important; }
+/* panels & menus hold text, so they're always a bit more tinted */
+.glass, .panel, .brand-menu, .tp-menu, .toast, .vol-pop {
+  background: rgba(var(--gb), min(calc(var(--gt) + .38), .96)) !important;
+  border: 1px solid rgba(255,255,255, var(--gedge)) !important;
+  -webkit-backdrop-filter: blur(calc(var(--gblur) + 8px)) saturate(1.6) !important; backdrop-filter: blur(calc(var(--gblur) + 8px)) saturate(1.6) !important; }
+/* light glass: frosted white, text gets a soft shadow so it stays readable */
+body.glass-light .cbtn:not(.active), body.glass-light .views, body.glass-light .player, body.glass-light .task-card { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 10px 30px -12px rgba(0,0,0,.35) !important; }
+body.glass-light .player, body.glass-light .cbtn, body.glass-light .task-card { text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+body.glass-light .panel, body.glass-light .glass, body.glass-light .brand-menu, body.glass-light .tp-menu, body.glass-light .toast { background: rgba(70, 70, 84, min(calc(var(--gt) + .45), .96)) !important; }
+/* performance mode: same see-through glass, just no blur (instead of solid dark) */
+body.no-blur .cbtn:not(.active), body.no-blur .views, body.no-blur .player, body.no-blur .task-card, body.no-blur .scene-switch {
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 60%), rgba(var(--gb), var(--gt)) !important; }
+body.no-blur .glass, body.no-blur .panel, body.no-blur .brand-menu, body.no-blur .tp-menu, body.no-blur .toast, body.no-blur .vol-pop {
+  background: rgba(var(--gb), min(calc(var(--gt) + .55), .97)) !important; }
+body.glass-light.no-blur .panel, body.glass-light.no-blur .glass, body.glass-light.no-blur .brand-menu, body.glass-light.no-blur .tp-menu { background: rgba(70, 70, 84, min(calc(var(--gt) + .6), .97)) !important; }
+#settingsPanel .range-val { float: right; font-size: 12px; color: rgba(255,255,255,.55); font-variant-numeric: tabular-nums; }
+#settingsPanel input[type="range"]#glassBlur, #settingsPanel input[type="range"]#glassTint { width: 100%; margin-top: 8px; }
+body.glass-light .task-card input::placeholder { color: rgba(255,255,255,.85); }
+
+/* the −/+ amount chip on tasks stays on one line */
+.task .goal, .task .goal * { flex: none !important; word-break: normal !important; white-space: nowrap; }
+.task .goal { flex-shrink: 0 !important; }
+.goal b { min-width: 2.6em; text-align: center; }
+/* no grey browser ▲▼ arrows on number boxes */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* the chat only scrolls up and down, never sideways */
+.chat-list, .ct-list, #rPane { overflow-x: hidden !important; overscroll-behavior-x: none; }
+.chat-list .msg { max-width: 100%; }
+
+/* amount chips never break apart ("7/19 slides" stays on one line) */
+.goal, .goal * { white-space: nowrap !important; word-break: normal !important; overflow-wrap: normal !important; flex-shrink: 0 !important; }
+.goal b { min-width: 0 !important; }
+.goal { flex-shrink: 0 !important; padding: 3px 5px !important; gap: 7px !important; }
+/* no native up/down arrows on number boxes (the −/+ buttons do that job) */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* chat: nothing can push the list sideways */
+.chat-list, .ct-list, #rPane { overflow-x: hidden !important; }
+.chat-list .msg { max-width: 100%; }
+/* replying: the name is bold and coloured */
+.reply-bar b { color: rgba(255,255,255,.6) !important; font-weight: 500 !important; }
+.reply-bar b strong { font-weight: 800; color: var(--ui, #0a84ff); }
+.rquote b { font-weight: 800 !important; color: var(--ui, #0a84ff) !important; }
+.chat-list, .ct-list { scrollbar-gutter: stable; }
+.chat-list { padding-right: 12px !important; padding-left: 6px !important; }
+.msg .meta { max-width: 80px; }
+.msg:not(.me) .bubble { max-width: min(255px, calc(100% - 70px)); }
+.msg.me .bubble { max-width: min(255px, calc(100% - 80px)); }
+
+/* clock size: slider + pills */
+#sizeGrid { display: grid !important; grid-template-columns: 1fr !important; gap: 10px !important; margin-top: 8px; }
+.size-slider { display: flex; align-items: center; gap: 10px; }
+.size-slider .ss-a { font-size: 12px; font-weight: 700; opacity: .6; }
+.size-slider .ss-b { font-size: 20px; font-weight: 700; opacity: .8; }
+.size-slider .ss-val { min-width: 42px; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.7); }
+#clockScale { flex: 1; -webkit-appearance: none; appearance: none; height: 6px; border-radius: 99px; outline: none;
+  background: linear-gradient(90deg, var(--ui) var(--p, 50%), rgba(255,255,255,.15) var(--p, 50%)); }
+#clockScale::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); cursor: grab; transition: transform .2s var(--spring); }
+#clockScale::-webkit-slider-thumb:active { transform: scale(1.15); cursor: grabbing; }
+#clockScale::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.size-pills { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
+.size-pills button { flex: 1; padding: 7px 0; border-radius: 999px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.7); transition: background .25s, color .25s, transform .25s var(--spring); }
+.size-pills button:hover { color: #fff; background: rgba(255,255,255,.08); }
+.size-pills button.active { background: var(--ui); color: var(--on-ui, #16121c); }

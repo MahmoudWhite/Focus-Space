@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261206-22" rel="stylesheet"/>
+<link href="style.css?v=20261206-26" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -325,31 +325,45 @@
 <label class="field">Your name <input id="nameInput" maxlength="30" placeholder="Friend" type="text"/></label>
 </section>
 <section class="set-sec">
-<h4>Appearance</h4>
+<h4>Colours</h4>
 <div class="field">Accent<div class="swatches" id="swatches"></div></div>
-<label class="check"><input id="setSceneColors" type="checkbox"/> Colours from the background</label>
-<label class="check"><input id="setCalm" type="checkbox"/> Fade everything but the time while focusing</label>
-<label class="field">While calm, also keep <select id="setCalmKeep"><option value="progress">The progress bar</option><option value="task">My current task</option><option value="dots">The session dots</option><option value="none">Nothing, just the time</option></select></label>
-<label class="field">While calm and music plays <select id="setCalmMusic"><option value="record">Show a spinning record</option><option value="bars">Show moving sound bars</option><option value="none">Show nothing</option></select></label>
-<label class="check"><input id="setCalmLines" type="checkbox"/> Little motivational lines while the timer runs</label>
-<label class="check"><input id="setConfetti" type="checkbox"/> Celebrate finished sessions &amp; tasks</label>
+<label class="check"><input id="setSceneColors" type="checkbox"/> Match colours to the background</label>
+<p class="set-hint">The buttons and highlights take their colour from your background.</p>
 <label class="field">Night mode <select id="setNight"><option value="off">Off</option><option value="on">On</option><option value="auto">Automatic (8 PM – 6 AM)</option></select></label>
+<p class="set-hint">Warmer and dimmer, easier on the eyes at night.</p>
+</section>
+<section class="set-sec">
+<h4>Glass</h4>
+<div class="field">Glass colour
+<div class="seg tabs" id="glassTone"><span class="seg-thumb"></span><button data-g="dark" type="button">Dark</button><button data-g="light" type="button">Light</button></div>
+</div>
+<label class="field">Blur <span class="range-val" id="glassBlurVal"></span><input id="glassBlur" max="40" min="0" step="1" type="range"/></label>
+<label class="field">Tint <span class="range-val" id="glassTintVal"></span><input id="glassTint" max="80" min="0" step="1" type="range"/></label>
+<p class="set-hint" id="glassHint">Applies to the buttons, music bar, task box, panels and menus.</p>
+</section>
+<section class="set-sec">
+<h4>Clock &amp; timer</h4>
 <div class="field">Timer style<div class="style-grid" id="styleGrid"></div></div>
 <div class="field">Clock size<div class="size-grid" id="sizeGrid"></div></div>
 <div class="field">Clock &amp; timer font<div class="font-grid" id="fontGrid"></div></div>
 <label class="check"><input id="set24h" type="checkbox"/> 24-hour clock</label>
-<label class="check"><input id="setQuote" type="checkbox"/> Show a quote</label>
+</section>
+<section class="set-sec">
+<h4>Calm focus</h4>
+<label class="check"><input id="setCalm" type="checkbox"/> Calm mode</label>
+<p class="set-hint">While the timer runs, everything except the time fades away after 4 seconds of not moving the mouse. Move it to bring everything back.</p>
+<div class="set-sub" id="calmOpts">
+<label class="field">Also keep on screen <select id="setCalmKeep"><option value="progress">The progress bar</option><option value="task">My current task</option><option value="dots">The session dots</option><option value="none">Nothing, just the time</option></select></label>
+<label class="field">When music is playing <select id="setCalmMusic"><option value="record">Show a spinning record</option><option value="bars">Show moving sound bars</option><option value="none">Show nothing</option></select></label>
+<label class="check"><input id="setCalmLines" type="checkbox"/> Motivational lines at the top</label>
+</div>
+<label class="check"><input id="setConfetti" type="checkbox"/> Confetti when you finish a session or task</label>
+</section>
+<section class="set-sec">
+<h4>Quotes</h4>
+<label class="check"><input id="setQuote" type="checkbox"/> Show a quote in the corner</label>
+<div class="set-sub" id="quoteOpts">
 <label class="field">New quote every <select id="setQuoteEvery"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">hour</option><option value="1440">day</option></select></label>
-<div class="perf-box">
-<h5>Performance</h5>
-<p class="muted small">If YouTube or the page feels laggy, turn these off. Performance mode turns them all off at once.</p>
-<label class="check perf-main"><input id="perfMode" type="checkbox"/> Performance mode</label>
-<label class="check"><input id="perfBlur" type="checkbox"/> Glass blur</label>
-<label class="check"><input id="perfYtGlass" type="checkbox"/> Glass look inside YouTube</label>
-<label class="check"><input id="perfVideo" type="checkbox"/> Moving backgrounds</label>
-<label class="check"><input id="perfAnim" type="checkbox"/> Animations</label>
-<label class="check"><input id="perfLand" type="checkbox"/> Snow &amp; rain piling up</label>
-<label class="check"><input id="perfFxFull" type="checkbox"/> Full-detail rain &amp; snow</label>
 </div>
 </section>
 <section class="set-sec" id="timerSettings">
@@ -372,7 +386,7 @@
 </div>
 <label class="check"><input id="cfgAuto" type="checkbox"/> <span id="cfgAutoLabel">Start automatically</span></label>
 </div>
-<label class="field pomo-only">Long break after every … focus sessions <input id="setInterval" max="12" min="1" type="number"/></label>
+<div class="field pomo-only">Long break after every … focus sessions<div class="stepper"><button data-iv="-1" type="button">−1</button><span><input id="setInterval" max="12" min="1" type="number"/> sessions</span><button data-iv="1" type="button">+1</button></div></div>
 <button class="btn ghost pomo-only" id="resetSessions" type="button">Reset sessions to 0</button>
 <label class="field">Alarm volume <input id="alarmVol" max="1" min="0" step="0.05" type="range"/></label>
 <label class="check"><input id="setNotify" type="checkbox"/> Browser notifications</label>
@@ -381,6 +395,17 @@
 <h4>Tags</h4>
 <ul class="tag-editor" id="tagEditor"></ul>
 <button class="btn ghost small" id="addTag" type="button">+ Add tag</button>
+</section>
+<section class="set-sec">
+<h4>Performance</h4>
+<p class="set-hint">If YouTube or the page feels slow, turn some of these off. Performance mode turns them all off at once.</p>
+<label class="check perf-main"><input id="perfMode" type="checkbox"/> Performance mode</label>
+<label class="check"><input id="perfBlur" type="checkbox"/> Glass blur</label>
+<label class="check"><input id="perfYtGlass" type="checkbox"/> Glass look inside YouTube</label>
+<label class="check"><input id="perfVideo" type="checkbox"/> Moving backgrounds</label>
+<label class="check"><input id="perfAnim" type="checkbox"/> Animations</label>
+<label class="check"><input id="perfLand" type="checkbox"/> Snow &amp; rain piling up</label>
+<label class="check"><input id="perfFxFull" type="checkbox"/> Full-detail rain &amp; snow</label>
 </section>
 <section class="set-sec">
 <h4>More</h4>
@@ -400,11 +425,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261206-22"></script>
-<script src="firebase-config.js?v=20261206-22"></script>
-<script src="scenes.js?v=20261206-22"></script>
-<script src="app.js?v=20261206-22"></script>
-<script src="rooms.js?v=20261206-22" type="module"></script>
+<script src="icons.js?v=20261206-26"></script>
+<script src="firebase-config.js?v=20261206-26"></script>
+<script src="scenes.js?v=20261206-26"></script>
+<script src="app.js?v=20261206-26"></script>
+<script src="rooms.js?v=20261206-26" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>

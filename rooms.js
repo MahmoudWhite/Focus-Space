@@ -525,6 +525,8 @@ function renderRoom() {
     $("#replyX").onclick = () => { if (threadId) closeThread(); else clearReply(); };
     $("#ctClose").onclick = closeThread;
     renderChat(true); renderTyping();
+    // never let the chat slide sideways (hover times / tails can poke past the edge)
+    [$("#chatList"), $("#ctList")].forEach((l) => l && l.addEventListener("scroll", () => { if (l.scrollLeft) l.scrollLeft = 0; }, { passive: true }));
     if (threadId) openThread(threadId);
   } else if (tab === "people") renderPeople();
   else renderRoomTab();
@@ -630,7 +632,8 @@ function startReply(id) {
   const root = m.rt && m.rt.id ? (messages.find((x) => x.id === m.rt.id) || { id: m.rt.id, name: m.rt.name, text: m.rt.text }) : m;
   replyTo = { id: root.id, name: root.name || "", text: root.rt ? root.rt.text : snippet(root) };
   const bar = $("#replyBar"); if (!bar) return;
-  $("b", bar).textContent = threadId ? "Reply in thread" : `Replying to ${firstName(root.name || "")}`;
+  const nb = $("b", bar); nb.textContent = threadId ? "Reply in thread · " : "Replying to ";
+  const who = document.createElement("strong"); who.textContent = firstName(root.name || ""); nb.append(who);
   $("span", bar).textContent = replyTo.text;
   bar.hidden = false; bar.classList.remove("in"); void bar.offsetWidth; bar.classList.add("in");
   $("#chatInput")?.focus();
