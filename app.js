@@ -3873,9 +3873,10 @@
       // the lowest it may sit: its bottom (plus the +min row that can open, ~56px) must stay clear of the music bar
       const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length ? pl.getBoundingClientRect() : null;
       const floor = (pr && pr.top < innerHeight - 4 ? pr.top : innerHeight - 90) - 18 - 56;
-      const want = Math.max(64, Math.min((innerHeight - r.height) / 2, floor - r.height));
+      const topMin = innerWidth <= 720 ? 58 : 64;
+      const want = Math.max(topMin, Math.min((innerHeight - r.height) / 2, floor - r.height));
       // not enough room even at the top: tuck away the small extras (tag, dots) so nothing ever overlaps
-      const tight = document.body.classList.contains("fp-tight"), room = floor - 64;
+      const tight = document.body.classList.contains("fp-tight"), room = floor - topMin;
       const tight2 = document.body.classList.contains("fp-tight2");
       if (!tight && room < r.height) document.body.classList.add("fp-tight");
       else if (tight && !tight2 && room < r.height) document.body.classList.add("fp-tight2");   // only on really short screens

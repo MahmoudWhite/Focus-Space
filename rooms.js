@@ -21,7 +21,10 @@ let room = null;          // { code, ref, data }
 let unsubs = [];
 let heartbeat = null;
 let tab = "chat";
-let messages = [];
+let messages = [];          // the chat on screen (room chat, or a private chat)
+let roomMsgs = [];          // the room's messages (kept even while a private chat is open)
+let chatCtx = null;         // null = room chat; { pair, uid } = private chat with a friend
+let dmMessages = [], dmSubs = [];
 const typingSeen = new Map();   // uid → { name, t } of people typing (t = when we last heard)
 let lastTypingWrite = 0;
 const chatNodes = new Map();    // message id → { el, sig } so the list updates without redrawing
@@ -105,6 +108,9 @@ async function signOut() { browsing = false; await leave({ silent: true }); awai
 const roomRef = (code) => fb.F.doc(fb.db, "rooms", code);
 const memberRef = (code, uid) => fb.F.doc(fb.db, "rooms", code, "members", uid);
 const msgCol = (code) => fb.F.collection(fb.db, "rooms", code, "messages");
+const chatPath = () => (chatCtx ? ["dms", chatCtx.pair] : ["rooms", room.code]);
+const chatCol = () => fb.F.collection(fb.db, ...chatPath(), "messages");
+const chatOk = () => !!(user && (chatCtx || room));
 
 async function createRoom(name, isPublic) {
   const { F } = fb, s = FS.settings;
@@ -161,7 +167,7 @@ async function join(code, { quiet = false } = {}) {
     if (room) await leave({ silent: true });
     room = { code, ref: roomRef(code), data: snap.data() };
     store.set("roomCode", code);
-    replyTo = null; threadId = null; tab = "chat"; messages = []; members = []; lastTimerSeq = null; typingSeen.clear(); chatNodes.clear(); chatNodesList = null;
+    replyTo = null; threadId = null; tab = "chat"; messages = []; roomMsgs = []; members = []; lastTimerSeq = null; typingSeen.clear(); chatNodes.clear(); chatNodesList = null;
     await F.setDoc(memberRef(code, user.uid), { uid: user.uid, name: myName(), photo: user.photoURL || "", joinedAt: F.serverTimestamp(), lastSeen: F.serverTimestamp(), ...profileData() });
     if (!quiet) F.addDoc(msgCol(code), { type: "system", uid: user.uid, text: `${firstName(myName())} joined`, at: F.serverTimestamp() }).catch(() => {});
     subscribe();
@@ -173,6 +179,7 @@ async function join(code, { quiet = false } = {}) {
 
 async function leave({ silent = false } = {}) {
   if (!room) return;
+  closeDm(true);
   const { F } = fb, code = room.code;
   stopTyping();
   unsubs.forEach((u) => u()); unsubs = []; try { pollWatch.clear(); pollVotes.clear(); } catch {}
@@ -203,11 +210,11 @@ function subscribe() {
     renderRoomHeader(); if (tab === "people") renderPeople();
   }, (err) => fail(err, "Members")));
   unsubs.push(F.onSnapshot(F.query(msgCol(code), F.orderBy("at", "desc"), F.limit(80)), (snap) => {
-    const firstLoad = !messages.length;
-    messages = snap.docs.map((d) => ({ id: d.id, pending: d.metadata.hasPendingWrites, ...d.data({ serverTimestamps: "estimate" }) })).reverse();
-    if (tab === "chat") renderChat();
-    const fresh = messages.filter((m) => m.type !== "system" && m.uid !== user.uid && ms(m.at) > lastRead);
-    const reading = panelOpen() && tab === "chat" && !document.hidden;
+    const firstLoad = !roomMsgs.length;
+    roomMsgs = snap.docs.map((d) => ({ id: d.id, pending: d.metadata.hasPendingWrites, ...d.data({ serverTimestamps: "estimate" }) })).reverse();
+    if (!chatCtx) { messages = roomMsgs; if (tab === "chat") renderChat(); }
+    const fresh = roomMsgs.filter((m) => m.type !== "system" && m.uid !== user.uid && ms(m.at) > lastRead);
+    const reading = panelOpen() && tab === "chat" && !chatCtx && !document.hidden;
     if (reading) markRead();
     else {
       setBadge(fresh.length);
@@ -220,6 +227,7 @@ function subscribe() {
   // who's typing right now
   typingSeen.clear();
   unsubs.push(F.onSnapshot(F.collection(fb.db, "rooms", code, "typing"), (snap) => {
+    if (chatCtx) return;
     snap.docChanges().forEach((ch) => {
       if (ch.doc.id === user.uid) return;
       const d = ch.doc.data({ serverTimestamps: "estimate" });
@@ -321,24 +329,26 @@ function roomMusicOff() {
 /* ---------------- chat ---------------- */
 function sendMessage(text, att) {
   text = (text || "").trim().slice(0, 500);
-  if ((!text && !att) || !room) return;
+  if ((!text && !att) || !chatOk()) return;
   stopTyping();
   const data = { type: "msg", uid: user.uid, name: myName(), photo: user.photoURL || "", text, at: fb.F.serverTimestamp() };
   if (att) data.att = att;
   if (replyTo) data.rt = replyTo;
   clearReply();
-  return fb.F.addDoc(msgCol(room.code), data).catch((e) => fail(e, "Message not sent"));
+  const p = fb.F.addDoc(chatCol(), data).catch((e) => fail(e, "Message not sent"));
+  if (chatCtx) dmPreview(chatCtx.uid, text || snippet({ att }));
+  return p;
 }
-const typingRef = () => fb.F.doc(fb.db, "rooms", room.code, "typing", user.uid);
+const typingRef = () => fb.F.doc(fb.db, ...chatPath(), "typing", user.uid);
 function onTyping(val) {
-  if (!room || !user) return;
+  if (!chatOk()) return;
   if (!val.trim()) { stopTyping(); return; }
   if (Date.now() - lastTypingWrite < 2000) return;
   lastTypingWrite = Date.now();
   fb.F.setDoc(typingRef(), { name: myName(), at: fb.F.serverTimestamp() }).catch(() => {});
 }
 function stopTyping() {
-  if (!lastTypingWrite || !room || !user) return;
+  if (!lastTypingWrite || !chatOk()) return;
   lastTypingWrite = 0;
   fb.F.deleteDoc(typingRef()).catch(() => {});
 }
@@ -370,7 +380,7 @@ async function shrinkImage(file) {
   return { data: out, w, h };
 }
 async function sendFile(file) {
-  if (!room || !file) return;
+  if (!chatOk() || !file) return;
   const F = fb.F;
   try {
     if (file.type.startsWith("image/")) {
@@ -380,7 +390,7 @@ async function sendFile(file) {
     } else if (file.type.startsWith("video/")) {
       if (file.size > 8 * 1024 * 1024) { toast("Videos can be up to 8 MB"); return; }
       const all = await readURL(file), CH = 700000, n = Math.ceil(all.length / CH);
-      const ref = F.doc(msgCol(room.code)); // pick the message id first, store the pieces under it
+      const ref = F.doc(chatCol()); // pick the message id first, store the pieces under it
       for (let i = 0; i < n; i++) {
         toast(`Sending video… ${Math.round((i / n) * 100)}%`);
         await F.setDoc(F.doc(ref, "chunks", String(i).padStart(3, "0")), { d: all.slice(i * CH, (i + 1) * CH) });
@@ -395,7 +405,7 @@ async function loadVideo(id, n, holder) {
   try {
     let url = videoUrls.get(id);
     if (!url) {
-      const snap = await fb.F.getDocs(fb.F.collection(fb.db, "rooms", room.code, "messages", id, "chunks"));
+      const snap = await fb.F.getDocs(fb.F.collection(fb.db, ...chatPath(), "messages", id, "chunks"));
       const parts = snap.docs.sort((a, b) => a.id.localeCompare(b.id)).map((d) => d.data().d).join("");
       if (!/^data:video\/[\w.+-]+;base64,/.test(parts)) throw new Error("bad video");
       const blob = await (await fetch(parts)).blob();
@@ -405,7 +415,8 @@ async function loadVideo(id, n, holder) {
   } catch (e) { holder.textContent = "Couldn't load this video"; }
 }
 function markRead() {
-  const last = messages[messages.length - 1];
+  if (chatCtx) return;
+  const last = roomMsgs[roomMsgs.length - 1];
   if (last) { lastRead = Math.max(lastRead, ms(last.at)); store.set("roomLastRead", lastRead); }
   setBadge(0);
 }
@@ -502,7 +513,8 @@ function renderRoom() {
       <button class="btn ghost small" id="rSwitch" title="Other rooms">${icon("users")} Rooms</button>
     </div>
     <div class="seg tabs" id="rTabs"><span class="seg-thumb"></span>
-      <button data-t="chat" class="${tab === "chat" ? "active" : ""}">Chat</button>
+      <button data-t="chat" class="${tab === "chat" ? "active" : ""}">Room</button>
+      <button data-t="dms" class="${tab === "dms" ? "active" : ""}">Chats</button>
       <button data-t="people" class="${tab === "people" ? "active" : ""}">People <span id="rOnline"></span></button>
       <button data-t="room" class="${tab === "room" ? "active" : ""}">Timer & music</button>
     </div>
@@ -512,11 +524,15 @@ function renderRoom() {
     navigator.clipboard?.writeText(link).then(() => toast("Invite link copied"), () => toast(link));
   };
   $("#rSwitch").onclick = async () => { browsing = true; await leave({ silent: true }); render(); };
-  $("#rTabs").onclick = (e) => { const b = e.target.closest("button[data-t]"); if (b) { tab = b.dataset.t; renderRoom(); } };
+  $("#rTabs").onclick = (e) => { const b = e.target.closest("button[data-t]"); if (!b) return; if (chatCtx) closeDm(true); tab = b.dataset.t; renderRoom(); };
   setTimeout(() => placeThumb($("#rTabs")), 0);
   renderRoomHeader();
-  if (tab === "chat") {
-    $("#rPane").innerHTML = `<div class="chat-list" id="chatList"></div>
+  if (tab === "chat" || (tab === "dms" && chatCtx)) {
+    const dmF = chatCtx ? (friends.find((x) => x.uid === chatCtx.uid) || { name: "Friend" }) : null;
+    $("#rPane").innerHTML = (dmF ? `<div class="dm-top"><button type="button" class="icon-btn" data-fr="back" aria-label="All chats">${icon("back")}</button>${avatar(dmF.photo, dmF.name)}<b>${esc(dmF.name)}</b>
+        <button type="button" class="btn ghost small" data-fr="invite" ${room ? "" : "disabled"} title="Invite to my room">Invite</button>
+        <button type="button" class="btn ghost small" data-fr="share" ${FS.currentMusic() ? "" : "disabled"} title="Share what I'm playing">Share music</button></div>` : "") +
+      `<div class="chat-list" id="chatList"></div>
       <div class="chat-thread" id="chatThread" hidden><div class="ct-head"><span>Thread</span><button type="button" class="ct-x" id="ctClose" aria-label="Close thread">Done</button></div><div class="ct-list" id="ctList"></div></div>
       <div class="chat-typing" id="chatTyping"><span class="tbubble"><i class="bfill"></i><span class="tdots"><i></i><i></i><i></i></span></span><span class="tw"></span></div>
       <div class="reply-bar" id="replyBar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg><div><b></b><span></span></div><button type="button" id="replyX" aria-label="Cancel reply">×</button></div>
@@ -582,6 +598,7 @@ function renderRoom() {
     [$("#chatList"), $("#ctList")].forEach((l) => l && l.addEventListener("scroll", () => { if (l.scrollLeft) l.scrollLeft = 0; }, { passive: true }));
     if (threadId) openThread(threadId);
   } else if (tab === "people") renderPeople();
+  else if (tab === "dms") { $("#rPane").innerHTML = `<div id="dmsBox" class="dms-box"></div>`; renderFriends(); }
   else renderRoomTab();
 }
 function placeThumb(seg) {
@@ -606,7 +623,7 @@ const fmtDur = (s) => { s = Math.max(0, Math.round(+s || 0)); return `${Math.flo
 let rec = null; // { mr, stream, chunks, ctx, an, t0, peaks, raf, timer }
 const VOICE_MAX = 120;
 async function startVoice() {
-  if (rec || !room) return;
+  if (rec || !chatOk()) return;
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { toast("Voice messages aren't supported in this browser"); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
@@ -698,12 +715,12 @@ document.addEventListener("click", (e) => {
 /* ---- documents ---- */
 const fmtSize = (b) => { b = +b || 0; return b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB"; };
 async function sendDocument(file) {
-  if (!room || !file) return;
+  if (!chatOk() || !file) return;
   if (file.size > 5 * 1024 * 1024) { toast("Documents can be up to 5 MB"); return; }
   const F = fb.F;
   try {
     const all = await readURL(file), CH = 700000, n = Math.ceil(all.length / CH);
-    const ref = F.doc(msgCol(room.code));
+    const ref = F.doc(chatCol());
     for (let i = 0; i < n; i++) {
       toast(`Sending ${file.name}… ${Math.round((i / n) * 100)}%`);
       await F.setDoc(F.doc(ref, "chunks", String(i).padStart(3, "0")), { d: all.slice(i * CH, (i + 1) * CH) });
@@ -718,7 +735,7 @@ document.addEventListener("click", async (e) => {
   const m = messages.find((x) => x.id === b.dataset.fid); if (!m?.att) return;
   b.classList.add("loading");
   try {
-    const snap = await fb.F.getDocs(fb.F.collection(fb.db, "rooms", room.code, "messages", m.id, "chunks"));
+    const snap = await fb.F.getDocs(fb.F.collection(fb.db, ...chatPath(), "messages", m.id, "chunks"));
     const url = snap.docs.sort((a, c) => a.id.localeCompare(c.id)).map((d) => d.data().d).join("");
     if (!/^data:[\w.+-]*\/?[\w.+-]*;base64,/.test(url) && !/^data:;base64,/.test(url)) throw new Error("bad file");
     const blob = await (await fetch(url)).blob();
@@ -784,10 +801,9 @@ function openPollMaker() {
   };
 }
 function watchPoll(id) {
-  if (pollWatch.has(id) || !room) return;
+  if (pollWatch.has(id) || !chatOk()) return;
   pollWatch.add(id);
-  const code = room.code;
-  unsubs.push(fb.F.onSnapshot(fb.F.collection(fb.db, "rooms", code, "messages", id, "votes"), (snap) => {
+  (chatCtx ? dmSubs : unsubs).push(fb.F.onSnapshot(fb.F.collection(fb.db, ...chatPath(), "messages", id, "votes"), (snap) => {
     const v = {}; snap.forEach((d) => { v[d.id] = d.data().opt; });
     pollVotes.set(id, v); paintPoll(id);
   }, () => {}));
@@ -809,9 +825,9 @@ function paintPoll(id) {
   });
 }
 document.addEventListener("click", (e) => {
-  const b = e.target.closest?.(".att-poll .ap-opt"); if (!b || !room || !user) return;
+  const b = e.target.closest?.(".att-poll .ap-opt"); if (!b || !chatOk()) return;
   const id = b.closest(".att-poll").dataset.pid, i = +b.dataset.i;
-  const ref = fb.F.doc(fb.db, "rooms", room.code, "messages", id, "votes", user.uid);
+  const ref = fb.F.doc(fb.db, ...chatPath(), "messages", id, "votes", user.uid);
   const cur = (pollVotes.get(id) || {})[user.uid];
   (cur === i ? fb.F.deleteDoc(ref) : fb.F.setDoc(ref, { opt: i, at: fb.F.serverTimestamp() })).catch((err) => fail(err, "Vote"));
 });
@@ -859,10 +875,12 @@ function attHTML(m) {
     const opts = (Array.isArray(a.opts) ? a.opts : []).slice(0, 6);
     return `<div class="att-poll" data-pid="${esc(m.id)}"><div class="ap-q">${esc(String(a.q || "").slice(0, 140))}</div><div class="ap-sub">Poll · tap to vote</div>${opts.map((o, i) => `<button type="button" class="ap-opt" data-i="${i}"><span class="ap-fill"></span><span class="ap-check"></span><span class="ap-txt">${esc(String(o).slice(0, 80))}</span><span class="ap-n"></span></button>`).join("")}<div class="ap-total"></div></div>`;
   }
+  if (a.kind === "invite") return `<div class="att-card"><span class="ac-ic">🏠</span><span class="ac-txt"><b>${esc(String(a.roomName || "A room").slice(0, 60))}</b><small>Room invite · ${esc(a.code || "")}</small></span>${m.uid !== user?.uid ? `<button type="button" class="btn primary small" data-fr="join" data-code="${esc(a.code || "")}">Join</button>` : ""}</div>`;
+  if (a.kind === "music") return `<div class="att-card"><span class="ac-ic">🎵</span><span class="ac-txt"><b>${esc(String(a.title || "Some music").slice(0, 80))}</b><small>Shared music</small></span><button type="button" class="btn primary small" data-fr="play" data-url="${esc(a.url || "")}">Play</button></div>`;
   if (a.kind === "video") return `<div class="att-video" data-vid="${esc(m.id)}" data-n="${+a.chunks || 0}">Loading video…</div>`;
   return "";
 }
-const snippet = (m) => (m.text || (m.att ? ({ video: "🎬 Video", audio: "🎤 Voice message", file: "📄 " + (m.att.name || "Document"), poll: "📊 " + (m.att.q || "Poll"), sticker: "✨ Sticker" }[m.att.kind] || "📷 Photo") : "")).slice(0, 90);
+const snippet = (m) => (m.text || (m.att ? ({ video: "🎬 Video", audio: "🎤 Voice message", file: "📄 " + (m.att.name || "Document"), poll: "📊 " + (m.att.q || "Poll"), sticker: "✨ Sticker", invite: "🏠 Room invite", music: "🎵 Shared music" }[m.att.kind] || "📷 Photo") : "")).slice(0, 90);
 function msgHTML(m, mine, grouped, replies, inThread) {
   if (m.type === "system") return `<div class="msg-sys">${esc(m.text)}</div>`;
   const rt = m.rt && !inThread ? `<button type="button" class="rquote" data-thread="${esc(m.rt.id)}"><b>${esc(firstName(m.rt.name || ""))}</b> ${esc(m.rt.text || "")}</button>` : "";
@@ -884,7 +902,7 @@ function renderChat(force) {
   const list = $("#chatList"); if (!list) return;
   if (chatNodesList !== list) { chatNodes.clear(); chatNodesList = list; list.innerHTML = ""; force = true; }
   const nearBottom = force || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-  if (!messages.length) { chatNodes.clear(); list.innerHTML = `<div class="msg-sys">Say hi 👋 Messages are only visible to people in this room.</div>`; return; }
+  if (!messages.length) { chatNodes.clear(); list.innerHTML = `<div class="msg-sys">Say hi 👋 ${chatCtx ? "Only the two of you can see these messages." : "Messages are only visible to people in this room."}</div>`; return; }
   list.querySelectorAll(":scope > .msg-sys.empty, :scope > .msg-sys:not([data-id])").forEach((e) => { if (!e.dataset.id) e.remove(); });
   let lastUid = null, lastT = 0, prev = null;
   const keep = new Set();
@@ -1045,7 +1063,7 @@ function renderPeople() {
   const left = (m) => { const s = m.endAt ? Math.round((m.endAt - Date.now()) / 60000) : 0; return m.status === "focus" || m.status === "break" ? (s > 0 ? `${s}m left` : "") : ""; };
   const today = dayKey();
   pane.innerHTML = togetherHTML() + `<div class="people">${list.map((m) => `
-    <div class="person ${isOnline(m) ? "" : "away"}">
+    <div class="person ${isOnline(m) ? "" : "away"} ${m.uid !== user.uid ? "tappable" : ""}" data-puid="${m.uid}" data-pname="${esc(m.name)}" data-pphoto="${esc(m.photo || "")}" ${m.uid !== user.uid ? `title="Chat privately with ${esc(firstName(m.name))}"` : ""}>
       ${avatar(m.photo, m.name)}<span class="dot-online"></span>
       <div class="p-main"><b>${esc(m.name)}${m.uid === user.uid ? " (you)" : ""}${m.uid === room.data.ownerUid ? ` <i class="host">Host</i>` : ""}</b>
         <small>${m.task ? esc(m.task) : isOnline(m) ? "No task set" : "Away"}</small>
@@ -1174,7 +1192,7 @@ function watchFriends() {
       const old = before.get(f.uid);
       if (old && f.status === "in" && old.status !== "in") toast(`${firstName(f.name)} wants to be friends`);
       if (old && f.status === "friends" && old.status === "out") toast(`${firstName(f.name)} accepted your friend request`);
-      if (old && f.lastBy === f.uid && ms(f.lastAt) > ms(old.lastAt) && dmWith !== f.uid) toast(`${firstName(f.name)}: ${f.lastText}`);
+      if (old && f.lastBy === f.uid && ms(f.lastAt) > ms(old.lastAt) && !(dmWith === f.uid && panelOpen())) toast(`💬 ${firstName(f.name)}: ${f.lastText}`);
     });
     updateFriendBadge(); renderFriends();
   }, (err) => console.warn("friends", err));
@@ -1183,6 +1201,7 @@ function unreadOf(f) { return f.status === "friends" && f.lastBy === f.uid && ms
 function updateFriendBadge() {
   const n = friends.filter((f) => f.status === "in" || unreadOf(f)).length;
   const t = $('#settingsPanel .set-tabs button[data-st="friends"]'); if (t) t.dataset.badge = n || "";
+  const c = $('#rTabs button[data-t="dms"]'); if (c) c.dataset.badge = n || "";
 }
 async function addFriend(code) {
   code = (code || "").trim().toUpperCase();
@@ -1201,6 +1220,23 @@ async function addFriend(code) {
     toast(`Request sent to ${firstName(t.name)}`);
   } catch (err) { fail(err, "Couldn't send the request"); }
 }
+async function addFriendByUid(uid, name, photo) {
+  const { F } = fb;
+  try {
+    const incoming = friends.find((f) => f.uid === uid && f.status === "in");
+    if (incoming) { await acceptFriend(incoming); return; }
+    await F.setDoc(friendRef(user.uid, uid), { uid, name: name || "Friend", photo: photo || "", status: "out", at: F.serverTimestamp() });
+    await F.setDoc(friendRef(uid, user.uid), { uid: user.uid, name: myName(), photo: user.photoURL || "", status: "in", at: F.serverTimestamp() });
+    toast(`Friend request sent to ${firstName(name)}. You can chat once they accept`);
+  } catch (err) { fail(err, "Couldn't send the request"); }
+}
+document.addEventListener("click", (e) => {
+  const p = e.target.closest("#roomsPanel .person.tappable"); if (!p || !user) return;
+  const uid = p.dataset.puid, f = friends.find((x) => x.uid === uid);
+  if (f?.status === "friends") { openDm(uid); return; }
+  if (f?.status === "out") { toast(`Waiting for ${firstName(f.name)} to accept your request`); return; }
+  if (confirm(`Add ${p.dataset.pname} as a friend so you can chat privately?`)) addFriendByUid(uid, p.dataset.pname, p.dataset.pphoto);
+});
 async function acceptFriend(f) {
   const { F } = fb;
   try {
@@ -1215,92 +1251,97 @@ async function removeFriend(f) {
   try { await F.deleteDoc(friendRef(f.uid, user.uid)); } catch {}
   if (dmWith === f.uid) closeDm();
 }
-async function sendDm(f, data) {
-  const { F } = fb, pair = pairOf(user.uid, f.uid);
-  try {
-    await F.setDoc(F.doc(fb.db, "dms", pair), { members: [user.uid, f.uid].sort() }, { merge: true });
-    await F.addDoc(F.collection(fb.db, "dms", pair, "messages"), { uid: user.uid, name: myName(), text: "", kind: "text", ...data, at: F.serverTimestamp() });
-    const preview = data.kind === "invite" ? "invited you to a room" : data.kind === "music" ? "shared some music" : data.text;
-    const meta = { lastAt: F.serverTimestamp(), lastText: preview.slice(0, 80), lastBy: user.uid };
-    await F.setDoc(friendRef(user.uid, f.uid), meta, { merge: true });
-    await F.updateDoc(friendRef(f.uid, user.uid), meta);
-  } catch (err) { fail(err, "Couldn't send"); }
+// last-message preview on both friend entries (drives the unread dot + toast)
+function dmPreview(uid, text) {
+  const { F } = fb, meta = { lastAt: F.serverTimestamp(), lastText: String(text || "").slice(0, 80), lastBy: user.uid };
+  F.setDoc(friendRef(user.uid, uid), meta, { merge: true }).catch(() => {});
+  F.updateDoc(friendRef(uid, user.uid), meta).catch(() => {});
 }
+// open a private chat: same chat as the room (bubbles, replies, voice, photos, polls…), in Rooms → Chats
 function openDm(uid) {
-  dmWith = uid; dmMsgs = []; dmUnsub?.();
-  const pair = pairOf(user.uid, uid);
-  dmUnsub = fb.F.onSnapshot(fb.F.query(fb.F.collection(fb.db, "dms", pair, "messages"), fb.F.orderBy("at", "desc"), fb.F.limit(60)), (snap) => {
-    dmMsgs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
-    dmRead[uid] = Date.now(); store.set("dmRead", dmRead); updateFriendBadge(); renderFriends();
-  }, (err) => console.warn("dm", err));
-  renderFriends();
+  if (!user) return;
+  if (!room) { toast("Open Rooms first, then pick the chat"); FS.openPanel("roomsPanel"); return; }
+  closeDm(true);
+  const pair = pairOf(user.uid, uid), { F } = fb;
+  chatCtx = { pair, uid }; dmWith = uid; dmMessages = []; messages = dmMessages;
+  replyTo = null; threadId = null; typingSeen.clear(); chatNodes.clear(); chatNodesList = null;
+  F.setDoc(F.doc(fb.db, "dms", pair), { members: [user.uid, uid].sort() }, { merge: true }).catch(() => {});
+  dmSubs.push(F.onSnapshot(F.query(F.collection(fb.db, "dms", pair, "messages"), F.orderBy("at", "desc"), F.limit(80)), (snap) => {
+    dmMessages = snap.docs.map((d) => ({ id: d.id, pending: d.metadata.hasPendingWrites, ...d.data({ serverTimestamps: "estimate" }) })).reverse()
+      .map((m) => (m.type ? m : { ...m, type: "msg" }));
+    if (chatCtx?.pair === pair) { messages = dmMessages; if (tab === "dms") renderChat(); }
+    dmRead[uid] = Date.now(); store.set("dmRead", dmRead); updateFriendBadge();
+  }, (err) => fail(err, "Chat")));
+  dmSubs.push(F.onSnapshot(F.collection(fb.db, "dms", pair, "typing"), (snap) => {
+    snap.docChanges().forEach((ch) => {
+      if (ch.doc.id === user.uid) return;
+      const d = ch.doc.data({ serverTimestamps: "estimate" });
+      if (ch.type === "removed") typingSeen.delete(ch.doc.id); else if (Date.now() - ms(d.at) < 8000) typingSeen.set(ch.doc.id, { name: d.name, t: Date.now() });
+    });
+    renderTyping();
+  }, () => {}));
+  tab = "dms"; FS.openPanel("roomsPanel"); renderRoom();
 }
-function closeDm() { dmUnsub?.(); dmUnsub = null; dmWith = null; dmMsgs = []; renderFriends(); }
+function closeDm(quiet) {
+  if (!chatCtx && !dmWith) return;
+  stopTyping();
+  dmSubs.forEach((u) => u()); dmSubs = []; try { pollWatch.clear(); } catch {}
+  chatCtx = null; dmWith = null; dmMessages = []; messages = roomMsgs;
+  replyTo = null; threadId = null; typingSeen.clear(); chatNodes.clear(); chatNodesList = null;
+  if (!quiet) renderRoom();
+}
 
-function renderFriends() {
-  const box = $("#friendsBox"); if (!box) return;
+function renderFriends() { ["#friendsBox", "#dmsBox"].forEach((sel) => { const b = $(sel); if (b) renderFriendsInto(b); }); updateFriendBadge(); }
+function renderFriendsInto(box) {
+  const chats = box.id === "dmsBox";
   if (!configured) { box.innerHTML = `<p class="set-hint">Friends need Rooms to be set up on this site (see ROOMS-SETUP.md).</p>`; return; }
   if (!user) {
     box.innerHTML = `<div class="fr-empty"><b>Study with your friends</b><p>Add friends with a code, chat privately, invite them to your room and share what you're listening to.</p><button class="btn primary" data-si="g-in">Sign in with Google</button></div>`;
     return;
   }
-  // a chat is open
-  if (dmWith) {
-    const f = friends.find((x) => x.uid === dmWith) || { name: "Friend" };
-    const msgs = dmMsgs.map((m) => {
-      const me = m.uid === user.uid;
-      let inner = linkify(m.text || "");
-      if (m.kind === "invite") inner = `<span class="dm-card"><b>${me ? "You invited them to" : "Join me in"} ${esc(m.roomName || "my room")}</b>${me ? "" : `<button class="btn primary small" data-fr="join" data-code="${esc(m.code)}">Join room</button>`}</span>`;
-      if (m.kind === "music") inner = `<span class="dm-card"><b>${me ? "You shared" : "Listen with me"}</b><small>${esc(m.title || m.url || "")}</small>${`<button class="btn primary small" data-fr="play" data-url="${esc(m.url)}">Play</button>`}</span>`;
-      return `<div class="dm-msg ${me ? "me" : ""}"><span class="dm-bubble">${inner}</span><small>${m.at ? timeOf(ms(m.at)) : "sending…"}</small></div>`;
-    }).join("") || `<p class="set-hint" style="text-align:center;margin:24px 0">Say hi to ${esc(firstName(f.name))} 👋</p>`;
-    box.innerHTML = `
-      <div class="dm">
-        <div class="dm-head"><button class="icon-btn" data-fr="back" aria-label="Back">${icon("back")}</button>${avatar(f.photo, f.name)}<b>${esc(f.name)}</b>
-          <span class="dm-acts">
-            <button class="btn ghost small" data-fr="invite" data-uid="${f.uid}" ${room ? "" : "disabled title=\"Join or make a room first\""}>Invite to my room</button>
-            <button class="btn ghost small" data-fr="share" data-uid="${f.uid}" ${FS.currentMusic() ? "" : "disabled title=\"Play something first\""}>Share my music</button>
-          </span></div>
-        <div class="dm-list" id="dmList">${msgs}</div>
-        <form class="dm-form" data-uid="${f.uid}"><input name="t" maxlength="500" placeholder="Message ${esc(firstName(f.name))}" autocomplete="off" /><button class="btn primary small">Send</button></form>
-      </div>`;
-    const l = $("#dmList"); if (l) l.scrollTop = l.scrollHeight;
+  const req = friends.filter((f) => f.status === "in"), sent = friends.filter((f) => f.status === "out"),
+    fr = friends.filter((f) => f.status === "friends").sort((a, b) => ms(b.lastAt || b.at) - ms(a.lastAt || a.at));
+  const person = (f, actions, sub = "", open = false) => `<div class="fr-row ${open ? "fr-open" : ""}" ${open ? `data-fr="chat" data-uid="${f.uid}" role="button" tabindex="0"` : ""}>${avatar(f.photo, f.name)}<span class="fr-txt"><b>${esc(f.name)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${actions}</div>`;
+  if (chats) {
+    // Rooms → Chats: every friend you can chat with, newest conversation first
+    box.innerHTML = fr.length
+      ? `<div class="chat-rows">${fr.map((f) => person(f, `${f.lastAt ? `<small class="fr-when">${timeOf(ms(f.lastAt))}</small>` : ""}${unreadOf(f) ? '<i class="fr-dot"></i>' : ""}`,
+          f.lastText ? esc((f.lastBy === user.uid ? "You: " : "") + f.lastText) : "Say hi 👋", true)).join("")}</div>`
+      : `<div class="fr-empty"><b>No chats yet</b><p>Add friends in Settings → Friends, or tap someone's name in People.</p><button class="btn ghost small" data-fr="manage">Add friends</button></div>`;
     return;
   }
-  const req = friends.filter((f) => f.status === "in"), sent = friends.filter((f) => f.status === "out"), fr = friends.filter((f) => f.status === "friends")
-    .sort((a, b) => ms(b.lastAt || b.at) - ms(a.lastAt || a.at));
-  const person = (f, actions, sub = "") => `<div class="fr-row">${avatar(f.photo, f.name)}<span class="fr-txt"><b>${esc(f.name)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${actions}</div>`;
+  // Settings → Friends: add, accept, remove. Tap a friend to chat (opens Rooms → Chats).
   box.innerHTML = `
     <div class="fr-code"><span><small>Your friend code</small><b>${myCode || "······"}</b></span>
       <button class="btn ghost small" data-fr="copy">Copy</button><button class="btn ghost small" data-fr="link">Share link</button></div>
     <form class="fr-add"><input name="c" maxlength="6" placeholder="Friend's code" autocapitalize="characters" autocomplete="off" /><button class="btn primary small">Add</button></form>
     ${req.length ? `<h5 class="fr-h">Requests</h5>` + req.map((f) => person(f, `<button class="btn primary small" data-fr="accept" data-uid="${f.uid}">Accept</button><button class="btn ghost small" data-fr="remove" data-uid="${f.uid}">Decline</button>`, "wants to be friends")).join("") : ""}
     <h5 class="fr-h">Friends${fr.length ? ` · ${fr.length}` : ""}</h5>
-    ${fr.length ? fr.map((f) => person(f, `${unreadOf(f) ? '<i class="fr-dot"></i>' : ""}<button class="btn ghost small" data-fr="chat" data-uid="${f.uid}">Chat</button><button class="icon-btn fr-more" data-fr="remove" data-uid="${f.uid}" title="Remove friend" aria-label="Remove friend">×</button>`,
-      f.lastText ? esc((f.lastBy === user.uid ? "You: " : "") + f.lastText) : "Tap Chat to say hi")).join("")
+    ${fr.length ? fr.map((f) => person(f, `<button class="btn ghost small fr-unf" data-fr="remove" data-uid="${f.uid}">Unfriend</button>`, "Tap to chat", true)).join("")
       : `<p class="set-hint">No friends yet. Send someone your code, or type theirs above.</p>`}
     ${sent.length ? `<h5 class="fr-h">Waiting for them</h5>` + sent.map((f) => person(f, `<button class="btn ghost small" data-fr="remove" data-uid="${f.uid}">Cancel</button>`, "request sent")).join("") : ""}`;
 }
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-fr]"); if (!b || !$("#friendsBox")?.contains(b)) return;
+  const b = e.target.closest("[data-fr]"); if (!b || !b.closest("#friendsBox, #dmsBox, #roomsPanel")) return;
+  if (e.target.closest("button") && e.target.closest("button") !== b && b.classList.contains("fr-row")) return; // a button inside the row
   const f = friends.find((x) => x.uid === b.dataset.uid);
   switch (b.dataset.fr) {
     case "copy": navigator.clipboard?.writeText(myCode || "").then(() => toast("Code copied")); break;
     case "link": { const url = `${location.origin}${location.pathname}?friend=${myCode}`; if (navigator.share) navigator.share({ title: "Add me on focuspace", url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => toast("Link copied")); break; }
     case "accept": if (f) acceptFriend(f); break;
     case "remove": if (f && (f.status !== "friends" || confirm(`Remove ${f.name} from your friends?`))) removeFriend(f); break;
-    case "chat": if (f) openDm(f.uid); break;
+    case "chat": if (f) { FS.closePanels?.(); setTimeout(() => openDm(f.uid), 60); } break;
     case "back": closeDm(); break;
-    case "invite": if (f && room) { await sendDm(f, { kind: "invite", code: room.code, roomName: room.data?.name || "my room" }); } break;
-    case "share": { const url = FS.currentMusic(); if (f && url) await sendDm(f, { kind: "music", url, title: $("#pbTitle")?.textContent || $(".pb-text b")?.textContent || "" }); break; }
+    case "manage": FS.showSettingsTab?.("friends"); break;
+    case "invite": if (chatCtx && room) await sendMessage("", { kind: "invite", code: room.code, roomName: room.data?.name || "my room" }); break;
+    case "share": { const url = FS.currentMusic(); if (chatCtx && url) await sendMessage("", { kind: "music", url, title: ($(".pb-text b")?.textContent || "").slice(0, 80) }); break; }
     case "join": { const code = b.dataset.code; browsing = false; await join(code); FS.openPanel("roomsPanel"); break; }
     case "play": FS.loadMusic(b.dataset.url, true); toast("Playing"); break;
   }
 });
 document.addEventListener("submit", async (e) => {
-  const fAdd = e.target.closest(".fr-add"), fDm = e.target.closest(".dm-form");
+  const fAdd = e.target.closest(".fr-add");
   if (fAdd) { e.preventDefault(); await addFriend(fAdd.c.value); fAdd.c.value = ""; }
-  if (fDm) { e.preventDefault(); const t = fDm.t.value.trim(); if (!t) return; fDm.t.value = ""; const f = friends.find((x) => x.uid === fDm.dataset.uid); if (f) await sendDm(f, { kind: "text", text: t }); fDm.t?.focus(); }
 });
 /* ?friend=CODE links: open Friends and send a request after sign-in */
 const friendCode = new URLSearchParams(location.search).get("friend");

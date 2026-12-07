@@ -97,6 +97,20 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() <= 500;
         allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+        // pieces of a video/document, and poll votes, in a private chat
+        match /chunks/{chunkId} {
+          allow read: if signedIn() && inPair();
+          allow create: if signedIn() && inPair() && request.resource.data.d is string && request.resource.data.d.size() <= 750000;
+        }
+        match /votes/{uid} {
+          allow read: if signedIn() && inPair();
+          allow create, update, delete: if signedIn() && inPair() && request.auth.uid == uid;
+        }
+      }
+      // "… is typing" in a private chat
+      match /typing/{uid} {
+        allow read: if signedIn() && inPair();
+        allow create, update, delete: if signedIn() && inPair() && request.auth.uid == uid;
       }
     }
   }
