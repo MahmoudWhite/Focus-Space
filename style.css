@@ -3518,7 +3518,6 @@ body[data-tstyle="gauge"] .tv-gauge { overflow: visible !important; filter: none
 .tv-gauge .track { filter: none !important; }
 body[data-tstyle="gauge"] .timer-face { overflow: visible !important; }
 /* the ring never runs into the task box on shorter screens */
-body[data-tstyle="gauge"] .tv-gauge { max-width: var(--ring-max, 2000px) !important; min-width: 0 !important; }
 /* only if the window is too short for everything: the timer steps down a little instead of overlapping */
 .timer-face { zoom: calc(var(--csize, 1) * var(--fit-z, 1)) !important; }
 
@@ -3618,24 +3617,15 @@ body:has(#player.is-playing:not(.hidden)) .cbtn[data-panel="musicPanel"].playing
 
 /* not enough room: tag + Focus/Short/Long step aside together (they come back as soon as it fits) */
 
-body.fp-tight2[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 8px !important; }
-body.fp-tight2[data-view="focus"] .fp-timer .tag-pill { margin-bottom: 8px !important; }
 
 /* ===== v59 performance: the running timer "breathes" with a GPU-only scale; the glow stays still (no per-frame blur repaint) ===== */
 body.timer-running .fp-timer .time { animation: none !important; filter: drop-shadow(0 6px 34px rgba(0,0,0,.22)) drop-shadow(0 0 18px rgba(255,255,255,.14)) !important; }
 #bg { will-change: transform; }
 @keyframes artPulse { 0%, 100% { opacity: 1; } 50% { opacity: .82; } }
 
-/* short screens + mouse: the +min row appears right where the session dots are (swap in place, nothing pushed) */
-body.fp-qa-swap .fp-timer { position: relative; }
-body.fp-qa-swap .fp-timer .quick-add, body.fp-qa-swap .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add {
-  position: absolute !important; left: 50%; top: var(--qa-top, 50%); translate: -50% -50% !important; margin: 0 !important; max-height: 46px !important; z-index: 6; transition: opacity .22s var(--ease) !important; }
-body.fp-qa-swap .fp-timer .sess-wrap { transition: opacity .22s var(--ease); }
-body.fp-qa-swap .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .sess-wrap { opacity: 0; }
 
-/* not quite enough room: the tag moves up beside Focus / Short / Long (same row) instead of disappearing */
-body.fp-tagrow[data-view="focus"] .fp-timer { position: relative; }
-body.fp-tagrow[data-view="focus"]:not(.fp-tight) .fp-timer .focus-head { position: absolute !important; width: max-content; height: auto !important; min-height: 0 !important; top: var(--mt, 24px); right: calc(50% + var(--mw, 300px) / 2 + 12px); translate: 0 -50% !important; margin: 0 !important; z-index: 3; }
+
+
 
 /* ===== v60: Google Calendar card + events in Google's own colours ===== */
 .sync-card .g-head { justify-content: flex-start; gap: 12px; }
@@ -3670,19 +3660,13 @@ body.fp-tagrow[data-view="focus"]:not(.fp-tight) .fp-timer .focus-head { positio
 body[data-view="focus"] .bg.kenburns, body.calm-idle .bg.kenburns { animation-play-state: paused !important; }
 
 
-/* ===== v61: every change in focus mode glides (same feel as calm focus), nothing snaps ===== */
-body.fp-ready[data-view="focus"] .view-focus { transition: margin-top .6s cubic-bezier(.22, 1, .36, 1) !important; }
-body.fp-ready .timer-face { transition: zoom .6s cubic-bezier(.22, 1, .36, 1); }
-.fp-timer .focus-head, .fp-timer .type-pill, .fp-timer .seg.modes {
-  max-height: 80px; transition: max-height .6s cubic-bezier(.22, 1, .36, 1), margin .6s cubic-bezier(.22, 1, .36, 1), padding .6s cubic-bezier(.22, 1, .36, 1),
-    opacity .45s ease, filter .5s ease, transform .6s cubic-bezier(.22, 1, .36, 1), border-width .6s; }
-body.fp-tight[data-view="focus"] .fp-timer .focus-head, body.fp-tight[data-view="focus"] .fp-timer .type-pill, body.fp-tight[data-view="focus"] .fp-timer .seg.modes {
-  max-height: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 0 !important;
-  opacity: 0 !important; filter: blur(6px); transform: scale(.92) translateY(-8px); pointer-events: none !important; overflow: clip !important; }
-.fp-timer .sess-wrap, .fp-timer .session-dots { transition: margin .6s cubic-bezier(.22, 1, .36, 1), opacity .25s ease !important; }
-/* while dragging the window edge: no gliding, everything follows instantly and together */
-body.fp-resizing .fp-timer *, body.fp-resizing .view-focus, body.fp-resizing .timer-face { transition: none !important; }
+
 /* while the page works out its next layout (one invisible frame) nothing animates */
 body.fp-measure .view-focus, body.fp-measure .view-focus *, body.fp-measure .timer-face { transition: none !important; }
 body.fp-resizing #taskCard, body.fp-measure #taskCard, body.fp-resizing #timerFace, body.fp-measure #timerFace, body.fp-resizing .fp-timer .sess-wrap, body.fp-measure .fp-timer .sess-wrap, body.fp-resizing .fp-timer .quick-add, body.fp-measure .fp-timer .quick-add { transition: none !important; }
 body.fp-ready.fp-resizing[data-view="focus"] .view-focus, body.fp-ready.fp-measure[data-view="focus"] .view-focus, body.fp-ready.fp-resizing .timer-face, body.fp-ready.fp-measure .timer-face { transition: none !important; }
+
+body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
+
+/* tag + Focus/Short/Long grow with the clock size, so they never look tiny next to big digits */
+body[data-view="focus"] .fp-timer .tag-pill, body[data-view="focus"] .fp-timer .seg.modes, body[data-view="focus"] .fp-timer .type-pill { zoom: clamp(1, calc(.55 + var(--csize, 1) * .45), 1.3); }

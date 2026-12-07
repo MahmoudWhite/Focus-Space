@@ -3902,91 +3902,34 @@
   // (no auto-shrinking of the focus page: the timer always stays the size you picked)
   // focus page: pin its top so it sits centred while the extra buttons are hidden, and only grows downwards when they show
   (function pinFocus() {
-    let resizing = 0, fpGain = 90, fpGain15 = 46, lockUntil = 0;
-    setTimeout(() => document.body.classList.add("fp-ready"), 1200);   // first placement is instant; after that everything glides
     const fit = () => {
-      const v = $(".view-focus"), ft = $(".fp-timer"); if (!v || !ft || document.body.dataset.view !== "focus") return false;
-      if (!resizing && ft.matches(":has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within)")) return false; // don't move while open
-      const r = ft.getBoundingClientRect(), B = document.body, root = document.documentElement.style;
+      const v = $(".view-focus"), ft = $(".fp-timer"); if (!v || !ft || document.body.dataset.view !== "focus") return;
+      if (ft.matches(":has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within)")) return; // don't move while open
+      const r = ft.getBoundingClientRect();
+      // the lowest it may sit: its bottom (plus the +min row that can open, ~56px) must stay clear of the music bar
       const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length ? pl.getBoundingClientRect() : null;
-      const tc = $("#taskCard"), nav = $(".fp-nav");
-      const tb = tc && tc.getClientRects().length ? tc.getBoundingClientRect().bottom : r.bottom;
-      let lim = innerHeight - 6;
-      if (pr && pr.top < innerHeight - 4) lim = Math.min(lim, pr.top);
-      if (nav && nav.getClientRects().length) lim = Math.min(lim, nav.getBoundingClientRect().top);
+      const floor = (pr && pr.top < innerHeight - 4 ? pr.top : innerHeight - 90) - 18 - 56;
       const topMin = innerWidth <= 720 ? 58 : 64;
-      // the +min row opens on hover (mouse only). With room to spare it slides open under Start;
-      // when room is short it opens in the dots' place instead, so it never needs extra space
-      const content = tb - r.top, hoverDev = matchMedia("(hover: hover)").matches, slack0 = (lim - 22 - topMin) - content;
-      let swap = B.classList.contains("fp-qa-swap");
-      if (hoverDev && !swap && slack0 < 46) { B.classList.add("fp-qa-swap"); return true; }
-      else if (swap && (!hoverDev || slack0 > 64)) { B.classList.remove("fp-qa-swap"); return true; }
-      if (swap) { const sw = ft.querySelector(".sess-wrap"); if (sw) ft.style.setProperty("--qa-top", Math.round(sw.offsetTop + sw.offsetHeight / 2) + "px"); }
-      const allow = hoverDev && !swap ? 46 : 0;
-      const avail = lim - 22 - topMin - allow, excess = content - avail;
-      const want = Math.max(topMin, Math.min((innerHeight - r.height) / 2, lim - 22 - allow - content));
-      // when it doesn't fit, in this order: 1) tighter spacing  2) hide the tag + Focus/Short/Long for now  3) only then a smaller timer
-      const t1 = B.classList.contains("fp-tight2"), t2 = B.classList.contains("fp-tight");
-      let fz = +root.getPropertyValue("--fit-z") || 1;
-      const setZ = (z) => { fz = Math.max(.2, Math.min(1, z)); if (fz >= 1) root.removeProperty("--fit-z"); else root.setProperty("--fit-z", fz.toFixed(2)); };
-      root.removeProperty("--ring-max");
-      let changed = false;
-      const t15 = false; B.classList.remove("fp-tagrow");
-      const tg = ft.querySelector(".tag-pill"), md = ft.querySelector(".seg.modes");
-      const tagRowFits = () => tg && md && md.getClientRects().length && innerWidth > md.offsetWidth + 2 * (tg.offsetWidth + 14) + 32;
-      const placeTagRow = () => { if (md) { ft.style.setProperty("--mt", Math.round(md.offsetTop + md.offsetHeight / 2) + "px"); ft.style.setProperty("--mw", md.offsetWidth + "px"); } };
-      if (t15) placeTagRow();
-      // nothing is ever hidden. Short on room: 1) tighter spacing  2) the digits glide a little smaller, just enough
-      B.classList.remove("fp-tight", "fp-tagrow");
-      if (excess > 0) {
-        if (!t1) { B.classList.add("fp-tight2"); changed = true; }
-        else { const tfH = $(".timer-face").getBoundingClientRect().height || 200; const z = fz * Math.max(.3, (tfH - excess - 6) / tfH); setZ(z); changed = fz > .2; }
-      } else if (excess < -24) {
-        if (fz < 1) { if (excess < -36) { const tfH = $(".timer-face").getBoundingClientRect().height || 200; setZ(fz * (tfH + (-excess - 28)) / tfH); changed = true; } }
-        else if (t1 && -excess > 40) { B.classList.remove("fp-tight2"); changed = true; }
+      const want = Math.max(topMin, Math.min((innerHeight - r.height) / 2, floor - r.height));
+      // not enough room even at the top: tuck away the small extras (tag, dots) so nothing ever overlaps
+      const tight = document.body.classList.contains("fp-tight"), room = floor - topMin;
+      const tight2 = document.body.classList.contains("fp-tight2");
+      if (!tight && room < r.height) document.body.classList.add("fp-tight");
+      else if (tight && !tight2 && room < r.height) document.body.classList.add("fp-tight2");   // only on really short screens
+      else if (tight2 && room > r.height + 50) document.body.classList.remove("fp-tight2");
+      else if (tight && !tight2 && room > r.height + 80) document.body.classList.remove("fp-tight");
+      {
+        const root = document.documentElement.style, fz = +root.getPropertyValue("--fit-z") || 1;
+        const need = r.height - room, tf = $(".timer-face"), tfH = tf ? tf.getBoundingClientRect().height : 0;
+        if (tight2 && need > 0 && tfH) root.setProperty("--fit-z", Math.max(.15, fz * (tfH - need - 10) / tfH).toFixed(3));
+        else if (fz < 1 && need < -40 && tfH) { const z = Math.min(1, fz * (tfH - need - 30) / tfH); z >= .999 ? root.removeProperty("--fit-z") : root.setProperty("--fit-z", z.toFixed(3)); }
       }
-      if (changed) return true;
-      // measure from where the page *really* is right now (even mid-glide), so it never overshoots or wobbles
-      const shown = parseFloat(getComputedStyle(v).marginTop) || 0, natural = r.top - shown;
-      const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || shown;
-      const next = Math.round(want - natural);
-      if (Math.abs(next - cur) > 2) { v.style.setProperty("--fp-top", next + "px"); return true; }
-      return false;
+      const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || parseFloat(getComputedStyle(v).marginTop) || 0;
+      const next = Math.round(cur + (want - r.top));
+      if (Math.abs(next - cur) > 2) v.style.setProperty("--fp-top", next + "px");
     };
-    // settle everything in the same frame (measure → fix → measure again), so it never lags behind or jumps
-    let queued = 0;
-    // work out the final layout invisibly in one frame, then glide there in one smooth motion
-    const run = () => {
-      queued = 0;
-      if (performance.now() < lockUntil && !resizing) { setTimeout(soon, lockUntil - performance.now() + 30); return; }
-      const B = document.body, v = $(".view-focus"), root = document.documentElement.style; if (!v) return;
-      const snap = () => ({ z: root.getPropertyValue("--fit-z"), top: v.style.getPropertyValue("--fp-top"), t2: B.classList.contains("fp-tight2") });
-      const put = (st) => { st.z ? root.setProperty("--fit-z", st.z) : root.removeProperty("--fit-z"); st.top ? v.style.setProperty("--fp-top", st.top) : v.style.removeProperty("--fp-top"); B.classList.toggle("fp-tight2", st.t2); };
-      const a = snap();
-      B.classList.add("fp-measure");
-      for (let i = 0; i < 24; i++) { if (!fit()) break; }
-      const b = snap();
-      const same = a.z === b.z && a.top === b.top && a.t2 === b.t2;
-      if (same || resizing || !B.classList.contains("fp-ready")) { B.classList.remove("fp-measure"); return; }
-      put(a); void v.offsetHeight;                       // back to where it was…
-      B.classList.remove("fp-measure"); void v.offsetHeight;
-      put(b);                                            // …and glide to the new layout
-      lockUntil = performance.now() + 700;
-    };
-    // the layout stays perfectly still while you move the mouse or while calm mode is showing;
-    // it only re-fits when you resize the window, or once everything is still again
-    let lastMove = 0, later = 0;
-    addEventListener("pointermove", () => { lastMove = performance.now(); }, { passive: true });
-    const soon = () => {
-      if (queued) return;
-      const still = performance.now() - lastMove > 700 && !document.body.classList.contains("calm-idle");
-      if (!still && !resizing) { clearTimeout(later); later = setTimeout(soon, 750); return; }
-      queued = requestAnimationFrame(run);
-    };
-    let rt = 0;
-    addEventListener("resize", () => { resizing = 1; document.body.classList.add("fp-resizing"); clearTimeout(rt); rt = setTimeout(() => { resizing = 0; document.body.classList.remove("fp-resizing"); soon(); }, 180); run(); });
-    if (window.ResizeObserver) { const ro = new ResizeObserver(soon); const watch = () => ["#player", ".fp-nav", "#taskCard"].forEach((q) => { const e = $(q); if (e && !e._fpRo) { e._fpRo = 1; ro.observe(e); } }); watch(); setTimeout(watch, 1500); }
-    setInterval(soon, 3000); setTimeout(soon, 60);
+    const settle = () => { for (let i = 0; i < 8; i++) fit(); };
+    addEventListener("resize", settle); setInterval(settle, 500); setTimeout(settle, 300);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // glass tooltips instead of the browser's plain grey box (mouse only, never on touch)
