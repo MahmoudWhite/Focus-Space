@@ -769,7 +769,7 @@
       ${g.own !== false ? `<button type="button" data-act="gplus" aria-label="One more">+</button>` : ""}</span>`;
   };
   const goalForm = (g) => `<form class="goal-form" data-act="goalform">
-      <input type="number" name="done" min="0" value="${g ? g.done : 0}" aria-label="Done" /> <span>of</span>
+      <input type="number" name="done" min="0" value="${g ? g.done : 0}" aria-label="Done" /><span class="gf-of">of</span>
       <input type="number" name="total" min="1" value="${g ? g.total : ""}" placeholder="20" aria-label="Total" required />
       <input type="text" name="unit" maxlength="20" value="${g ? escapeHtml(g.unit || "") : ""}" placeholder="pages, slides…" list="goalUnits" aria-label="What" />
       <button class="btn primary small">Save</button>${g ? `<button type="button" class="link-btn" data-act="goalclear">Remove</button>` : ""}</form>`;
@@ -796,7 +796,7 @@
         const doneSubs = t.subs.filter((s) => s.done).length;
         return `
         <li class="task ${t.done ? "done" : ""} ${t.open ? "open" : ""} ${store.get("curTask", null)?.id === t.id ? "now" : ""}" data-id="${t.id}">
-          <div class="task-row" draggable="true">
+          <div class="task-row" draggable="${goalEditing === t.id || linkEditing === t.id ? "false" : "true"}">
             <span class="grip" title="Drag to reorder">${icon("dotssixvertical")}</span>
             <input type="checkbox" data-act="done" ${t.done ? "checked" : ""} aria-label="Done" />
             <div class="task-main">
@@ -811,7 +811,7 @@
             </div>
             <div class="task-actions">
               <button data-act="focuson" title="Focus on this">${icon("target")}</button>
-              <button data-act="setgoal" title="${t.goal ? "Edit amount" : "Add an amount (pages, slides…)"}">${icon("progress")}</button>
+              <button data-act="setgoal" title="${t.goal ? "Edit amount" : "Add an amount (pages, slides…)"}">${icon("pages")}</button>
               <button data-act="addsub" title="Add subtask">${icon("plus")}</button>
               <button data-act="link" title="${t.link ? "Edit link" : "Add link"}">${icon("link")}</button>
               <button data-act="del" title="Delete">${icon("trash")}</button>
@@ -820,9 +820,9 @@
           ${t.open && (t.subs.length || t.adding) ? `<ul class="subtasks">
             ${t.subs.map((st) => `<li class="sub ${st.done ? "done" : ""}" data-sid="${st.id}">
               <input type="checkbox" data-act="subdone" ${st.done ? "checked" : ""} aria-label="Done" />
-              <span data-act="subedit">${escapeHtml(st.text)}</span>
-              ${st.goal ? goalChip({ ...st.goal, own: true }, true) : ""}
-              <button data-act="subgoal" class="sub-goal-btn" title="${st.goal ? "Edit amount" : "Add an amount"}">${icon("progress")}</button>
+              <div class="sub-main"><span class="sub-text" data-act="subedit">${escapeHtml(st.text)}</span>
+              ${st.goal ? goalChip({ ...st.goal, own: true }, true) : ""}</div>
+              <button data-act="subgoal" class="sub-goal-btn" title="${st.goal ? "Edit amount" : "Add an amount"}">${icon("pages")}</button>
               <button data-act="subdel" title="Delete">${icon("x")}</button>
               ${goalEditing === t.id + ":" + st.id ? goalForm(st.goal) : ""}</li>`).join("")}
             <li class="sub-add"><form data-act="subform"><input type="text" placeholder="Add a subtask…" maxlength="120" /></form></li>
@@ -1393,6 +1393,9 @@
   // set when you sign in to YouTube (Music → YouTube); kept across reloads until it expires
   const ytAuth = (() => { const s = store.get("ytTok", null); return s && s.token && Date.now() < s.exp - 60000 ? { token: s.token, exp: s.exp } : { token: null, exp: 0 }; })();
   const ytSignedIn = () => !!ytAuth.token && Date.now() < ytAuth.exp - 60000;
+  // Google only hands a website 1-hour passes, so we remember your channel + playlists and keep showing them;
+  // playing them needs no pass. The pass is quietly renewed the next time you search or refresh.
+  const ytLinked = () => ytSignedIn() || (!!store.get("ytConnected") && !!store.get("ytCache", null));
 
   // Turns a YouTube / YouTube Music / Spotify / Apple Music link into an embeddable player
   function embedUrl(url) {
@@ -1406,6 +1409,7 @@
       const m = u.pathname.match(/^\/(live|embed|shorts|v)\/([\w-]{6,})/);
       if (m && m[2] !== "videoseries") id = m[2];
       const p = `autoplay=1&rel=0&modestbranding=1&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+      if (list === "LL" && !id && !ytSignedIn() && store.get("ytCache", null)?.liked?.length) return { kind: "youtube", ids: store.get("ytCache").liked.map((v) => v.id), index: 0, list: null, vid: null, h: 210 };
       if (list === "LL" && !id) return ytSignedIn() ? { kind: "youtube", list: "LL", vid: null, h: 210 } : { error: "Sign in to YouTube (Music → YouTube tab) to play your liked videos" };
       if (list && /^(RD(?!CLAK)|LL|WL)/.test(list) && !id) {
         return { error: "YouTube Mixes, Liked videos and Watch Later can't be embedded. Use a normal public playlist" };
@@ -1627,7 +1631,7 @@
   }
 
   // ----- YouTube account (sign in → your playlists, liked videos and search, inside Focus Space) -----
-  let ytClient = null, ytData = { channel: null, playlists: null, liked: null, results: null }, ytView = "playlists", ytBusy = false;
+  let ytClient = null, ytData = (() => { const c = store.get("ytConnected") && store.get("ytCache", null); return c ? { channel: c.channel, playlists: c.playlists, liked: c.liked, results: null } : { channel: null, playlists: null, liked: null, results: null }; })(), ytAfterAuth = null, ytView = "playlists", ytBusy = false;
   const YT_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
   async function ytFetch(path, params) {
     if (!ytSignedIn()) throw new Error("expired");
@@ -1662,38 +1666,45 @@
   // stay signed in: renew quietly (no consent screen) the next time you touch the music, once the token is near its end
   let ytRenewAt = 0;
   function ytRenew() {
-    if (!store.get("ytConnected") || ytSignedIn() || Date.now() - ytRenewAt < 20000) return;
+    if (!store.get("ytConnected") || ytSignedIn() || store.get("ytCache", null) || Date.now() - ytRenewAt < 20000) return;
     ytRenewAt = Date.now(); ytConnect();
   }
   document.addEventListener("pointerdown", (e) => {
     if (e.target.closest?.("#musicPanel, #player, [data-panel='musicPanel'], #ytAppBtn")) ytRenew();
   }, true);
-  if (ytSignedIn()) setTimeout(() => { try { ytLoadAll(); } catch {} }, 1200);
-  async function ytConnect() {
+  if (ytSignedIn()) setTimeout(() => { try { ytLoadAll(true); } catch {} }, 1200);
+  if (store.get("ytConnected")) setTimeout(() => { if (location.protocol !== "file:") loadGsi().then(() => { if (!ytClient && /\.apps\.googleusercontent\.com$/.test(settings.gClientId || "")) ytConnectPrep(); }).catch(() => {}); }, 2500);
+  function ytConnectPrep() {
     const id = (settings.gClientId || "").trim();
-    if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see GOOGLE-SETUP.md)"); return; }
-    if (location.protocol === "file:") { toast("YouTube sign-in only works on your live website"); return; }
-    try {
-      await loadGsi();
-      if (!ytClient) ytClient = google.accounts.oauth2.initTokenClient({
+    if (!ytClient) ytClient = google.accounts.oauth2.initTokenClient({
         client_id: id, scope: YT_SCOPE,
         callback: (resp) => {
           if (resp.error) { toast("YouTube: " + resp.error); return; }
           ytAuth.token = resp.access_token; ytAuth.exp = Date.now() + (resp.expires_in || 3600) * 1000;
           store.set("ytConnected", true); store.set("ytTok", { token: ytAuth.token, exp: ytAuth.exp });
-          ytLoadAll();
+          const next = ytAfterAuth; ytAfterAuth = null;
+          if (next) { next(); setTimeout(() => ytLoadAll(true), 400); } else ytLoadAll();
         },
       });
+  }
+  async function ytConnect() {
+    const id = (settings.gClientId || "").trim();
+    if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see GOOGLE-SETUP.md)"); return; }
+    if (location.protocol === "file:") { toast("YouTube sign-in only works on your live website"); return; }
+    try {
+      if (!window.google?.accounts?.oauth2) await loadGsi();
+      ytConnectPrep();
       ytClient.requestAccessToken({ prompt: store.get("ytConnected") ? "" : "consent" });
     } catch (err) { toast(err.message); }
   }
   function ytSignOut() {
     if (ytAuth.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(ytAuth.token, () => {});
-    ytAuth.token = null; store.set("ytConnected", false); store.set("ytTok", null); ytData = { channel: null, playlists: null, liked: null, results: null };
+    ytAuth.token = null; store.set("ytConnected", false); store.set("ytTok", null); store.set("ytCache", null); ytData = { channel: null, playlists: null, liked: null, results: null };
     renderYt();
   }
-  async function ytLoadAll() {
-    ytBusy = true; renderYt();
+  async function ytLoadAll(quiet) {
+    if (!ytSignedIn()) return;
+    if (!quiet || !ytData.playlists) { ytBusy = true; renderYt(); }
     try {
       const [ch, pl, lk] = await Promise.all([
         ytFetch("channels", { part: "snippet", mine: true }),
@@ -1703,10 +1714,12 @@
       ytData.channel = ch.items?.[0]?.snippet || { title: "Your YouTube" };
       ytData.playlists = pl.items || [];
       ytData.liked = lk.items || [];
+      try { store.set("ytCache", { t: Date.now(), channel: ytData.channel, playlists: ytData.playlists, liked: (ytData.liked || []).slice(0, 50) }); } catch {}
     } catch (err) { if (err.message !== "expired") toast(err.message); }
     ytBusy = false; renderYt(); renderSide(); refreshLofi();
   }
   async function ytSearch(q) {
+    if (!ytSignedIn()) { if (store.get("ytConnected")) { ytAfterAuth = () => ytSearch(q); toast("Refreshing YouTube…"); ytConnect(); } else toast("Sign in to YouTube to search"); return; }
     ytView = "search"; ytData.results = null; ytBusy = true; renderYt();
     try { ytData.results = (await ytFetch("search", { part: "snippet", q, type: "video,playlist", maxResults: 20, videoEmbeddable: "any" })).items || []; }
     catch (err) { if (err.message !== "expired") toast(err.message); ytData.results = []; }
@@ -1718,11 +1731,11 @@
       <span class="yt-meta"><b>${escapeHtml(sn?.title || "Untitled")}</b><small>${escapeHtml(sub || "")}</small></span></li>`;
   function renderYt() {
     const box = $("#ytBox"); if (!box) return;
-    if (!ytSignedIn()) {
+    if (!ytLinked()) {
       const hasId = /\.apps\.googleusercontent\.com$/.test(settings.gClientId || "");
       box.innerHTML = `<div class="yt-signin">
         <div class="yt-logo">${icon("play")}</div>
-        <h4>${store.get("ytConnected") ? "Reconnecting to YouTube…" : "Your YouTube, inside focuspace"}</h4>
+        <h4>${store.get("ytConnected") ? "Welcome back. One tap to reconnect" : "Your YouTube, inside focuspace"}</h4>
         <p class="muted small">Sign in to play your own playlists and liked videos, and search YouTube, without leaving the page.</p>
         ${hasId ? "" : `<label class="field">Google Client ID <input id="ytClientId" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" /></label>
           <p class="muted small">One-time setup. See <b>GOOGLE-SETUP.md</b>. It's the same ID as Calendar sync.</p>`}
@@ -1751,15 +1764,16 @@
     }
     box.innerHTML = `
       <div class="yt-head">${ch?.thumbnails?.default?.url ? `<img src="${escapeHtml(ch.thumbnails.default.url)}" alt="" referrerpolicy="no-referrer" />` : ""}
-        <b>${escapeHtml(ch?.title || "YouTube")}</b><button class="link-btn" id="ytSite" title="Open the real YouTube in a window">youtube.com ↗</button><button class="link-btn" id="ytOut">Sign out</button></div>
+        <b>${escapeHtml(ch?.title || "YouTube")}</b><button class="link-btn" id="ytSite" title="Open the real YouTube in a window">youtube.com ↗</button>${ytSignedIn() ? "" : `<button class="link-btn" id="ytRefresh" title="Get your newest playlists">Refresh</button>`}<button class="link-btn" id="ytOut">Sign out</button></div>
       <form class="row" id="ytSearchForm"><input id="ytQ" type="search" placeholder="Search YouTube…" value="${escapeHtml($("#ytQ")?.value || "")}" /><button class="btn primary small">Search</button></form>
       <div class="chips"><button class="chip ${ytView === "playlists" ? "active" : ""}" data-v="playlists">My playlists</button><button class="chip ${ytView === "liked" ? "active" : ""}" data-v="liked">Liked</button>${ytData.results ? `<button class="chip ${ytView === "search" ? "active" : ""}" data-v="search">Results</button>` : ""}</div>
       ${list}`;
     $("#ytOut").onclick = ytSignOut;
+    $("#ytRefresh")?.addEventListener("click", () => { ytAfterAuth = null; ytConnect(); });
     $("#ytSite").onclick = () => openYouTubeWindow();
     $("#ytSearchForm").onsubmit = (e) => { e.preventDefault(); const q = $("#ytQ").value.trim(); if (q) ytSearch(q); };
     $$(".chips .chip[data-v]", box).forEach((c) => (c.onclick = () => { ytView = c.dataset.v; renderYt(); }));
-    $("#ytPlayLiked")?.addEventListener("click", () => loadMusic("https://www.youtube.com/playlist?list=LL", true, "Liked videos"));
+    $("#ytPlayLiked")?.addEventListener("click", () => { const ids = (ytData.liked || []).map((v) => v.id); if (!ids.length) return; store.set("music", "https://www.youtube.com/playlist?list=LL"); showPlayer({ kind: "youtube", ids, index: 0, list: null }, "https://www.youtube.com/playlist?list=LL", true); });
     $$(".yt-item", box).forEach((li) => (li.onclick = () => {
       if (li.dataset.pl) loadMusic(`https://www.youtube.com/playlist?list=${li.dataset.pl}`, true, li.dataset.title);
       else if (li.dataset.v) loadMusic(`https://www.youtube.com/watch?v=${li.dataset.v}`, true, li.dataset.title);
@@ -2362,7 +2376,7 @@
     let body = "";
     if (pwSideTab === "next") body = queueHtml();
     else if (pwSideTab === "live") body = `<div class="lofi-grid one">${lofiCards()}</div>`;
-    else if (!ytSignedIn()) body = `<div class="pw-signin"><p class="muted small">Sign in to YouTube to see your playlists and liked videos here.</p><button class="btn primary small" data-act="signin">Sign in with YouTube</button></div>`;
+    else if (!ytLinked()) body = `<div class="pw-signin"><p class="muted small">Sign in to YouTube to see your playlists and liked videos here.</p><button class="btn primary small" data-act="signin">Sign in with YouTube</button></div>`;
     else if (pwSideTab === "mine") body = (ytData.playlists || []).length ? `<ul class="yt-list">` + ytData.playlists.map((p) => ytRow(`data-pl="${p.id}" data-title="${escapeHtml(p.snippet.title)}"`, p.snippet, `${p.contentDetails?.itemCount ?? ""} videos`)).join("") + `</ul>` : `<p class="muted small">No playlists yet.</p>`;
     else if (pwSideTab === "liked") body = (ytData.liked || []).length ? `<ul class="yt-list">` + ytData.liked.map((v, i) => ytRow(`data-liked="${i}"`, v.snippet, v.snippet.channelTitle)).join("") + `</ul>` : `<p class="muted small">No liked videos yet.</p>`;
     else if (pwSideTab === "results") body = ytData.results?.length ? `<ul class="yt-list">` + ytData.results.map((r) => r.id.kind === "youtube#playlist"
@@ -2389,7 +2403,7 @@
   $("#pwSearch").addEventListener("submit", async (e) => {
     e.preventDefault();
     const q = $("#pwQ").value.trim(); if (!q) return;
-    if (!ytSignedIn()) { toast("Sign in to YouTube to search (Music → YouTube)"); pwSideTab = "mine"; renderSide(); return; }
+    if (!ytSignedIn() && !store.get("ytConnected")) { toast("Sign in to YouTube to search (Music → YouTube)"); pwSideTab = "mine"; renderSide(); return; }
     pwSideTab = "results"; renderSide();
     await ytSearch(q); renderSide();
   });
@@ -3018,6 +3032,14 @@
       { name: "Venice Beach palms", id: "1580629844914-374f3b707fe5" },
       { name: "LA sunset street", id: "1591253057776-a1be1d2e804e" },
       { name: "Venice, Italy at sunset", id: "1768992747952-729147b07481" },
+      { name: "LA from Griffith at dusk", id: "1725738904867-8f455e70f5ba" },
+      { name: "Sunset Strip at night", id: "1643044058777-23e555c1236f" },
+      { name: "LA street lamps & palms", id: "1642212436391-d2a0bd200083" },
+      { name: "Amsterdam canals at night", id: "1671303286130-ff026be9407c" },
+      { name: "Amsterdam canal in autumn", id: "1765217993856-6e323db338f0" },
+      { name: "Canal cafes at night, Utrecht", id: "1760371319084-76ee466540fa" },
+      { name: "Canal lights, Utrecht", id: "1761901836418-df28c5663927" },
+      { name: "Santorini sunset", id: "1477757133081-f2aa9c66b398" },
       { name: "London after the rain", id: "1709483070980-54dfb396c1ff" },
       { name: "Barcelona at sunset", id: "1522512905879-b6c5a929f569" },
       { name: "Pink sky, Buenos Aires", id: "1626792431317-1aaf7f0bba0c" },
@@ -3224,6 +3246,7 @@
     }
     const g = $("#mineGrid"); if (!g) return;
     g.innerHTML = mineCache.length ? mineCache.map(([f, n]) => tileFor(f, n)).join("") : `<p class="muted small" style="grid-column:1/-1">Nothing yet. Add some with the steps below.</p>`;
+    markPicks();
   }
   function renderThemes() {
     const tile = (t) => t.art && window.FS_ART?.[t.art]
@@ -3234,7 +3257,15 @@
       ? `<button class="theme photo ${settings.videoBg && settings.videoBg.includes(t.video) ? "active" : ""}" data-video="${t.video}" style="background-image:url('https://i.ytimg.com/vi/${t.video}/mqdefault.jpg')"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
       : `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
     const cats = [...sceneLib.map((c) => c.cat), "Colors", "My backgrounds"];
-    let html = `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
+    const picks = settings.slidePicks || [];
+    let html = `<div class="slide-bar ${settings.slideOn ? "on" : ""} ${slidePicking ? "picking" : ""}">
+        <label class="switch-row"><input type="checkbox" id="slideOn" ${settings.slideOn ? "checked" : ""} /><span><b>Slideshow</b><small>${picks.length ? `${picks.length} picked` : "Pick some photos to flip through"}</small></span></label>
+        <label class="slide-every">every <select id="slideEvery">${[[0.5, "30 sec"], [1, "1 min"], [3, "3 min"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]].map(([v, n]) => `<option value="${v}" ${+settings.slideEvery === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="slide-every"><input type="checkbox" id="slideShuffle" ${settings.slideShuffle ? "checked" : ""} /> shuffle</label>
+        <button class="btn ${slidePicking ? "primary" : "ghost"} small" id="slidePick">${slidePicking ? "Done" : "Pick photos"}</button>
+        ${slidePicking ? `<p class="muted small slide-tip">Tap photos in any category to add or remove them.${picks.length ? ` <button class="link-btn" id="slideClear">Clear all</button>` : ""}</p>` : ""}
+      </div>`;
+    html += `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
     if (themeCat === "My backgrounds") {
       html += `<div class="theme-grid" id="mineGrid"><p class="muted small">Looking for your backgrounds…</p></div><p class="muted small mine-help"><b>Pictures &amp; GIFs</b> go in the <b>images</b> folder, <b>videos</b> in the <b>videos</b> folder, with any names. Upload them to GitHub and they show up here (give it a minute after uploading).</p>`;
       setTimeout(findMine, 0);
@@ -3252,8 +3283,60 @@
       }
     }
     $("#themeGrid").innerHTML = html;
-    applyBg();
+    applyBg(); markPicks();
   }
+  // ---------- background slideshow: flips through the photos you picked ----------
+  let slidePicking = false, slideLast = Date.now();
+  if (settings.slideEvery == null) settings.slideEvery = 5;
+  const pickKey = (t) => t.dataset.theme || (t.dataset.local ? "vid:" + t.dataset.local : t.dataset.mk ? "mk:" + t.dataset.mk : "");
+  function markPicks() {
+    const set = new Set((settings.slidePicks || []).map((p) => p.key));
+    $$("#themeGrid .theme").forEach((t) => t.classList.toggle("picked", set.has(pickKey(t))));
+    $("#themeGrid").classList.toggle("pick-mode", slidePicking);
+  }
+  function togglePick(t) {
+    const key = pickKey(t); if (!key || key === "custom") return;
+    const picks = settings.slidePicks || (settings.slidePicks = []);
+    const i = picks.findIndex((p) => p.key === key);
+    if (i >= 0) picks.splice(i, 1);
+    else picks.push({ key, fx: t.dataset.fx || "none", level: t.dataset.level ? +t.dataset.level : null, name: t.querySelector("small")?.textContent || "" });
+    saveSettings(); markPicks();
+    const sm = $(".slide-bar small"); if (sm) sm.textContent = picks.length ? `${picks.length} picked` : "Pick some photos to flip through";
+  }
+  function slideGo(d = 1) {
+    const picks = settings.slidePicks || []; if (!picks.length) return;
+    const cur = picks.findIndex((p) => p.key === settings.theme || p.key === "vid:" + settings.videoBg || p.key === "mk:" + String(settings.videoBg || "").replace(/^mixkit:/, ""));
+    let i;
+    if (settings.slideShuffle && picks.length > 2) { do i = Math.floor(Math.random() * picks.length); while (i === cur); }
+    else i = ((cur < 0 ? -1 : cur) + d + picks.length) % picks.length;
+    const p = picks[i]; slideLast = Date.now();
+    const show = () => {
+      if (p.key.startsWith("vid:")) { setVideoBg(p.key.slice(4)); return; }
+      if (p.key.startsWith("mk:")) { settings.fx = "none"; fx.set("none"); setVideoBg("mixkit:" + p.key.slice(3)); return; }
+      if (settings.videoBg) { settings.videoBg = null; applyVideo(); }
+      settings.theme = p.key; settings.fx = p.fx || "none";
+      if (p.level != null) setRainLevel(p.level);
+      const fs = $("#fxSelect"); if (fs) fs.value = settings.fx;
+      saveSettings(); applyBg(); try { updateSceneName(); } catch {}
+    };
+    const src = !p.key.includes(":") || /^(u|photo):/.test(p.key) ? themeSrc(p.key) : null;
+    if (src) { const im = new Image(); let done = false; const go = () => { if (!done) { done = true; show(); } }; im.onload = go; im.onerror = go; setTimeout(go, 6000); im.src = src; }
+    else show();
+  }
+  setInterval(() => {
+    if (!settings.slideOn || document.hidden || !(settings.slidePicks || []).length) return;
+    if (Date.now() - slideLast >= (+settings.slideEvery || 5) * 60000) slideGo(1);
+  }, 5000);
+  $("#themeGrid").addEventListener("change", (e) => {
+    if (e.target.id === "slideOn") {
+      settings.slideOn = e.target.checked; saveSettings();
+      if (settings.slideOn && !(settings.slidePicks || []).length) { slidePicking = true; toast("Tap the photos you want in your slideshow"); }
+      else if (settings.slideOn) { toast(`Slideshow on: a new picture every ${$("#slideEvery").selectedOptions[0].text}`); slideLast = Date.now(); }
+      renderThemes();
+    }
+    if (e.target.id === "slideEvery") { settings.slideEvery = +e.target.value; slideLast = Date.now(); saveSettings(); }
+    if (e.target.id === "slideShuffle") { settings.slideShuffle = e.target.checked; saveSettings(); }
+  });
   // hover a moving tile to preview it (only one small preview video at a time)
   $("#themeGrid").addEventListener("mouseover", (e) => {
     const t = e.target.closest(".vid-tile"); if (!t || t.querySelector("video.vt-prev")) return;
@@ -3270,7 +3353,10 @@
     if (chip) { themeCat = chip.dataset.cat; store.set("themeCat", themeCat); renderThemes(); }
   });
   $("#themeGrid").addEventListener("click", (e) => {
+    if (e.target.closest("#slidePick")) { slidePicking = !slidePicking; if (!slidePicking && (settings.slidePicks || []).length && !settings.slideOn) { settings.slideOn = true; saveSettings(); toast("Slideshow on"); } renderThemes(); return; }
+    if (e.target.closest("#slideClear")) { settings.slidePicks = []; saveSettings(); renderThemes(); return; }
     const t = e.target.closest(".theme"); if (!t) return;
+    if (slidePicking) { togglePick(t); return; }
     if (t.dataset.video) { setVideoBg(t.dataset.video); renderThemes(); return; }
     if (t.dataset.mk) { settings.fx = "none"; $("#fxSelect").value = "none"; fx.set("none"); setVideoBg("mixkit:" + t.dataset.mk); renderThemes(); return; }
     if (t.dataset.local) { setVideoBg(t.dataset.local); renderThemes(); return; }

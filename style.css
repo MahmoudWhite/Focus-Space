@@ -540,7 +540,9 @@ body.is-fs #fullscreenBtn .exit { display: block; }
 .sub input { appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.5); flex-shrink: 0; cursor: pointer; display: grid; place-items: center; }
 .sub input:checked { background: #fff; border-color: #fff; }
 .sub input:checked::after { content: ""; width: 4px; height: 7px; border: solid #111; border-width: 0 1.8px 1.8px 0; transform: translateY(-1px) rotate(45deg); }
-.sub span { flex: 1; outline: none; border-radius: 4px; }
+.sub .sub-text { outline: none; border-radius: 4px; overflow-wrap: anywhere; word-break: normal; }
+.sub-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.sub-main .goal.sm { margin-left: 0; }
 .sub.done span { text-decoration: line-through; opacity: .5; }
 .sub button { opacity: 0; color: var(--muted); }
 .sub button .ic { width: 12px; height: 12px; }
@@ -2774,3 +2776,47 @@ body:not(.calm-music-on) .cm-arm, .calm-music.with-arm:not(.on) .cm-arm { }
 .cmdk-empty { padding: 24px; text-align: center; color: rgba(255,255,255,.5); }
 .cmdk-foot { display: flex; gap: 16px; padding: 9px 16px; border-top: 1px solid rgba(255,255,255,.08); font-size: 11.5px; color: rgba(255,255,255,.45); }
 .cmdk-foot span { display: flex; align-items: center; gap: 4px; }
+
+/* ===== focus page v2: +min pills never change the layout (no flicker), and the task box stays clear of the music bar ===== */
+.fp-timer .quick-add, .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add {
+  max-height: none !important; height: 30px; margin-top: 10px !important; overflow: visible; }
+.fp-timer .quick-add { opacity: 0; pointer-events: none; translate: 0 -4px; transition: opacity .25s var(--ease), translate .3s var(--ease) !important; }
+.fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within, .quick-add-zone:hover) .quick-add { opacity: 1; pointer-events: auto; translate: 0 0; }
+.fp-timer .quick-add button { height: 30px; padding: 0 14px; }
+.fp-timer .task-card, .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .task-card { margin-bottom: 0 !important; margin-top: 12px !important; }
+body[data-view="focus"] .stage { padding: 60px 0 104px !important; }
+body[data-view="focus"].has-music .stage { padding-bottom: 112px !important; }
+body[data-tstyle="default"] .fp-timer .time { font-size: clamp(72px, min(17vw, 22vh), 230px) !important; }
+.fp-timer .session-dots { margin-bottom: 10px !important; }
+@media (max-height: 820px) { body[data-tstyle="default"] .fp-timer .time { font-size: clamp(64px, min(16vw, 19vh), 200px) !important; } .fp-timer .seg.modes { margin-bottom: 4px; } }
+/* subtask: title on top, the amount under it */
+.sub { align-items: flex-start; } .sub > input { margin-top: 2px; }
+
+/* ===== background slideshow ===== */
+.slide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; margin-bottom: 12px; border-radius: 14px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
+.slide-bar.on { border-color: color-mix(in srgb, var(--accent, #ffb347) 55%, transparent); }
+.slide-bar .switch-row { display: flex; align-items: center; gap: 10px; flex: 1 1 180px; cursor: pointer; }
+.slide-bar .switch-row span { display: flex; flex-direction: column; line-height: 1.25; }
+.slide-bar .switch-row small { color: var(--muted); font-size: 11.5px; }
+.slide-bar .slide-every { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.slide-bar select { height: 30px; padding: 0 8px; border-radius: 9px; background: rgba(0,0,0,.25); color: #fff; border: 1px solid rgba(255,255,255,.15); font: inherit; }
+.slide-bar .slide-tip { flex-basis: 100%; margin: 0; }
+#themeGrid.pick-mode .theme { cursor: copy; }
+#themeGrid.pick-mode .theme:not(.picked) { opacity: .7; }
+#themeGrid .theme.picked { outline: 2.5px solid var(--accent, #ffb347); outline-offset: 2px; opacity: 1; }
+#themeGrid .theme.picked::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent, #ffb347); color: #111; font: 700 12px/1 system-ui; z-index: 3; }
+#themeGrid .theme { position: relative; }
+/* amount form: one tidy row (done · of · total · what), Save under it */
+.goal-form { display: grid !important; grid-template-columns: 64px auto 64px minmax(0, 1fr); align-items: center; gap: 8px; max-width: 340px; }
+.goal-form input { width: 100% !important; min-width: 0; height: 36px; box-sizing: border-box; }
+.goal-form input[name=unit] { width: 100% !important; }
+.goal-form .gf-of { white-space: nowrap; }
+.goal-form .btn, .goal-form .link-btn { grid-row: 2; justify-self: start; }
+.goal-form .btn { grid-column: 1 / span 2; } .goal-form .link-btn { grid-column: 3 / span 2; }
+.sub .goal-form { flex-basis: 100%; margin-left: 25px; }
+.goal-form { grid-template-columns: 70px auto 70px !important; }
+.goal-form input[name=unit] { grid-column: 1 / -1; grid-row: 2; }
+.goal-form .btn, .goal-form .link-btn { grid-row: 3 !important; }
+.goal-form .btn { grid-column: 1 / span 2 !important; justify-self: start; } .goal-form .link-btn { grid-column: 3 !important; }
