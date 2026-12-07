@@ -3012,6 +3012,16 @@
       { name: "Swirling sunset clouds", id: "1775813597055-fe49c507d56b" },
       { name: "Quiet cafe at night", id: "1758405155772-ef0f0077375c" },
     ] },
+    { cat: "LA & the world", items: [
+      { name: "Downtown LA at night", id: "1654191047072-76a0e5f7e812" },
+      { name: "LA palms at sunset", id: "1642212435281-2a9ac25ca574" },
+      { name: "Venice Beach palms", id: "1580629844914-374f3b707fe5" },
+      { name: "LA sunset street", id: "1591253057776-a1be1d2e804e" },
+      { name: "Venice, Italy at sunset", id: "1768992747952-729147b07481" },
+      { name: "London after the rain", id: "1709483070980-54dfb396c1ff" },
+      { name: "Barcelona at sunset", id: "1522512905879-b6c5a929f569" },
+      { name: "Pink sky, Buenos Aires", id: "1626792431317-1aaf7f0bba0c" },
+    ] },
     { cat: "Rainy cities", items: [
       { name: "Rainy street lights", id: "1761579340221-e50ba39c3e57", fx: "rain", level: 0.5 },
       { name: "Umbrellas at night", id: "1761583031764-c854ce72cb3e", fx: "rain", level: 0.5 },
@@ -3170,7 +3180,8 @@
     if (!mineCache) {
       const found = [];
       // 1) any file name: ask GitHub what's in /images and /videos (works when the repo is public)
-      const pretty = (name) => name.replace(/\.\w+$/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "My background";
+      const enc = (n) => encodeURIComponent(n).replace(/['()!*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+      const pretty = (name) => name.replace(/\.\w+$/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40).replace(/^(download|image|img|pin)?\s*\(?\d*\)?$|^\d{6,}$/i, "") || "My picture";
       const repo = (settings.ghRepo || "MahmoudWhite/Focus-Space").trim();
       const ghList = async (dir) => {
         const key = "ghls_" + repo + "_" + dir, c = store.get(key, null);
@@ -3182,16 +3193,25 @@
       };
       let viaGh = false;
       try {
-        const [imgs, vids] = await Promise.all([ghList("images"), ghList("videos")]);
-        vids.filter((n) => /\.(mp4|webm|mov)$/i.test(n)).sort().forEach((n) => found.push([`videos/${n}`, pretty(n)]));
-        imgs.filter((n) => /\.(jpe?g|png|webp|gif|avif)$/i.test(n)).sort().forEach((n) => found.push([`images/${n}`, pretty(n)]));
+        const safe = (p) => p.then((x) => x, () => null);
+        const [imgs, vids, root] = await Promise.all([safe(ghList("images")), safe(ghList("videos")), safe(ghList(""))]);
+        if (!imgs && !vids && !root) throw new Error("gh");
+        const VID = /\.(mp4|webm|mov)$/i, IMG = /\.(jpe?g|png|webp|gif|avif)$/i;
+        // site files that live at the top of the repo and aren't backgrounds
+        const SITE = /^(icon[-\w]*|apple-touch-icon|favicon[-\w]*|_[\w-]*|screenshot[-\w]*|og[-\w]*)\.\w+$/i;
+        const seen = new Set();
+        const add = (dir, n) => { const f = dir ? `${dir}/${n}` : n; if (seen.has(n.toLowerCase())) return; seen.add(n.toLowerCase()); found.push([f.split("/").map(enc).join("/"), pretty(n)]); };
+        (vids || []).filter((n) => VID.test(n)).sort().forEach((n) => add("videos", n));
+        (root || []).filter((n) => VID.test(n)).sort().forEach((n) => add("", n));
+        (imgs || []).filter((n) => IMG.test(n)).sort().forEach((n) => add("images", n));
+        (root || []).filter((n) => IMG.test(n) && !SITE.test(n)).sort().forEach((n) => add("", n));
         viaGh = true;
       } catch {}
       // 2) fallback (private repo / offline): bg1, bg2, … names
       // 1b) a list.json shipped with the site (works even when GitHub can't be reached)
       if (!viaGh) {
-        for (const [dir, re] of [["videos", /\.(mp4|webm|mov)$/i], ["images", /\.(jpe?g|png|webp|gif|avif)$/i]]) {
-          try { const r = await fetch(`${dir}/list.json`, { cache: "no-cache" }); if (r.ok) { const arr = await r.json(); arr.filter((n) => re.test(n)).forEach((n) => found.push([`${dir}/${n}`, pretty(n)])); viaGh = arr.length > 0 || viaGh; } } catch {}
+        for (const [dir, re] of [["videos", /\.(mp4|webm|mov)$/i], ["images", /\.(jpe?g|png|webp|gif|avif)$/i], ["", /\.(jpe?g|png|webp|gif|avif|mp4|webm|mov)$/i]]) {
+          try { const r = await fetch(`${dir ? dir + "/" : ""}list.json`, { cache: "no-cache" }); if (r.ok) { const arr = await r.json(); arr.filter((n) => re.test(n)).forEach((n) => found.push([(dir ? dir + "/" : "") + enc(n), pretty(n)])); viaGh = arr.length > 0 || viaGh; } } catch {}
         }
       }
       if (!viaGh) {
@@ -3203,7 +3223,7 @@
       mineCache = found;
     }
     const g = $("#mineGrid"); if (!g) return;
-    g.innerHTML = mineCache.length ? mineCache.map(([f, n]) => tileFor(f, n)).join("") : `<p class="muted small">Nothing yet. Add some with the steps below.</p>`;
+    g.innerHTML = mineCache.length ? mineCache.map(([f, n]) => tileFor(f, n)).join("") : `<p class="muted small" style="grid-column:1/-1">Nothing yet. Add some with the steps below.</p>`;
   }
   function renderThemes() {
     const tile = (t) => t.art && window.FS_ART?.[t.art]
