@@ -3586,6 +3586,7 @@
     if (th.startsWith("art:")) { fromHex(ART_COLORS[th.slice(4)] || "#ffffff"); return; }
     if (th.startsWith("u:")) { const sc = allScenes.find((t) => "u:" + t.id === th); fromImg(U(th.slice(2), 120), sc?.name); return; }
     if (themes[th]) { const m = themes[th].css.match(/#[0-9a-f]{6}/i); m ? fromHex(m[0]) : setSceneAccent(null); return; }
+    if (th.startsWith("photo:")) { fromImg(th.slice(6), th); return; }
     if (th === "custom" && settings.customBg) { fromImg(settings.customBg); return; }
     setSceneAccent(null);
   }
@@ -3791,11 +3792,16 @@
     requestAnimationFrame(frame);
   })();
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
+  // if the mouse is over an embedded frame (YouTube, an app window…) the page never hears it move:
+  // treat the page losing focus or the pointer leaving it as "awake", so buttons never get stuck hidden
+  addEventListener("blur", () => { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); });
+  document.addEventListener("mouseout", (e) => { if (!e.relatedTarget || e.relatedTarget.tagName === "IFRAME") { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); } });
   wake();
   // (the drifting ambient clock was removed)
   const startDrift = () => {};
   lookReady = true;
-  applyNight(); if (!document.body.classList.contains("night")) updateSceneColors(); startDrift();
+  // run after the whole script has set up (the accent colours are defined further down)
+  queueMicrotask(() => { try { applyNight(); if (!document.body.classList.contains("night")) updateSceneColors(); startDrift(); } catch (err) { console.warn(err); } });
 
   // accent colour for selected buttons
   const accents = {
