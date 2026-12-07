@@ -3882,11 +3882,29 @@
       else if (tight && !tight2 && room < r.height) document.body.classList.add("fp-tight2");   // only on really short screens
       else if (tight2 && room > r.height + 50) document.body.classList.remove("fp-tight2");
       else if (tight && !tight2 && room > r.height + 80) document.body.classList.remove("fp-tight");
+      // last line of defence: the task box must end above the music bar and the page dots, always.
+      // The ring / bar shrink first; the digits only if the window is physically too short for them.
+      {
+        const tc = $("#taskCard"), nav = $(".fp-nav");
+        const tb = tc && tc.getClientRects().length ? tc.getBoundingClientRect().bottom : r.bottom;
+        let lim = innerHeight - 6;
+        if (pr && pr.top < innerHeight - 4) lim = Math.min(lim, pr.top);
+        if (nav && nav.getClientRects().length) lim = Math.min(lim, nav.getBoundingClientRect().top);
+        const excess = (tb - r.top) - (lim - 12 - topMin), root = document.documentElement.style;
+        const gauge = document.body.dataset.tstyle === "gauge", g = $(".tv-gauge");
+        const cz = +getComputedStyle(document.documentElement).getPropertyValue("--csize") || 1;
+        let fz = +root.getPropertyValue("--fit-z") || 1;
+        const setZ = (z) => { fz = Math.max(.3, Math.min(1, z)); if (fz >= 1) root.removeProperty("--fit-z"); else root.setProperty("--fit-z", fz.toFixed(2)); };
+        const ring = gauge && g && g.getClientRects().length;
+        root.removeProperty("--ring-max");
+        if (excess > 0) { if (ring || tight2) setZ(fz - Math.min(.08, excess / 500 + .01)); }   // ring + digits step down together
+        else if (excess < -40 && fz < 1) setZ(fz + .03);   // room again: give the size back
+      }
       const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || parseFloat(getComputedStyle(v).marginTop) || 0;
       const next = Math.round(cur + (want - r.top));
       if (Math.abs(next - cur) > 2) v.style.setProperty("--fp-top", next + "px");
     };
-    addEventListener("resize", fit); setInterval(fit, 500); setTimeout(fit, 300);
+    addEventListener("resize", fit); setInterval(fit, 250); setTimeout(fit, 120);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // dropdowns: our own glass menu instead of the browser's plain list. The real <select> stays (hidden) so everything else keeps working.

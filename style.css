@@ -3421,7 +3421,8 @@ body .fp-nav .fp-dot.active { width: 20px !important; }
 /* the "Session 2 of 3" line only shows where the dots are, never over the progress bar */
 .fp-timer:not(:has(#sessionDots)) .session-info { display: none; }
 @media (min-width: 721px) { body[data-view="focus"] .player { bottom: 46px !important; } }
-body.fp-tight2[data-view="focus"] .fp-timer .session-dots, body.fp-tight2[data-view="focus"] .fp-timer .session-info { display: none !important; }
+/* the session dots always stay; on short screens they just sit closer to the buttons */
+body.fp-tight2[data-view="focus"] .fp-timer .session-dots { margin-top: 6px !important; margin-bottom: 6px !important; }
 
 /* rooms: Room · Chats · People · Timer & music */
 #rTabs button { white-space: nowrap; }
@@ -3510,3 +3511,47 @@ body.calm-idle { cursor: auto; }
 .bubble .tick.seen svg { width: 17px !important; height: 13px !important; }
 .bubble .tick.seen { opacity: .95 !important; color: #9fe0ff; }
 .msg:not(.me) .tick { display: none; }
+
+/* ===== v57: ring timer halo never gets cut off (no square box around it) ===== */
+body[data-tstyle="gauge"] .tv-gauge { overflow: visible !important; filter: none !important; }
+.tv-gauge .arc { filter: drop-shadow(0 0 7px var(--ui-glow)) !important; }
+.tv-gauge .track { filter: none !important; }
+body[data-tstyle="gauge"] .timer-face { overflow: visible !important; }
+/* the ring never runs into the task box on shorter screens */
+body[data-tstyle="gauge"] .tv-gauge { max-width: var(--ring-max, 2000px) !important; min-width: 0 !important; }
+/* only if the window is too short for everything: the timer steps down a little instead of overlapping */
+.timer-face { zoom: calc(var(--csize, 1) * var(--fit-z, 1)) !important; }
+
+/* ===== v57: tab bars never get squashed (Settings showed an empty strip) ===== */
+#settingsPanel .set-tabs, #rTabs { flex: 0 0 auto !important; min-height: 44px; height: auto !important; align-items: stretch; }
+#settingsPanel .set-tabs button, #rTabs button { height: 34px !important; min-height: 34px; }
+@media (pointer: coarse) { #settingsPanel .set-tabs, #rTabs { min-height: 50px; } #settingsPanel .set-tabs button, #rTabs button { height: 40px !important; min-height: 40px; } }
+
+/* Rooms tabs: the same glass pill as the Settings tabs */
+#rTabs { position: relative; border-radius: 999px !important; padding: 4px !important; gap: 2px; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.1) !important;
+  backdrop-filter: blur(var(--gblur, 22px)) saturate(1.5) !important; -webkit-backdrop-filter: blur(var(--gblur, 22px)) saturate(1.5) !important;
+  box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 10px 26px -14px rgba(0,0,0,.6) !important; }
+#rTabs .seg-thumb { border-radius: 999px !important; background: var(--ui, #f5b16b) !important; box-shadow: 0 4px 12px -4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.35) !important; }
+#rTabs button { border-radius: 999px !important; font-weight: 600; color: rgba(255,255,255,.7) !important; background: none !important; }
+#rTabs button.active { color: #15131b !important; }
+#rTabs button #rOnline { font-weight: 600; opacity: .75; }
+
+/* Chats list: each person is a real glass pill, avatar sitting inside the round end */
+#dmsBox .fr-row.fr-open, #friendsBox .fr-row.fr-open { border-radius: 999px !important; padding: 7px 18px 7px 7px !important; margin: 0 !important; border: 1px solid transparent; }
+#dmsBox .chat-rows { gap: 6px; }
+#dmsBox .fr-row.fr-open + .fr-row.fr-open { border-top: 1px solid transparent !important; }
+#dmsBox .fr-row.fr-open:hover, #dmsBox .fr-row.fr-open:focus-visible, #friendsBox .fr-row.fr-open:hover {
+  background: rgba(255,255,255,.1) !important; border-color: rgba(255,255,255,.12);
+  box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 8px 20px -12px rgba(0,0,0,.5); }
+#dmsBox .fr-row .av { width: 44px; height: 44px; }
+
+/* timer progress bar: the same soft glass bar on every device (laptop look) */
+body[data-tstyle="default"] .timer-face .progress, body[data-tstyle="flip"].calm-keep-progress .timer-face .progress {
+  height: 7px !important; background: rgba(255,255,255,.18) !important; border: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,.25), 0 0 0 1px rgba(255,255,255,.06) !important;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+body.fp-tight[data-tstyle="bar"] .timer-face .progress { margin-top: 10px !important; height: 12px !important; }
+#settingsPanel .set-tabs { gap: 0 !important; }
+#settingsPanel .set-tabs button { padding: 0 6px !important; text-overflow: clip !important; letter-spacing: -.005em; }
+@media (max-width: 420px) { #settingsPanel .set-tabs button { padding: 0 3px !important; font-size: 11.5px !important; } }
+/* very short phones: the +min row steps aside before the timer gets any smaller */
+@media (hover: none) { body.fp-tight2[data-view="focus"] .fp-timer .quick-add { display: none !important; } }
