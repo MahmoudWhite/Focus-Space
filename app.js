@@ -30,8 +30,8 @@
 
   // ---------- settings ----------
   const defaults = {
-    name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30,
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, ytShuffle: false, recStyle: "marble", recSpeed: 14, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
+    name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30, countDir: "down",
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, ytShuffle: false, recStyle: "marble", recSpeed: 14, recSize: "medium", recArm: false, recPulse: true, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -380,7 +380,8 @@
   const modeLabels = { focus: "Focus", short: "Short break", long: "Long break" };
   const modeMsgs = { focus: "Let's get to work", short: "Breathe. Stretch. Hydrate.", long: "Take a real break, you earned it" };
 
-  if (settings.timerType === "countup") settings.timerType = "pomodoro"; // the stopwatch has its own page now
+  // one timer: focus + short/long breaks. It can count down (time left) or up (time spent).
+  if (settings.timerType !== "pomodoro") { if (settings.timerType === "countdown") settings.countDir = settings.countDir || "down"; settings.timerType = "pomodoro"; }
   const ttype = () => settings.timerType || "pomodoro";
   function durationFor(mode) { return ttype() === "countdown" ? (+settings.countdownMin || 30) * 60 : settings[mode] * 60; }
   const fmtDur = (r) => r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
@@ -447,7 +448,8 @@
       document.title = timer.running || timer.elapsed > 0 ? `${text} · Count-up` : "focuspace";
       return;
     }
-    const r = Math.max(0, Math.ceil(timer.remaining));
+    const up = settings.countDir === "up";
+    const r = up ? Math.max(0, Math.min(timer.total, Math.floor(timer.total - timer.remaining))) : Math.max(0, Math.ceil(timer.remaining));
     const text = r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
     const frac = timer.total ? Math.max(0, timer.remaining) / timer.total : 1;
     $("#time").textContent = text;
@@ -663,10 +665,11 @@
   $(".view-focus").addEventListener("pointerdown", (e) => { if (e.target.closest("button, input, select, textarea, a, .tp-menu, .tag-menu, .marks")) return; dragX = e.clientX; });
   addEventListener("pointerup", (e) => { if (dragX === null) return; const dx = e.clientX - dragX; dragX = null; if (Math.abs(dx) > 70) setFocusPage(fpPage + (dx < 0 ? 1 : -1)); });
   // timer type (Settings)
-  const typeHelp = { pomodoro: "Focus sessions with short and long breaks in between.", countdown: "One simple countdown. No breaks, no cycle. (The stopwatch is on its own page: swipe right in Focus.)" };
+  const typeHelp = { down: "Shows the time left: 25:00 → 0:00. Focus sessions and breaks work the same either way.", up: "Shows the time you've spent: 0:00 → 25:00. Focus sessions and breaks work the same either way." };
   function renderTypeTabs() {
-    $$("#typeTabs button").forEach((b) => b.classList.toggle("active", b.dataset.t === ttype()));
-    $("#typeHelp").textContent = typeHelp[ttype()];
+    const dir = settings.countDir === "up" ? "up" : "down";
+    $$("#typeTabs button").forEach((b) => b.classList.toggle("active", b.dataset.t === dir));
+    $("#typeHelp").textContent = typeHelp[dir];
     $("#timerSettings").dataset.ttype = ttype();
     $("#cdMin").value = settings.countdownMin || 30;
     setTimeout(() => placeThumb($("#typeTabs")), 0);
@@ -679,7 +682,7 @@
     else setMode("focus");
     renderTypeTabs();
   }
-  $("#typeTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (b) setTimerType(b.dataset.t); });
+  $("#typeTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b) return; settings.countDir = b.dataset.t; saveSettings(); renderTypeTabs(); renderTimer(); });
   const setCd = (v) => { settings.countdownMin = Math.max(1, Math.min(600, Math.round(+v || 30))); saveSettings(); $("#cdMin").value = settings.countdownMin; if (ttype() === "countdown" && !timer.running) setMode("focus"); };
   $("#cdMin").addEventListener("change", (e) => setCd(e.target.value));
   $$("[data-cd]").forEach((b) => b.addEventListener("click", () => setCd((+settings.countdownMin || 30) + +b.dataset.cd)));
@@ -2891,196 +2894,140 @@
 
   // Free photos from Unsplash (unsplash.com/license: free to use, no attribution required)
   const U = (id, w) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
-  // Scene library: free photos from Unsplash, grouped by category. fx = moving effect on top.
+  // Scene library: calm places only — landscapes, rain, city nights, sky, snow, fire. fx = moving effect on top.
   const sceneLib = [
     { cat: "Animated", items: [
-      { name: "Christmas fireplace",  mk: 2707 },
-      { name: "Fireplace burning",    mk: 17158 },
-      { name: "Wood fire",            mk: 1242 },
-      { name: "Firewood glow",        mk: 30252 },
-      { name: "Burning logs",         mk: 25027 },
-      { name: "Fireplace close-up",   mk: 2709 },
-      { name: "Candles in the dark",  mk: 17426 },
-      { name: "Candle flames",        mk: 3438 },
-      { name: "Rainy window",         mk: 2846 },
-      { name: "Rainy night traffic",  mk: 4331 },
-      { name: "Times Square rain",    mk: 4332 },
-      { name: "Night thunderstorm",   mk: 4422 },
-      { name: "Rain on the street",   mk: 48004 },
-      { name: "Quiet Tokyo night",    mk: 4451 },
-      { name: "Neon signs",           mk: 4447 },
+      { name: "Fireplace burning", mk: 17158 },
+      { name: "Wood fire", mk: 1242 },
+      { name: "Firewood glow", mk: 30252 },
+      { name: "Burning logs", mk: 25027 },
+      { name: "Rainy window", mk: 2846 },
+      { name: "Rainy night traffic", mk: 4331 },
+      { name: "Night thunderstorm", mk: 4422 },
+      { name: "Rain on the street", mk: 48004 },
+      { name: "Quiet Tokyo night", mk: 4451 },
       { name: "City avenue at night", mk: 41161 },
-      { name: "City from above",      mk: 42343 },
-      { name: "Dusk over the city",   mk: 41375 },
-      { name: "Snowy pine forest",    mk: 3352 },
-      { name: "Snowy city street",    mk: 3323 },
-      { name: "Moon over snow",       mk: 3350 },
-      { name: "Christmas tree lights", mk: 44579 },
-      { name: "Northern lights",      mk: 4038 },
-      { name: "Pink aurora",          mk: 4034 },
-      { name: "Stars over a lake",    mk: 1704 },
-      { name: "Milky Way",            mk: 4148 },
-      { name: "Nebula",               mk: 14185 },
-      { name: "Full moon haze",       mk: 4433 },
-      { name: "Neon sparkles",        mk: 18151 },
-      { name: "Retro cassette",       mk: 46997 },
+      { name: "City from above", mk: 42343 },
+      { name: "Dusk over the city", mk: 41375 },
+      { name: "Snowy pine forest", mk: 3352 },
+      { name: "Moon over snow", mk: 3350 },
+      { name: "Northern lights", mk: 4038 },
+      { name: "Pink aurora", mk: 4034 },
+      { name: "Stars over a lake", mk: 1704 },
+      { name: "Milky Way", mk: 4148 },
+      { name: "Nebula", mk: 14185 },
+      { name: "Full moon haze", mk: 4433 },
     ] },
     { cat: "Lofi", items: [
       { name: "Rainy night desk", art: "nightdesk" },
-      { name: "Lofi café",        art: "cafe" },
-      { name: "Sunset bedroom",   art: "sunset" },
-      { name: "Snowy cabin",      art: "cabin" },
-      { name: "Rooftop stars",    art: "rooftop" },
+      { name: "Lofi café", art: "cafe" },
+      { name: "Sunset bedroom", art: "sunset" },
+      { name: "Snowy cabin", art: "cabin" },
+      { name: "Rooftop stars", art: "rooftop" },
     ] },
-    { cat: "Gaming", items: [
-      { name: "Synthwave sunset",   id: "1706466615917-e44750d177d7" },
-      { name: "Neon arcade",        id: "1636070759654-5c93bbca2862" },
-      { name: "Arcade glow",        id: "1558324190-c940eb141401" },
-      { name: "Arcade hall",        id: "1511512578047-dfb367046420" },
-      { name: "Arcade cabinets",    id: "1498736297812-3a08021f206f" },
-      { name: "Neon controller",    id: "1612287230202-1ff1d85d1bdf" },
-      { name: "Glowing controller", id: "1770177267441-1d8dadda4feb" },
-      { name: "Purple controller",  id: "1610561212775-b191f21b6998" },
-      { name: "Retro console",      id: "1550745165-9bc0b252726f" },
-      { name: "CRT glow",           id: "1625805866852-b2ab3e740530" },
-      { name: "Game Boy",           id: "1531525645387-7f14be1bdbbd" },
-      { name: "Neon grid",          id: "1769120062361-0a6469f5d7b3" },
-      { name: "Purple neon",        id: "1579583604121-1a067f3f4d37" },
-      { name: "Cyber city",         id: "1672872476232-da16b45c9001" },
-      { name: "Neon city",          id: "1631379054647-376f289b059f" },
-      { name: "Pink-blue alley",    id: "1561344640-2453889cde5b", fx: "rain", level: 0.35 },
-      { name: "Night walkway",      id: "1519608487953-e999c86e7455", fx: "rain", level: 0.4 },
-      { name: "Wet neon street",    id: "1548317202-26d94742e8d8", fx: "rain", level: 0.5 },
+    { cat: "Mountains", items: [
+      { name: "Mountain lake", id: "1465056836041-7f43ac27dcb5" },
+      { name: "Dolomites", id: "1615729947596-a598e5de0ab3" },
+      { name: "Golden ridges", id: "1604223190546-a43e4c7f29d7" },
+      { name: "Mount Fuji", id: "1528164344705-47542687000d" },
+      { name: "Above the clouds", id: "1506905925346-21bda4d32df4" },
+      { name: "Sunbeam valley", id: "1469474968028-56623f02e42e" },
+      { name: "Lake & peaks", id: "1501785888041-af3ef285b470" },
+      { name: "Snowy summit", id: "1464822759023-fed622ff2c3b" },
+      { name: "Yosemite", id: "1426604966848-d7adac402bff" },
+      { name: "Alpine lake", id: "1476514525535-07fb3b4ae5f1" },
+      { name: "Starry mountains", id: "1519681393784-d120267933ba", fx: "stars" },
     ] },
-    { cat: "Cozy", items: [
-      { name: "Fireside",            id: "1761319914911-71b059a655d8", fx: "embers" },
-      { name: "Crackling fire",      id: "1543393470-b2c833b98dce",    fx: "embers" },
-      { name: "Fire in the dark",    id: "1697834158336-705dbfa2cc9a", fx: "embers" },
-      { name: "Wood stove",          id: "1631630259742-c0f0b17c6c10", fx: "embers" },
-      { name: "Stove & chair",       id: "1631941150945-837cb81fc7e2", fx: "embers" },
-      { name: "Firepit night",       id: "1579761804843-f997ade7fa35", fx: "embers" },
-      { name: "Books & candles sill", id: "1632900182533-c8ee9ba229f4" },
-      { name: "Candles & blankets",  id: "1727964506180-cc67958ad833" },
-      { name: "Candle & flowers",    id: "1637504419690-adb8c5cf203c" },
-      { name: "Rainy city window",   id: "1644249360770-a0e104b04587", fx: "rain", level: 0.45 },
-      { name: "Rain at night",       id: "1643287146701-93c795880dda", fx: "rain", level: 0.45 },
-      { name: "Street through rain", id: "1569925089327-9b4f1c9400d8", fx: "rain", level: 0.5 },
-      { name: "Raindrops",           id: "1571285933705-b12a52ea92a4", fx: "rain", level: 0.4 },
-      { name: "Bokeh rain",          id: "1520187135890-e8023d253f5c", fx: "rain", level: 0.4 },
-      { name: "Mug by the window",   id: "1601737066791-82ba020b7d0c", fx: "rain", level: 0.3 },
-      { name: "Coffee on the sill",  id: "1676483489320-534657bdb0f6" },
-      { name: "Winter window",       id: "1551927411-95e412943b58", fx: "snow" },
-      { name: "String lights",       id: "1693217525456-a6bd9757e0c8" },
-      { name: "Fairy-light bedroom", id: "1768077712695-25e3a69b4dc7" },
-      { name: "City-view bedroom",   id: "1771328756051-dff10c3feaab" },
-      { name: "Lamp by the window",  id: "1660836215734-e8b55eab2559" },
-      { name: "Candle glow",         id: "1622429420355-5677170f4fad" },
-      { name: "Candle & book",       id: "1643716991951-285e23e35961" },
-      { name: "Reading by candle",   id: "1606940630262-f41cfe19b0ce" },
-      { name: "Candle & books in bed", id: "1600189261762-905ef844cfc2" },
-      { name: "Books & candle basket", id: "1634584866442-3d82876a006c" },
-      { name: "Candles & sweater",   id: "1632927126546-e3e051a0ba6e" },
-      { name: "Cocoa & book",        id: "1574376407492-c3cf78231def" },
-      { name: "Reading by window",   id: "1495640452828-3df6795cf69b" },
-      { name: "Bedside lamp",        id: "1552858725-a19e7fcd3ac4" },
+    { cat: "Forest", items: [
+      { name: "Golden larches", id: "1508255139162-e1f7b7288ab7", fx: "leaves" },
+      { name: "Autumn path", id: "1445855743215-296f71d4b49c", fx: "leaves" },
+      { name: "Misty river", id: "1759892588920-b449913d0ffd", fx: "fog" },
+      { name: "Misty lake", id: "1473448912268-2022ce9509d8", fx: "fog" },
+      { name: "Firefly forest", id: "1511497584788-876760111969", fx: "fireflies" },
+      { name: "Sunlit forest", id: "1448375240586-882707db888b" },
+      { name: "Foggy pines", id: "1470071459604-3b5ec3a7fe05", fx: "fog" },
+      { name: "Green forest", id: "1441974231531-c6227db76b6e" },
+      { name: "Forest trail", id: "1447752875215-b2761acb3c5d" },
+      { name: "Waterfall", id: "1433086966358-54859d0ed716" },
+      { name: "Rolling hills", id: "1472214103451-9374bd1c798e" },
+      { name: "Valley road", id: "1500530855697-b586d89ba3ee" },
     ] },
-    { cat: "Christmas", items: [
-      { name: "Christmas living room", id: "1766145366660-a92d5c0efb31" },
-      { name: "Reading by the tree",   id: "1701848734617-192d502be55a" },
-      { name: "Book & tree lights",    id: "1765723822143-6820604c22cc" },
-      { name: "Festive restaurant",    id: "1764276680194-0bcbaa3eb8be" },
-      { name: "Christmas trees",       id: "1766391374856-eccaa085b661", fx: "snow" },
-      { name: "Snowy string lights",   id: "1768209911426-48cadde4b9c9", fx: "snow" },
-      { name: "Hot cocoa",             id: "1607196707151-2db8b71294ba" },
-      { name: "Snowy cabin",           id: "1510798831971-661eb04b3739", fx: "snow" },
-      { name: "Cabin at night",        id: "1741948924635-13a7ddbc6a05", fx: "snow" },
-      { name: "Tree by the fire",      id: "1640101128550-cfb12d3d1f43", fx: "embers" },
-      { name: "Glowing tree",          id: "1765896938903-3c2acddfeb0d" },
-      { name: "Tree lights bokeh",     id: "1766734205359-80f011ba6c80", fx: "snow" },
-      { name: "Festive living room",   id: "1766145506540-2dcb1da20552" },
-      { name: "Advent candles",        id: "1765990153173-73d1b12dc18d" },
-      { name: "Baubles",               id: "1482517967863-00e15c9b44be" },
-      { name: "Snowy lamp post",       id: "1779114690607-57d5b0a2c562", fx: "snow" },
-      { name: "Snowy street",          id: "1768817158433-996252a724e4", fx: "snow" },
-      { name: "Lantern in the woods",  id: "1771780381425-377055add090", fx: "snow" },
-    ] },
-    { cat: "Café", items: [
-      { name: "Lofi café (drawn)", art: "cafe" },
-      { name: "Café lights",       id: "1511081692775-05d0f180a065" },
-      { name: "Latte & book",      id: "1542372147193-a7aca54189cd" },
-      { name: "Rustic café",       id: "1600093463592-8e36ae95ef56" },
-      { name: "Sunlit barista",    id: "1769114474398-a7aef0625ef0" },
-      { name: "Coffee bar",        id: "1567880905822-56f8e06fe630" },
-      { name: "Morning latte",     id: "1509042239860-f550ce710b93" },
-      { name: "Tokyo coffee shop", id: "1612741389124-b659f38b528e" },
-      { name: "Rainy window",      id: "1501691223387-dd0500403074", fx: "rain", level: 0.4 },
-      { name: "Rainy café street", id: "1706710741343-4e795f33615a", fx: "rain", level: 0.5 },
-      { name: "Umbrella walk",     id: "1699902578996-d21c121818d3", fx: "rain", level: 0.6 },
-      { name: "Sidewalk café",     id: "1515113699494-7a591b91b994" },
-      { name: "Coffee & blanket",  id: "1636140820128-7e9d29ccd6cf" },
-    ] },
-    { cat: "Study", items: [
-      { name: "Rainy night desk (drawn)", art: "nightdesk" },
-      { name: "Library lights",    id: "1481627834876-b7833e8f5570" },
-      { name: "Old library",       id: "1535905557558-afc4877a26fc" },
-      { name: "Bookshelf",         id: "1568667256549-094345857637" },
-      { name: "Sunlit library",    id: "1764728671460-34931d8261f5" },
-      { name: "Desk with plants",  id: "1775513999069-318837c9b21b" },
-      { name: "Wooden desk",       id: "1614624532983-4ce03382d63d" },
-      { name: "Candlelit desk",    id: "1764096534686-68091ce5ab45" },
-      { name: "Late-night study",  id: "1764096534662-a194a348c4a0" },
-      { name: "Desk with a view",  id: "1779444480590-9bf6f021d5d4" },
-      { name: "Lamp & laptop",     id: "1779444480529-7df3c5645991" },
-      { name: "Dim workspace",     id: "1751200065697-4461cc2b43cb" },
-      { name: "Grand library",     id: "1533327325824-76bc4e62d560" },
-    ] },
-    { cat: "Nature", items: [
-      { name: "Mountain lake",     id: "1465056836041-7f43ac27dcb5" },
-      { name: "Dolomites",         id: "1615729947596-a598e5de0ab3" },
-      { name: "Golden ridges",     id: "1604223190546-a43e4c7f29d7" },
-      { name: "Golden larches",    id: "1508255139162-e1f7b7288ab7", fx: "leaves" },
-      { name: "Autumn path",       id: "1445855743215-296f71d4b49c", fx: "leaves" },
+    { cat: "Water", items: [
+      { name: "Golden beach", id: "1507525428034-b723cf961d3e" },
+      { name: "Waves", id: "1475924156734-496f6cac6ec1" },
       { name: "Autumn lake cabin", id: "1759675001595-7b1e5ff997f0", fx: "leaves" },
-      { name: "Misty river",       id: "1759892588920-b449913d0ffd", fx: "fog" },
-      { name: "Misty lake",        id: "1473448912268-2022ce9509d8", fx: "fog" },
-      { name: "Firefly forest",    id: "1511497584788-876760111969", fx: "fireflies" },
-      { name: "Sunlit forest",     id: "1448375240586-882707db888b" },
-      { name: "Golden beach",      id: "1507525428034-b723cf961d3e" },
-      { name: "Waves",             id: "1475924156734-496f6cac6ec1" },
-      { name: "Mount Fuji",        id: "1528164344705-47542687000d" },
-      { name: "Cherry blossoms",   id: "1542931287-023b922fa89b", fx: "petals" },
-      { name: "Blossom river",     id: "1493589976221-c2357c31ad77", fx: "petals" },
-      { name: "Blossom path",      id: "1551272744-19456affaa89", fx: "petals" },
-      { name: "Blossom canal",     id: "1524413840807-0c3cb6fa808d", fx: "petals" },
-      { name: "Blossom lake",      id: "1526344966-89049886b28d", fx: "petals" },
+      { name: "Ocean wave", id: "1518837695005-2083093ee35b" },
+      { name: "Calm lake", id: "1500534314209-a25ddb2bd429" },
+      { name: "Quiet shore", id: "1505144808419-1957a94ca61e" },
+      { name: "Still water", id: "1439066615861-d1af74d74000" },
     ] },
-    { cat: "Night", items: [
-      { name: "Aurora forest",     id: "1483347756197-71ef80e95f73", fx: "stars" },
-      { name: "Aurora peaks",      id: "1531366936337-7c912a4589a7", fx: "stars" },
-      { name: "Lofoten aurora",    id: "1593378026483-2a1fd46a35bd", fx: "snow" },
-      { name: "Milky Way",         id: "1488866022504-f2584929ca5f", fx: "stars" },
-      { name: "Starry peaks",      id: "1606247357835-d27fe83fc6a3", fx: "stars" },
-      { name: "Rainy Tokyo",       id: "1601042879364-f3947d3f9c16", fx: "rain", level: 0.6 },
-      { name: "Lantern alley",     id: "1573455494060-c5595004fb6c", fx: "rain", level: 0.35 },
-      { name: "City rain",         id: "1511634829096-045a111727eb", fx: "rain", level: 0.8 },
-      { name: "City skyline",      id: "1611416457332-946853cc75d6" },
+    { cat: "Blossom", items: [
+      { name: "Cherry blossoms", id: "1542931287-023b922fa89b", fx: "petals" },
+      { name: "Blossom river", id: "1493589976221-c2357c31ad77", fx: "petals" },
+      { name: "Blossom path", id: "1551272744-19456affaa89", fx: "petals" },
+      { name: "Blossom canal", id: "1524413840807-0c3cb6fa808d", fx: "petals" },
+      { name: "Blossom lake", id: "1526344966-89049886b28d", fx: "petals" },
+    ] },
+    { cat: "Rain", items: [
+      { name: "Rainy city window", id: "1644249360770-a0e104b04587", fx: "rain", level: 0.45 },
+      { name: "Rain at night", id: "1643287146701-93c795880dda", fx: "rain", level: 0.45 },
+      { name: "Street through rain", id: "1569925089327-9b4f1c9400d8", fx: "rain", level: 0.5 },
+      { name: "Raindrops", id: "1571285933705-b12a52ea92a4", fx: "rain", level: 0.4 },
+      { name: "Bokeh rain", id: "1520187135890-e8023d253f5c", fx: "rain", level: 0.4 },
+      { name: "Rainy Tokyo", id: "1601042879364-f3947d3f9c16", fx: "rain", level: 0.6 },
+      { name: "Lantern alley", id: "1573455494060-c5595004fb6c", fx: "rain", level: 0.35 },
+      { name: "City rain", id: "1511634829096-045a111727eb", fx: "rain", level: 0.8 },
       { name: "Tokyo in the rain", id: "1617869884925-f8f0a51b2374", fx: "rain", level: 0.5 },
-      { name: "Neon towers",       id: "1618397806621-290788301ced" },
       { name: "Night window rain", id: "1622577109810-4ba900e9dbe3", fx: "rain", level: 0.45 },
       { name: "Umbrella at night", id: "1707176651899-57e65a371a1c", fx: "rain", level: 0.7 },
-      { name: "Foggy lamplight",   id: "1773547775137-113e29e71c41", fx: "fog" },
-      { name: "Starry lake",       id: "1505322101000-19457cff32ba", fx: "stars" },
-      { name: "Snowy pines",       id: "1530577912333-0edf2f7864f7", fx: "snow" },
-      { name: "Neon street",       id: "1775119223367-03c12e0cbf27" },
-      { name: "Neon alley Japan",  id: "1628850627071-42b3fb16533d" },
-      { name: "Neon ride",         id: "1599060052009-24d6d0b0161c", fx: "rain", level: 0.35 },
-      { name: "Wet crossing",      id: "1758846182803-6b3f056ec028", fx: "rain", level: 0.5 },
-      { name: "Tropics neon",      id: "1533106497176-45ae19e68ba2" },
-      { name: "Skyline lights",    id: "1611416370495-50fac9e1b382" },
+      { name: "Wet crossing", id: "1758846182803-6b3f056ec028", fx: "rain", level: 0.5 },
+      { name: "Rainy café street", id: "1706710741343-4e795f33615a", fx: "rain", level: 0.5 },
+      { name: "Umbrella walk", id: "1699902578996-d21c121818d3", fx: "rain", level: 0.6 },
+    ] },
+    { cat: "City nights", items: [
+      { name: "City skyline", id: "1611416457332-946853cc75d6" },
+      { name: "Neon towers", id: "1618397806621-290788301ced" },
+      { name: "Neon street", id: "1775119223367-03c12e0cbf27" },
+      { name: "Neon alley Japan", id: "1628850627071-42b3fb16533d" },
+      { name: "Neon ride", id: "1599060052009-24d6d0b0161c", fx: "rain", level: 0.35 },
+      { name: "Skyline lights", id: "1611416370495-50fac9e1b382" },
       { name: "Twin towers night", id: "1531819177115-428566ccfb50" },
-      { name: "City from above",   id: "1577450775949-58ec8d02cad9" },
-      { name: "Lamplit street",    id: "1586165877141-3dbcfc059283", fx: "fog" },
-      { name: "Light streaks",     id: "1773532946593-3dc2a7561ec4" },
+      { name: "City from above", id: "1577450775949-58ec8d02cad9" },
+      { name: "Lamplit street", id: "1586165877141-3dbcfc059283", fx: "fog" },
+      { name: "Light streaks", id: "1773532946593-3dc2a7561ec4" },
+      { name: "Foggy lamplight", id: "1773547775137-113e29e71c41", fx: "fog" },
+      { name: "Synthwave sunset", id: "1706466615917-e44750d177d7" },
+      { name: "Cyber city", id: "1672872476232-da16b45c9001" },
+      { name: "Neon city", id: "1631379054647-376f289b059f" },
+      { name: "Pink-blue alley", id: "1561344640-2453889cde5b", fx: "rain", level: 0.35 },
+      { name: "Night walkway", id: "1519608487953-e999c86e7455", fx: "rain", level: 0.4 },
+      { name: "Wet neon street", id: "1548317202-26d94742e8d8", fx: "rain", level: 0.5 },
+      { name: "Neon grid", id: "1769120062361-0a6469f5d7b3" },
+    ] },
+    { cat: "Sky & space", items: [
+      { name: "Aurora forest", id: "1483347756197-71ef80e95f73", fx: "stars" },
+      { name: "Aurora peaks", id: "1531366936337-7c912a4589a7", fx: "stars" },
+      { name: "Lofoten aurora", id: "1593378026483-2a1fd46a35bd", fx: "snow" },
+      { name: "Milky Way", id: "1488866022504-f2584929ca5f", fx: "stars" },
+      { name: "Starry peaks", id: "1606247357835-d27fe83fc6a3", fx: "stars" },
+      { name: "Starry lake", id: "1505322101000-19457cff32ba", fx: "stars" },
+    ] },
+    { cat: "Winter", items: [
+      { name: "Snowy pines", id: "1530577912333-0edf2f7864f7", fx: "snow" },
+      { name: "Snowy cabin", id: "1510798831971-661eb04b3739", fx: "snow" },
+      { name: "Cabin at night", id: "1741948924635-13a7ddbc6a05", fx: "snow" },
+      { name: "Christmas trees", id: "1766391374856-eccaa085b661", fx: "snow" },
+      { name: "Snowy string lights", id: "1768209911426-48cadde4b9c9", fx: "snow" },
+      { name: "Snowy lamp post", id: "1779114690607-57d5b0a2c562", fx: "snow" },
+      { name: "Snowy street", id: "1768817158433-996252a724e4", fx: "snow" },
+      { name: "Lantern in the woods", id: "1771780381425-377055add090", fx: "snow" },
+      { name: "Winter window", id: "1551927411-95e412943b58", fx: "snow" },
+    ] },
+    { cat: "Fire", items: [
+      { name: "Fireside", id: "1761319914911-71b059a655d8", fx: "embers" },
+      { name: "Crackling fire", id: "1543393470-b2c833b98dce", fx: "embers" },
+      { name: "Fire in the dark", id: "1697834158336-705dbfa2cc9a", fx: "embers" },
+      { name: "Firepit night", id: "1579761804843-f997ade7fa35", fx: "embers" },
     ] },
   ];
   const allScenes = sceneLib.flatMap((c) => c.items).filter((t, i, all) => !t.art || all.findIndex((x) => x.art === t.art) === i);
@@ -3342,6 +3289,7 @@
     if (key === "sceneColors") updateSceneColors();
     if (key === "night") applyNight();
     if (key === "calm") wake();
+    if ((key === "recArm" || key === "recPulse") && typeof applyRecordExtras === "function") applyRecordExtras();
     if (["calmKeep", "calmMusic", "calmLines"].includes(key)) { if (document.body.classList.contains("calm-idle")) { calmExit(); calmEnter(); } }
     if (key === "quoteEvery") { quoteIdx = -1; renderQuote(); }
     if (["focus", "short", "long"].includes(key) && !timer.running && timer.remaining === timer.total) setMode(timer.mode);
@@ -3575,8 +3523,17 @@
     function frame(now) {
       requestAnimationFrame(frame);
       const b = document.body, cm = $("#calmMusic");
-      if (!cm || !b.classList.contains("calm-music-on") || cm.dataset.kind !== "bars") return;
+      if (!cm || !b.classList.contains("calm-music-on")) return;
       if (now - (frame.last || 0) < 70) return; frame.last = now;
+      if (cm.dataset.kind !== "bars") {
+        // the record's glow ring: a soft kick on each beat
+        if (!cm.classList.contains("with-pulse")) return;
+        const pl0 = $("#player"), on = pl0 && pl0.classList.contains("is-playing");
+        if (now > nextBeat) { nextBeat = now + beatLen * (Math.random() < .15 ? .5 : 1); frame.kick = 1; }
+        frame.kick = (frame.kick || 0) * .8;
+        cm.style.setProperty("--kick", on ? frame.kick.toFixed(3) : "0");
+        return;
+      }
       const eq = $(".cm-eq", cm);
       if (!built) { eq.innerHTML = "<i></i>".repeat(N); built = true; }
       const pl = $("#player"), playing = pl && pl.classList.contains("is-playing");
@@ -3643,6 +3600,18 @@
     const v = $("#recSpeedVal"); if (v) v.textContent = sp <= 7 ? "fast" : sp >= 28 ? "very slow" : sp >= 18 ? "slow" : "normal";
     $$("#recStyles button").forEach((b) => b.classList.toggle("active", b.dataset.r === (settings.recStyle || "marble")));
   }
+  bind("#setRecArm", "recArm", "check");
+  bind("#setRecPulse", "recPulse", "check");
+  function applyRecordExtras() {
+    const cm = $("#calmMusic"); if (!cm) return;
+    cm.dataset.size = settings.recSize || "medium";
+    cm.classList.toggle("with-arm", !!settings.recArm);
+    cm.classList.toggle("with-pulse", settings.recPulse !== false);
+    $$("#recSize button").forEach((b) => b.classList.toggle("active", b.dataset.s === (settings.recSize || "medium")));
+    setTimeout(() => { try { placeThumbs(); } catch {} }, 0);
+  }
+  $("#recSize")?.addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; settings.recSize = b.dataset.s; saveSettings(); applyRecordExtras(); });
+  applyRecordExtras();
   $("#recStyles")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-r]"); if (!b) return; settings.recStyle = b.dataset.r; saveSettings(); applyRecord(); });
   (() => { const r = $("#recSpeed"); if (!r) return; r.value = 44 - (+settings.recSpeed || 14);  // right = faster
     r.addEventListener("input", () => { settings.recSpeed = 44 - +r.value; applyRecord(); });
@@ -4298,12 +4267,100 @@
     },
     profile() {
       const status = timer.running ? (timer.mode === "focus" ? "focus" : "break") : (timer.remaining < timer.total ? "paused" : "idle");
-      return { name: settings.name || "", task: $("#workingOn").value.trim(), tag: settings.currentTag || "", tagColor: settings.currentTag ? tagColor(settings.currentTag) : "", status, mode: timer.mode };
+      const td = stats.days[todayKey()] || { sec: 0 };
+      return { name: settings.name || "", task: $("#workingOn").value.trim(), tag: settings.currentTag || "", tagColor: settings.currentTag ? tagColor(settings.currentTag) : "", status, mode: timer.mode,
+        todaySec: Math.round(td.sec || 0), day: todayKey(), endAt: timer.running && timer.endAt ? Math.round(timer.endAt / 1000) * 1000 : 0 };
     },
     loadMusic, stopMusic,
     currentMusic: () => ($("#player").classList.contains("hidden") ? null : store.get("music", null)),
     setView,
   });
+  // ---------- Ctrl+K: jump anywhere ----------
+  (function palette() {
+    const box = document.createElement("div"); box.className = "cmdk"; box.hidden = true;
+    box.innerHTML = `<div class="cmdk-card" role="dialog" aria-label="Quick switcher"><div class="cmdk-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="cmdkInput" placeholder="Type a command, a background, a task…" autocomplete="off" spellcheck="false" /><kbd>esc</kbd></div><div class="cmdk-list" id="cmdkList" role="listbox"></div><div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>Ctrl</kbd><kbd>K</kbd> open anytime</span></div></div>`;
+    document.body.appendChild(box);
+    const inp = $("#cmdkInput", box), list = $("#cmdkList", box);
+    const go = (v) => { setView(v); };
+    const panel = (id) => () => { setTimeout(() => openPanel(id), 60); };
+    const applyScene = (sc) => {
+      if (sc.mk) { settings.fx = "none"; $("#fxSelect").value = "none"; fx.set("none"); setVideoBg("mixkit:" + sc.mk); return; }
+      if (settings.videoBg) { settings.videoBg = null; applyVideo(); }
+      settings.theme = sc.art ? "art:" + sc.art : "u:" + sc.id;
+      settings.fx = sc.fx || "none"; if (sc.level) setRainLevel(sc.level);
+      $("#fxSelect").value = settings.fx; saveSettings(); applyBg();
+    };
+    const base = () => [
+      { g: "Timer", ic: "▶", t: timer.running ? "Pause the timer" : "Start the timer", k: "start pause play timer focus", run: () => { go("focus"); $("#startBtn").click(); } },
+      { g: "Timer", ic: "↺", t: "Reset the timer", k: "reset restart", run: () => $("#resetBtn").click() },
+      { g: "Timer", ic: "⏭", t: "Skip to the next session", k: "skip next session", run: () => $("#skipBtn").click() },
+      { g: "Timer", ic: "🎯", t: "Focus session", k: "mode focus pomodoro", run: () => { go("focus"); setMode("focus"); } },
+      { g: "Timer", ic: "☕", t: "Short break", k: "mode short break", run: () => { go("focus"); setMode("short"); } },
+      { g: "Timer", ic: "🌿", t: "Long break", k: "mode long break", run: () => { go("focus"); setMode("long"); } },
+      { g: "Timer", ic: "⇅", t: settings.countDir === "up" ? "Count down instead" : "Count up instead", k: "count up down direction clock", run: () => { settings.countDir = settings.countDir === "up" ? "down" : "up"; saveSettings(); renderTimer(); try { renderTypeTabs(); } catch {} } },
+      { g: "Go to", ic: "🏠", t: "Home", k: "home view clock", run: () => go("home") },
+      { g: "Go to", ic: "⏱", t: "Focus", k: "focus view timer", run: () => go("focus") },
+      { g: "Go to", ic: "🌄", t: "Ambient", k: "ambient view scene", run: () => go("ambient") },
+      { g: "Open", ic: "✓", t: "Tasks", k: "tasks todo list", run: panel("tasksPanel") },
+      { g: "Open", ic: "♫", t: "Music", k: "music youtube spotify play", run: panel("musicPanel") },
+      { g: "Open", ic: "🖼", t: "Backgrounds", k: "backgrounds themes scenes wallpaper", run: panel("themesPanel") },
+      { g: "Open", ic: "🌧", t: "Ambient sounds", k: "sounds rain noise ambient", run: panel("soundsPanel") },
+      { g: "Open", ic: "👥", t: "Rooms", k: "rooms friends chat together", run: panel("roomsPanel") },
+      { g: "Open", ic: "📝", t: "Notes", k: "notes write", run: panel("notesPanel") },
+      { g: "Open", ic: "📅", t: "Calendar", k: "calendar events", run: panel("calendarPanel") },
+      { g: "Open", ic: "📊", t: "Stats", k: "stats statistics history", run: panel("statsPanel") },
+      { g: "Open", ic: "⚙", t: "Settings", k: "settings preferences options", run: panel("settingsPanel") },
+      { g: "Music", ic: "⏯", t: "Play / pause music", k: "music play pause song", run: () => $("#pbPlay")?.click() },
+      { g: "Music", ic: "⏭", t: "Next song", k: "music next song skip track", run: () => $("#pbNext")?.click() },
+      { g: "Music", ic: "🔀", t: settings.ytShuffle ? "Turn shuffle off" : "Shuffle YouTube playlists", k: "shuffle random playlist", run: () => { const c = $("#ytShuffle"); if (c) { c.checked = !c.checked; c.dispatchEvent(new Event("change")); } } },
+      ...(typeof lofiList === "function" ? lofiList().slice(0, 6).map((s) => ({ g: "Lofi", ic: "📻", t: s.name.split(/ [-–] /)[0].slice(0, 60), k: "lofi radio stream " + s.name, run: () => { try { chooseLofi(s.id); } catch {} } })) : []),
+      { g: "Look", ic: "🎲", t: "Random background", k: "random background shuffle scene", run: () => { const all = allScenes.filter((x) => x.id || x.art || x.mk); applyScene(all[Math.floor(Math.random() * all.length)]); } },
+      { g: "Look", ic: "🌙", t: "Calm mode " + (settings.calm ? "off" : "on"), k: "calm mode fade", run: () => { settings.calm = !settings.calm; saveSettings(); const c = $("#setCalm"); if (c) c.checked = settings.calm; toast(settings.calm ? "Calm mode on" : "Calm mode off"); } },
+      { g: "Look", ic: "⛶", t: "Fullscreen", k: "fullscreen full screen", run: () => toggleFullscreen() },
+      ...allScenes.filter((x) => x.id || x.art || x.mk).map((sc) => ({ g: "Backgrounds", ic: sc.mk ? "▶" : sc.art ? "✎" : "🖼", t: sc.name, k: "background scene wallpaper " + sc.name + " " + (sceneLib.find((c) => c.items.includes(sc))?.cat || ""), hint: sceneLib.find((c) => c.items.includes(sc))?.cat || "", run: () => applyScene(sc), bg: true })),
+    ];
+    let items = [], sel = 0;
+    const score = (it, q) => {
+      const hay = (it.t + " " + it.k).toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+      let s = 0;
+      for (const w of words) { const i = hay.indexOf(w); if (i < 0) return -1; s += i === 0 ? 30 : hay.includes(" " + w) ? 20 : 10; }
+      if (it.t.toLowerCase().startsWith(q)) s += 40;
+      return s - (it.bg ? 8 : 0);
+    };
+    function render() {
+      const q = inp.value.trim().toLowerCase();
+      if (!q) items = base().filter((x) => !x.bg).slice(0, 14);
+      else {
+        items = base().map((x) => [x, score(x, q)]).filter(([, s]) => s >= 0).sort((a, b) => b[1] - a[1]).map(([x]) => x).slice(0, 30);
+        items.push({ g: "Add", ic: "＋", t: `Add task “${inp.value.trim()}”`, run: () => { addTaskFromBox(inp.value.trim()); renderTasks?.(); } });
+        items.push({ g: "Search", ic: "🔎", t: `Search YouTube for “${inp.value.trim()}”`, run: () => { const q2 = inp.value.trim(); openPanel("musicPanel"); setTimeout(() => { $("#musicTabs [data-tab=yt]")?.click(); setTimeout(() => { const s = $("#ytQ"); if (s) { s.value = q2; $("#ytSearchForm")?.requestSubmit?.(); } }, 250); }, 120); } });
+      }
+      sel = Math.min(sel, items.length - 1);
+      let last = "";
+      list.innerHTML = items.map((it, i) => { const h = it.g !== last ? `<div class="cmdk-g">${escapeHtml(it.g)}</div>` : ""; last = it.g;
+        return h + `<button type="button" class="cmdk-item ${i === sel ? "sel" : ""}" data-i="${i}" role="option"><span class="ci">${it.ic}</span><span class="ct">${escapeHtml(it.t)}</span>${it.hint ? `<small>${escapeHtml(it.hint)}</small>` : ""}</button>`; }).join("")
+        || `<p class="cmdk-empty">Nothing found</p>`;
+      list.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+    }
+    function open() { box.hidden = false; inp.value = ""; sel = 0; render(); requestAnimationFrame(() => { box.classList.add("in"); inp.focus(); }); }
+    function close() { box.classList.remove("in"); setTimeout(() => { box.hidden = true; }, 160); }
+    function run(i) { const it = items[i]; if (!it) return; close(); setTimeout(() => { try { it.run(); } catch (e) { console.warn(e); } }, 40); }
+    inp.addEventListener("input", () => { sel = 0; render(); });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); render(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); render(); }
+      else if (e.key === "Enter") { e.preventDefault(); run(sel); }
+      else if (e.key === "Escape") { e.preventDefault(); close(); }
+      e.stopPropagation();
+    });
+    list.addEventListener("click", (e) => { const b = e.target.closest(".cmdk-item"); if (b) run(+b.dataset.i); });
+    list.addEventListener("mousemove", (e) => { const b = e.target.closest(".cmdk-item"); if (b && +b.dataset.i !== sel) { sel = +b.dataset.i; list.querySelectorAll(".cmdk-item").forEach((x) => x.classList.toggle("sel", +x.dataset.i === sel)); } });
+    box.addEventListener("pointerdown", (e) => { if (e.target === box) close(); });
+    addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); e.stopPropagation(); box.hidden ? open() : close(); }
+    }, true);
+    window.FS_openPalette = open;
+  })();
   window.dispatchEvent(new Event("fs-ready"));
 
   setView(new URLSearchParams(location.search).has("embed") ? "focus" : store.get("view", "home"));

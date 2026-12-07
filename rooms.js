@@ -215,7 +215,7 @@ function subscribe() {
 /* presence + status (what I'm doing) */
 function profileData() {
   const p = FS.profile();
-  return { status: p.status, mode: p.mode, task: p.task, tag: p.tag, tagColor: p.tagColor };
+  return { status: p.status, mode: p.mode, task: p.task, tag: p.tag, tagColor: p.tagColor, todaySec: p.todaySec || 0, day: p.day || "", endAt: p.endAt || 0 };
 }
 function startHeartbeat() {
   clearInterval(heartbeat);
@@ -974,16 +974,64 @@ document.addEventListener("click", (e) => {
   }
 });
 
+/* ---- studying together: room total today, shared goal, group streak ---- */
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fmtM = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? " " + (m % 60) + "m" : ""}` : `${m}m`; };
+let lastDaysPush = 0;
+function togetherNow() {
+  const today = dayKey();
+  const sum = members.filter((m) => m.day === today).reduce((a, m) => a + (+m.todaySec || 0), 0);
+  const days = room?.data?.days || {};
+  const total = Math.max(sum, +days[today] || 0);
+  // keep the room's daily total up to date (only ever goes up), at most once a minute
+  if (room && sum > (+days[today] || 0) + 59 && Date.now() - lastDaysPush > 60000) {
+    lastDaysPush = Date.now();
+    const keep = {}; Object.keys(days).sort().slice(-60).forEach((k) => (keep[k] = days[k])); keep[today] = sum;
+    fb.F.updateDoc(room.ref, { days: keep }).catch(() => {});
+  }
+  // group streak: days in a row the room focused at least 25 minutes together
+  let streak = 0; const d = new Date();
+  const dayTotal = (k) => (k === today ? total : +days[k] || 0);
+  if (dayTotal(dayKey(d)) < 1500) d.setDate(d.getDate() - 1);
+  while (dayTotal(dayKey(d)) >= 1500) { streak++; d.setDate(d.getDate() - 1); }
+  const focusing = members.filter((m) => isOnline(m) && m.status === "focus").length;
+  return { total, streak, focusing, goal: +room?.data?.goal || 0 };
+}
+function togetherHTML() {
+  const t = togetherNow(), g = t.goal * 60, pct = g ? Math.min(1, t.total / g) : 0;
+  return `<div class="together">
+    <div class="tg-top">
+      <div><b>${t.focusing}</b><small>focusing now</small></div>
+      <div><b>${fmtM(t.total)}</b><small>together today</small></div>
+      <div><b>🔥 ${t.streak}</b><small>group streak</small></div>
+    </div>
+    <div class="tg-goal">
+      <div class="tg-goal-row"><span>${g ? `Room goal · <b>${fmtM(t.total)}</b> of ${fmtM(g)}` : "Set a goal to reach together"}</span>
+        <select id="rGoal" aria-label="Room goal"><option value="0">No goal</option>${[120, 300, 600, 1200, 2400].map((m) => `<option value="${m}" ${m === t.goal ? "selected" : ""}>${fmtM(m * 60)} today</option>`).join("")}</select></div>
+      ${g ? `<div class="tg-bar ${pct >= 1 ? "done" : ""}"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>${pct >= 1 ? `<p class="tg-win">Goal reached together 🎉</p>` : ""}` : ""}
+    </div>
+  </div>`;
+}
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "rGoal" || !room) return;
+  fb.F.updateDoc(room.ref, { goal: +e.target.value }).catch((err) => fail(err, "Goal"));
+});
+// keep "12m left" ticking on the People tab
+setInterval(() => { if (room && tab === "people" && panelOpen()) renderPeople(); }, 30000);
+
 function renderPeople() {
   const pane = $("#rPane"); if (!pane || tab !== "people") return;
   const order = { focus: 0, break: 1, paused: 2, idle: 3 };
   const list = [...members].sort((a, b) => (b.uid === user.uid) - (a.uid === user.uid) || isOnline(b) - isOnline(a) || order[a.status] - order[b.status]);
   const label = { focus: "Focusing", break: "On a break", paused: "Paused", idle: "Idle" };
-  pane.innerHTML = `<div class="people">${list.map((m) => `
+  const left = (m) => { const s = m.endAt ? Math.round((m.endAt - Date.now()) / 60000) : 0; return m.status === "focus" || m.status === "break" ? (s > 0 ? `${s}m left` : "") : ""; };
+  const today = dayKey();
+  pane.innerHTML = togetherHTML() + `<div class="people">${list.map((m) => `
     <div class="person ${isOnline(m) ? "" : "away"}">
       ${avatar(m.photo, m.name)}<span class="dot-online"></span>
       <div class="p-main"><b>${esc(m.name)}${m.uid === user.uid ? " (you)" : ""}${m.uid === room.data.ownerUid ? ` <i class="host">Host</i>` : ""}</b>
         <small>${m.task ? esc(m.task) : isOnline(m) ? "No task set" : "Away"}</small>
+        <small class="p-meta">${[left(m), m.day === today && m.todaySec >= 60 ? fmtM(m.todaySec) + " today" : ""].filter(Boolean).join(" · ")}</small>
         ${m.tag ? `<span class="tag-chip" style="--tag:${esc(m.tagColor || "#fff")}">${esc(m.tag)}</span>` : ""}</div>
       <span class="status s-${m.status}">${isOnline(m) ? label[m.status] || "" : "Away"}</span>
     </div>`).join("")}</div>`;

@@ -1,27 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <filter id="smudge" x="-30%" y="-30%" width="160%" height="160%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="14" result="d"/>
-      <feGaussianBlur in="d" stdDeviation="5"/>
-    </filter>
-    <mask id="shape" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
-      <path fill="#fff" d="M32 1 Q39 25 63 32 Q39 39 32 63 Q25 39 1 32 Q25 25 32 1Z"/>
-      <circle cx="32" cy="32" r="14.5" fill="#000"/>
-      <circle cx="32" cy="32" r="10.5" fill="none" stroke="#fff" stroke-width="4"/>
-      <circle cx="32" cy="32" r="4" fill="#fff"/>
-    </mask>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b6cff"/>
+      <stop offset=".55" stop-color="#c46fe8"/>
+      <stop offset="1" stop-color="#ff7fb5"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".3" cy=".22" r=".8">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <g mask="url(#shape)">
-    <rect width="64" height="64" fill="#f7a8d0"/>
-    <g filter="url(#smudge)">
-      <circle cx="14" cy="14" r="20" fill="#9b7bf0"/>
-      <circle cx="52" cy="18" r="17" fill="#ffe9a3"/>
-      <circle cx="50" cy="52" r="19" fill="#b38bff"/>
-      <circle cx="12" cy="50" r="17" fill="#ffe08a"/>
-      <circle cx="32" cy="32" r="12" fill="#f48fc5"/>
-      <circle cx="36" cy="6" r="8" fill="#f48fc5"/>
-      <circle cx="28" cy="60" r="8" fill="#f9b4d6"/>
-    </g>
-  </g>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="15" fill="url(#glow)"/>
+  <path fill="#fff" d="M32 6.5 Q35.8 28.2 57.5 32 Q35.8 35.8 32 57.5 Q28.2 35.8 6.5 32 Q28.2 28.2 32 6.5Z"/>
+  <circle cx="32" cy="32" r="9.2" fill="url(#bg)"/>
+  <circle cx="32" cy="32" r="6.4" fill="none" stroke="#fff" stroke-width="2.6"/>
+  <circle cx="32" cy="32" r="2.4" fill="#fff"/>
 </svg>

@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261207-3" rel="stylesheet"/>
+<link href="style.css?v=20261207-5" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -19,7 +19,7 @@
 <div class="bg-overlay"></div>
 <div class="vignette"></div>
 <!-- Top -->
-<div aria-hidden="true" class="night-veil"></div><div aria-hidden="true" class="calm-veil"></div><div class="calm-line" id="calmLine" aria-live="polite"></div><div class="calm-music" id="calmMusic" aria-hidden="true"><span class="cm-rec"><i class="cm-disc"></i><i class="cm-gloss"></i><i class="cm-label"></i></span><span class="cm-eq"><i></i><i></i><i></i><i></i><i></i></span><span class="cm-text"><b id="cmTitle"></b><small id="cmSub"></small></span></div>
+<div aria-hidden="true" class="night-veil"></div><div aria-hidden="true" class="calm-veil"></div><div class="calm-line" id="calmLine" aria-live="polite"></div><div class="calm-music" id="calmMusic" aria-hidden="true"><span class="cm-rec"><i class="cm-pulse"></i><i class="cm-disc"></i><i class="cm-gloss"></i><i class="cm-label"></i><i class="cm-arm"></i></span><span class="cm-eq"><i></i><i></i><i></i><i></i><i></i></span><span class="cm-text"><b id="cmTitle"></b><small id="cmSub"></small></span></div>
 <header class="topbar">
 <div class="brand-wrap" id="brandWrap">
 <button aria-expanded="false" aria-haspopup="menu" aria-label="focuspace menu" class="brand" id="brandBtn" type="button"><span class="b-focu">focu</span><span class="b-s">s</span><span class="b-pace">pace</span><svg aria-hidden="true" class="brand-chev" viewbox="0 0 24 24"><path d="M7 10l5 5 5-5"></path></svg></button>
@@ -362,8 +362,19 @@
 <button type="button" data-r="picture"><span class="rs-disc rs-picture"></span>Picture disc</button>
 <button type="button" data-r="classic"><span class="rs-disc rs-classic"></span>Classic</button>
 <button type="button" data-r="clear"><span class="rs-disc rs-clear"></span>Clear</button>
+<button type="button" data-r="holo"><span class="rs-disc rs-holo"></span>Holographic</button>
+<button type="button" data-r="gold"><span class="rs-disc rs-gold"></span>Gold</button>
+<button type="button" data-r="neon"><span class="rs-disc rs-neon"></span>Neon</button>
+<button type="button" data-r="sunset"><span class="rs-disc rs-sunset"></span>Sunset</button>
+<button type="button" data-r="galaxy"><span class="rs-disc rs-galaxy"></span>Galaxy</button>
+<button type="button" data-r="glow"><span class="rs-disc rs-glow"></span>Glow</button>
 </div>
 <label class="field">Spin speed <span class="range-val" id="recSpeedVal"></span><input id="recSpeed" max="40" min="4" step="1" type="range"/></label>
+<div class="field">Record size
+<div class="seg tabs" id="recSize"><span class="seg-thumb"></span><button data-s="small" type="button">Small</button><button data-s="medium" type="button">Medium</button><button data-s="large" type="button">Large</button></div>
+</div>
+<label class="check"><input id="setRecArm" type="checkbox"/> Tone arm resting on the record</label>
+<label class="check"><input id="setRecPulse" type="checkbox"/> Glow ring that pulses with the music</label>
 </div>
 <label class="check"><input id="setCalmLines" type="checkbox"/> Motivational lines at the top</label>
 </div>
@@ -378,8 +389,8 @@
 </section>
 <section class="set-sec" id="timerSettings">
 <h4>Timer</h4>
-<div class="field">Timer type in Focus mode
-<div class="seg tabs" id="typeTabs"><span class="seg-thumb"></span><button data-t="pomodoro">Pomodoro</button><button data-t="countdown">Countdown</button></div>
+<div class="field">The clock counts
+<div class="seg tabs" id="typeTabs"><span class="seg-thumb"></span><button data-t="down">Down</button><button data-t="up">Up</button></div>
 <p class="muted small" id="typeHelp"></p>
 </div>
 <div class="field cd-only">Countdown length
@@ -435,11 +446,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261207-3"></script>
-<script src="firebase-config.js?v=20261207-3"></script>
-<script src="scenes.js?v=20261207-3"></script>
-<script src="app.js?v=20261207-3"></script>
-<script src="rooms.js?v=20261207-3" type="module"></script>
+<script src="icons.js?v=20261207-5"></script>
+<script src="firebase-config.js?v=20261207-5"></script>
+<script src="scenes.js?v=20261207-5"></script>
+<script src="app.js?v=20261207-5"></script>
+<script src="rooms.js?v=20261207-5" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>
