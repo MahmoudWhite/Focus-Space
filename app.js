@@ -438,49 +438,50 @@
     renderTimer();
   }
 
+  const setTxt = (q, v) => { const e = typeof q === "string" ? $(q) : q; if (e && e.textContent !== v) e.textContent = v; };
   function renderSessionDots() {
     const n = settings.interval, done = Math.min(timer.cycleDone, n);
-    $("#sessionDots").innerHTML = Array.from({ length: n }, (_, i) =>
+    const sig = n + ":" + done + ":" + timer.mode; const el = $("#sessionDots"); if (el._sig === sig) return; el._sig = sig;
+    el.innerHTML = Array.from({ length: n }, (_, i) =>
       `<i class="${i < done ? "done" : ""} ${i === done && timer.mode === "focus" ? "current" : ""}"></i>`).join("") +
       `<span>${done}/${n}</span>`;
   }
 
   function renderTimer() {
-    document.body.dataset.ttype = ttype();
-    $("#typePill").textContent = { countdown: "Countdown", countup: "Count-up" }[ttype()] || "";
+    if (document.body.dataset.ttype !== ttype()) document.body.dataset.ttype = ttype();
+    setTxt("#typePill", { countdown: "Countdown", countup: "Count-up" }[ttype()] || "");
     if (ttype() === "countup") {
       const r = Math.floor(timer.elapsed), text = fmtDur(r);
-      $("#time").textContent = text;
+      setTxt("#time", text);
       $("#progressBar").style.width = "0%";
       renderVisual(text, 1 - (timer.elapsed % 60) / 60);
-      $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.elapsed > 0 ? "Resume" : "Start";
+      setTxt("#startBtn .lbl", timer.running ? "Pause" : timer.elapsed > 0 ? "Resume" : "Start");
       $("#startBtn").classList.toggle("is-running", timer.running);
-      document.body.dataset.mode = "focus";
+      if (document.body.dataset.mode !== "focus") document.body.dataset.mode = "focus";
       updateIsland(text);
-      $("#sessionInfo").textContent = marks.length ? `${marks.length} mark${marks.length > 1 ? "s" : ""} · ${modeMsgs.focus}` : `Counting up · ${modeMsgs.focus}`;
-      document.title = timer.running || timer.elapsed > 0 ? `${text} · Count-up` : "focuspace";
+      setTxt("#sessionInfo", marks.length ? `${marks.length} mark${marks.length > 1 ? "s" : ""} · ${modeMsgs.focus}` : `Counting up · ${modeMsgs.focus}`);
+      { const _t = timer.running || timer.elapsed > 0 ? `${text} · Count-up` : "focuspace"; if (document.title !== _t) document.title = _t; }
       return;
     }
     const up = settings.countDir === "up";
     const r = up ? Math.max(0, Math.min(timer.total, Math.floor(timer.total - timer.remaining))) : Math.max(0, Math.ceil(timer.remaining));
     const text = r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
     const frac = timer.total ? Math.max(0, timer.remaining) / timer.total : 1;
-    $("#time").textContent = text;
+    setTxt("#time", text);
     $("#progressBar").style.width = `${(1 - frac) * 100}%`;
     renderVisual(text, frac);
-    $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start";
+    setTxt("#startBtn .lbl", timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start");
     $("#startBtn").classList.toggle("is-running", timer.running);
     document.body.classList.toggle("timer-running", timer.running);
     $$(".modes .mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
-    document.body.dataset.mode = timer.mode;
-    placeThumb($(".modes"));
+    if (document.body.dataset.mode !== timer.mode || !renderTimer._thumbed) { document.body.dataset.mode = timer.mode; renderTimer._thumbed = 1; placeThumb($(".modes")); }
     updateIsland(text);
     renderSessionDots();
     const n = settings.interval;
-    $("#sessionInfo").textContent = ttype() === "countdown" ? `Countdown · ${modeMsgs.focus}` : timer.mode === "focus"
+    setTxt("#sessionInfo", ttype() === "countdown" ? `Countdown · ${modeMsgs.focus}` : timer.mode === "focus"
       ? `Session ${Math.min(timer.cycleDone + 1, n)} of ${n} · ${modeMsgs.focus}`
-      : modeMsgs[timer.mode];
-    document.title = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "focuspace";
+      : modeMsgs[timer.mode]);
+    { const _t = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "focuspace"; if (document.title !== _t) document.title = _t; }
   }
 
   function updateIsland(text) {
@@ -3901,41 +3902,55 @@
   // (no auto-shrinking of the focus page: the timer always stays the size you picked)
   // focus page: pin its top so it sits centred while the extra buttons are hidden, and only grows downwards when they show
   (function pinFocus() {
-    let resizing = 0;
+    let resizing = 0, fpGain = 90, fpGain15 = 46;
     const fit = () => {
       const v = $(".view-focus"), ft = $(".fp-timer"); if (!v || !ft || document.body.dataset.view !== "focus") return false;
       if (!resizing && ft.matches(":has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within)")) return false; // don't move while open
-      const r = ft.getBoundingClientRect();
-      // the lowest it may sit: its bottom (plus the +min row that can open, ~56px) must stay clear of the music bar
+      const r = ft.getBoundingClientRect(), B = document.body, root = document.documentElement.style;
       const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length ? pl.getBoundingClientRect() : null;
-      const floor = (pr && pr.top < innerHeight - 4 ? pr.top : innerHeight - 90) - 18 - 56;
+      const tc = $("#taskCard"), nav = $(".fp-nav");
+      const tb = tc && tc.getClientRects().length ? tc.getBoundingClientRect().bottom : r.bottom;
+      let lim = innerHeight - 6;
+      if (pr && pr.top < innerHeight - 4) lim = Math.min(lim, pr.top);
+      if (nav && nav.getClientRects().length) lim = Math.min(lim, nav.getBoundingClientRect().top);
       const topMin = innerWidth <= 720 ? 58 : 64;
-      const want = Math.max(topMin, Math.min((innerHeight - r.height) / 2, floor - r.height));
-      // not enough room even at the top: tuck away the small extras (tag, dots) so nothing ever overlaps
-      const tight = document.body.classList.contains("fp-tight"), room = floor - topMin;
-      const tight2 = document.body.classList.contains("fp-tight2");
-      if (!tight && room < r.height) document.body.classList.add("fp-tight");
-      else if (tight && !tight2 && room < r.height) document.body.classList.add("fp-tight2");   // only on really short screens
-      else if (tight2 && room > r.height + 50) document.body.classList.remove("fp-tight2");
-      else if (tight && !tight2 && room > r.height + 80) document.body.classList.remove("fp-tight");
-      // last line of defence: the task box must end above the music bar and the page dots, always.
-      // The ring / bar shrink first; the digits only if the window is physically too short for them.
-      {
-        const tc = $("#taskCard"), nav = $(".fp-nav");
-        const tb = tc && tc.getClientRects().length ? tc.getBoundingClientRect().bottom : r.bottom;
-        let lim = innerHeight - 6;
-        if (pr && pr.top < innerHeight - 4) lim = Math.min(lim, pr.top);
-        if (nav && nav.getClientRects().length) lim = Math.min(lim, nav.getBoundingClientRect().top);
-        const excess = (tb - r.top) - (lim - 12 - topMin), root = document.documentElement.style;
-        const gauge = document.body.dataset.tstyle === "gauge", g = $(".tv-gauge");
-        const cz = +getComputedStyle(document.documentElement).getPropertyValue("--csize") || 1;
-        let fz = +root.getPropertyValue("--fit-z") || 1;
-        const setZ = (z) => { fz = Math.max(.3, Math.min(1, z)); if (fz >= 1) root.removeProperty("--fit-z"); else root.setProperty("--fit-z", fz.toFixed(2)); };
-        const ring = gauge && g && g.getClientRects().length;
-        root.removeProperty("--ring-max");
-        if (excess > 0) { if (ring || tight2) setZ(fz - Math.min(.08, excess / 500 + .01)); }   // ring + digits step down together
-        else if (excess < -40 && fz < 1) setZ(fz + .03);   // room again: give the size back
+      // the +min row opens on hover (mouse only). With room to spare it slides open under Start;
+      // when room is short it opens in the dots' place instead, so it never needs extra space
+      const content = tb - r.top, hoverDev = matchMedia("(hover: hover)").matches, slack0 = (lim - 12 - topMin) - content;
+      let swap = B.classList.contains("fp-qa-swap");
+      if (hoverDev && !swap && slack0 < 46) { B.classList.add("fp-qa-swap"); swap = true; }
+      else if (swap && (!hoverDev || slack0 > 64)) { B.classList.remove("fp-qa-swap"); swap = false; }
+      if (swap) { const sw = ft.querySelector(".sess-wrap"); if (sw) ft.style.setProperty("--qa-top", Math.round(sw.offsetTop + sw.offsetHeight / 2) + "px"); }
+      const allow = hoverDev && !swap ? 46 : 0;
+      const avail = lim - 12 - topMin - allow, excess = content - avail;
+      const want = Math.max(topMin, Math.min((innerHeight - r.height) / 2, lim - 12 - allow - content));
+      // when it doesn't fit, in this order: 1) tighter spacing  2) hide the tag + Focus/Short/Long for now  3) only then a smaller timer
+      const t1 = B.classList.contains("fp-tight2"), t2 = B.classList.contains("fp-tight");
+      let fz = +root.getPropertyValue("--fit-z") || 1;
+      const setZ = (z) => { fz = Math.max(.3, Math.min(1, z)); if (fz >= 1) root.removeProperty("--fit-z"); else root.setProperty("--fit-z", fz.toFixed(2)); };
+      root.removeProperty("--ring-max");
+      let changed = false;
+      const t15 = B.classList.contains("fp-tagrow");
+      const tg = ft.querySelector(".tag-pill"), md = ft.querySelector(".seg.modes");
+      const tagRowFits = () => tg && md && md.getClientRects().length && innerWidth > md.offsetWidth + 2 * (tg.offsetWidth + 14) + 32;
+      const placeTagRow = () => { if (md) { ft.style.setProperty("--mt", Math.round(md.offsetTop + md.offsetHeight / 2) + "px"); ft.style.setProperty("--mw", md.offsetWidth + "px"); } };
+      if (t15) placeTagRow();
+      if (excess > 0) {
+        if (!t1) { B.classList.add("fp-tight2"); changed = true; }
+        else if (!t15 && !t2 && tagRowFits()) { fpGain15 = tg.offsetHeight + 10; B.classList.add("fp-tagrow"); placeTagRow(); changed = true; }
+        else if (!t2) {
+          const top = t15 ? md.getBoundingClientRect().top : tg && tg.getClientRects().length ? tg.getBoundingClientRect().top : md ? md.getBoundingClientRect().top : r.top;
+          const bot = md && md.getClientRects().length ? md.getBoundingClientRect().bottom : top;
+          fpGain = Math.max(30, bot - top + 10);
+          B.classList.add("fp-tight"); changed = true;
+        } else { setZ(fz - Math.min(.08, excess / 500 + .01)); changed = fz > .3; }
+      } else if (excess < -24) {
+        if (fz < 1) { if (excess < -40) { setZ(fz + .03); changed = true; } }
+        else if (t2 && -excess > fpGain + 16) { B.classList.remove("fp-tight"); changed = true; try { placeThumb($(".modes")); } catch {} }
+        else if (!t2 && t15 && -excess > fpGain15 + 16) { B.classList.remove("fp-tagrow"); changed = true; }
+        else if (!t2 && !t15 && t1 && -excess > 40) { B.classList.remove("fp-tight2"); changed = true; }
       }
+      if (changed) return true;
       const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || parseFloat(getComputedStyle(v).marginTop) || 0;
       const next = Math.round(cur + (want - r.top));
       if (Math.abs(next - cur) > 2) { v.style.setProperty("--fp-top", next + "px"); return true; }
@@ -3944,13 +3959,13 @@
     // settle everything in the same frame (measure → fix → measure again), so it never lags behind or jumps
     let queued = 0;
     const run = () => { queued = 0; const z0 = document.documentElement.style.getPropertyValue("--fit-z"), c0 = document.body.className;
-      for (let i = 0; i < 10; i++) { const moved = fit(); const z = document.documentElement.style.getPropertyValue("--fit-z");
-        if (!moved && z === z0 && document.body.className === c0 && i > 0) break; } };
+      for (let i = 0; i < 24; i++) { const moved = fit(); const z = document.documentElement.style.getPropertyValue("--fit-z");
+        if (!moved && i > 0) break; } };
     const soon = () => { if (!queued) queued = requestAnimationFrame(run); };
     let rt = 0;
     addEventListener("resize", () => { resizing = 1; document.body.classList.add("fp-resizing"); clearTimeout(rt); rt = setTimeout(() => { resizing = 0; document.body.classList.remove("fp-resizing"); soon(); }, 180); run(); });
     if (window.ResizeObserver) { const ro = new ResizeObserver(soon); const watch = () => ["#player", ".fp-nav", "#taskCard", ".timer-face"].forEach((q) => { const e = $(q); if (e && !e._fpRo) { e._fpRo = 1; ro.observe(e); } }); watch(); setTimeout(watch, 1500); }
-    setInterval(soon, 400); setTimeout(soon, 60);
+    setInterval(soon, 1000); setTimeout(soon, 60);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // glass tooltips instead of the browser's plain grey box (mouse only, never on touch)
@@ -4699,21 +4714,48 @@
       document.head.appendChild(sc);
     });
   }
-  async function fetchGoogle() {
-    const params = new URLSearchParams({ timeMin: new Date(Date.now() - DAY / 2).toISOString(), timeMax: new Date(Date.now() + 30 * DAY).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "100" });
-    const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, { headers: { Authorization: `Bearer ${gToken}` } });
-    if (r.status === 401) { gToken = null; throw new Error("Google sign-in expired. Press Refresh"); }
+  // remember the sign-in for its lifetime (about 1 hour) so a reload doesn't lose it
+  const gTok = store.get("gTok", null);
+  if (gTok && gTok.exp > Date.now() + 60000) gToken = gTok.t;
+  const gRange = () => ({ timeMin: new Date(Date.now() - DAY / 2).toISOString(), timeMax: new Date(Date.now() + 60 * DAY).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+  async function gGet(url) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${gToken}` } });
+    if (r.status === 401) { gToken = null; store.set("gTok", null); renderSync(); throw new Error("Google sign-in expired. Press Sync now"); }
     if (!r.ok) throw new Error("Google Calendar error " + r.status);
-    const j = await r.json();
-    gEvents = (j.items || []).filter((e) => e.status !== "cancelled").map((e) => {
-      const allDay = !e.start.dateTime;
-      const start = allDay ? new Date(e.start.date + "T00:00").getTime() : new Date(e.start.dateTime).getTime();
-      const end = allDay ? new Date(e.end.date + "T00:00").getTime() : new Date(e.end.dateTime).getTime();
-      return { id: "g-" + e.id, title: e.summary || "(No title)", start, end, allDay, src: "google" };
-    });
-    store.set("gEvents", gEvents); store.set("gConnected", true); store.set("gSynced", Date.now());
-    renderSync(); renderCalendar();
+    return r.json();
   }
+  async function fetchGoogle() {
+    // every calendar you have switched on in Google Calendar, not just the main one
+    let cals = [{ id: "primary" }];
+    try {
+      const l = await gGet("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&maxResults=100");
+      const on = (l.items || []).filter((c) => c.selected !== false && !c.deleted && !c.hidden);
+      if (on.length) cals = on;
+    } catch (e) { if (!gToken) throw e; }
+    const p = new URLSearchParams(gRange()), seen = new Set(), all = [];
+    const res = await Promise.allSettled(cals.map((c) => gGet(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.id)}/events?${p}`).then((j) => ({ c, j }))));
+    if (!gToken) throw new Error("Google sign-in expired. Press Sync now");
+    if (!res.some((x) => x.status === "fulfilled")) throw res[0].reason;
+    res.forEach((x) => {
+      if (x.status !== "fulfilled") return;
+      const { c, j } = x.value;
+      (j.items || []).forEach((e) => {
+        if (e.status === "cancelled" || !e.start) return;
+        const key = (e.iCalUID || e.id) + (e.start.dateTime || e.start.date); if (seen.has(key)) return; seen.add(key);
+        const allDay = !e.start.dateTime;
+        const start = allDay ? new Date(e.start.date + "T00:00").getTime() : new Date(e.start.dateTime).getTime();
+        const end = allDay ? new Date((e.end?.date || e.start.date) + "T00:00").getTime() : new Date(e.end?.dateTime || e.start.dateTime).getTime();
+        all.push({ id: "g-" + e.id, title: e.summary || "(No title)", start, end, allDay, src: "google", color: c.backgroundColor || "" });
+      });
+    });
+    gEvents = all.sort((a, b) => a.start - b.start);
+    store.set("gEvents", gEvents); store.set("gConnected", true); store.set("gSynced", Date.now());
+    renderSync(); renderCalendar(); if (typeof renderUpNext === "function") renderUpNext();
+  }
+  // keep it fresh on its own while the sign-in is still valid (never opens a Google popup by itself)
+  const gAuto = () => { if (gToken && store.get("gConnected", false)) fetchGoogle().catch(() => {}); };
+  setTimeout(gAuto, 1500); setInterval(gAuto, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - store.get("gSynced", 0) > 60000) gAuto(); });
   async function connectGoogle() {
     const id = $("#gClientId").value.trim();
     if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see GOOGLE-SETUP.md)"); return; }
@@ -4725,7 +4767,7 @@
         client_id: id, scope: "https://www.googleapis.com/auth/calendar.readonly",
         callback: (resp) => {
           if (resp.error) { toast("Google: " + resp.error); return; }
-          gToken = resp.access_token;
+          gToken = resp.access_token; store.set("gTok", { t: gToken, exp: Date.now() + (+resp.expires_in || 3600) * 1000 });
           fetchGoogle().then(() => toast("Google Calendar synced"), (err) => toast(err.message));
         },
       });
@@ -4736,12 +4778,13 @@
   $("#gRefresh").addEventListener("click", () => (gToken ? fetchGoogle().then(() => toast("Synced"), (e) => toast(e.message)) : connectGoogle()));
   $("#gDisconnect").addEventListener("click", () => {
     if (gToken && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(gToken, () => {});
-    gToken = null; gEvents = []; store.set("gEvents", []); store.set("gConnected", false);
+    gToken = null; store.set("gTok", null); gEvents = []; store.set("gEvents", []); store.set("gConnected", false);
     renderSync(); renderCalendar();
   });
   function renderSync() {
     const g = store.get("gConnected", false);
-    $("#gStatus").textContent = g ? `Connected · synced ${ago(store.get("gSynced", Date.now()))}` : "Not connected";
+    $("#gStatus").textContent = g ? `Connected · ${gEvents.length} event${gEvents.length === 1 ? "" : "s"} · synced ${ago(store.get("gSynced", Date.now()))}` : "Not connected";
+    if ($("#gRefresh")) $("#gRefresh").textContent = "Sync now";
     $("#gStatus").classList.toggle("on", g);
     $("#gConnect").classList.toggle("hidden", g);
     $("#gRefresh").classList.toggle("hidden", !g);

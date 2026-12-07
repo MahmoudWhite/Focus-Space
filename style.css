@@ -3551,7 +3551,7 @@ body.fp-tight[data-tstyle="bar"] .timer-face .progress { margin-top: 10px !impor
 #settingsPanel .set-tabs button { padding: 0 6px !important; text-overflow: clip !important; letter-spacing: -.005em; }
 @media (max-width: 420px) { #settingsPanel .set-tabs button { padding: 0 3px !important; font-size: 11.5px !important; } }
 /* very short phones: the +min row steps aside before the timer gets any smaller */
-@media (hover: none) { body.fp-tight2[data-view="focus"] .fp-timer .quick-add { display: none !important; } }
+
 
 /* ===== v58: session dots / label swap in place (no jumping, always right where the dots are) ===== */
 .fp-timer .sess-wrap { position: relative; display: flex; justify-content: center; align-items: center; margin: 14px 0 14px; min-height: 22px; }
@@ -3601,3 +3601,39 @@ body[data-tstyle="default"] .timer-face .progress {
 .goal-form.v2 .gf-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 /* while the window is being resized nothing animates, so every part moves together in sync */
 body.fp-resizing .view-focus, body.fp-resizing .view-focus *, body.fp-resizing #player, body.fp-resizing .fp-nav { transition: none !important; }
+
+/* ===== v59: music button — no outline; while music plays the note becomes live sound bars ===== */
+.cbtn[data-panel="musicPanel"].playing { box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 10px 26px -12px rgba(0,0,0,.55) !important; color: inherit; }
+.cbtn[data-panel="musicPanel"] .m-eq { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; gap: 2.5px; pointer-events: none; }
+.cbtn[data-panel="musicPanel"] { position: relative; }
+.cbtn[data-panel="musicPanel"] .m-eq i { width: 3px; height: 14px; border-radius: 2px; background: currentColor; transform-origin: 50% 100%; transform: scaleY(.3); }
+body:has(#player.is-playing:not(.hidden)) .cbtn[data-panel="musicPanel"].playing .ic { display: none; }
+body:has(#player.is-playing:not(.hidden)) .cbtn[data-panel="musicPanel"].playing .m-eq { display: flex; }
+body:has(#player.is-playing:not(.hidden)) .cbtn[data-panel="musicPanel"].playing .m-eq i { animation: mEq 1s ease-in-out infinite; }
+.cbtn[data-panel="musicPanel"] .m-eq i:nth-child(2) { animation-delay: -.35s !important; animation-duration: .8s !important; }
+.cbtn[data-panel="musicPanel"] .m-eq i:nth-child(3) { animation-delay: -.6s !important; animation-duration: 1.15s !important; }
+.cbtn[data-panel="musicPanel"] .m-eq i:nth-child(4) { animation-delay: -.15s !important; animation-duration: .9s !important; }
+@keyframes mEq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .cbtn[data-panel="musicPanel"] .m-eq i { animation-duration: 2.4s !important; } }
+
+/* not enough room: tag + Focus/Short/Long step aside together (they come back as soon as it fits) */
+body.fp-tight[data-view="focus"] .fp-timer .seg.modes { display: none !important; }
+body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
+body.fp-tight2[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 8px !important; }
+body.fp-tight2[data-view="focus"] .fp-timer .tag-pill { margin-bottom: 8px !important; }
+
+/* ===== v59 performance: the running timer "breathes" with a GPU-only scale; the glow stays still (no per-frame blur repaint) ===== */
+body.timer-running .fp-timer .time { animation: none !important; filter: drop-shadow(0 6px 34px rgba(0,0,0,.22)) drop-shadow(0 0 18px rgba(255,255,255,.14)) !important; }
+#bg { will-change: transform; }
+@keyframes artPulse { 0%, 100% { opacity: 1; } 50% { opacity: .82; } }
+
+/* short screens + mouse: the +min row appears right where the session dots are (swap in place, nothing pushed) */
+body.fp-qa-swap .fp-timer { position: relative; }
+body.fp-qa-swap .fp-timer .quick-add, body.fp-qa-swap .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add {
+  position: absolute !important; left: 50%; top: var(--qa-top, 50%); translate: -50% -50% !important; margin: 0 !important; max-height: 46px !important; z-index: 6; transition: opacity .22s var(--ease) !important; }
+body.fp-qa-swap .fp-timer .sess-wrap { transition: opacity .22s var(--ease); }
+body.fp-qa-swap .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .sess-wrap { opacity: 0; }
+
+/* not quite enough room: the tag moves up beside Focus / Short / Long (same row) instead of disappearing */
+body.fp-tagrow[data-view="focus"] .fp-timer { position: relative; }
+body.fp-tagrow[data-view="focus"]:not(.fp-tight) .fp-timer .focus-head { position: absolute !important; width: max-content; height: auto !important; min-height: 0 !important; top: var(--mt, 24px); right: calc(50% + var(--mw, 300px) / 2 + 12px); translate: 0 -50% !important; margin: 0 !important; z-index: 3; }
