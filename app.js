@@ -11,7 +11,7 @@
       catch { return fallback; }
     },
     set(k, v) {
-      const val = JSON.stringify(v);
+      let val; try { val = JSON.stringify(v); } catch { return false; }
       try { localStorage.setItem("fs_" + k, val); return true; }
       catch {
         // storage full (big custom pictures, caches…): drop throw-away caches and try again, so sign-ins and settings still save
@@ -1643,7 +1643,7 @@
   async function ytFetch(path, params) {
     if (!ytSignedIn()) throw new Error("expired");
     const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${ytAuth.token}` } });
-    if (r.status === 401) { ytAuth.token = null; store.set("ytTok", null); renderYt(); ytRenew(); throw new Error("expired"); }
+    if (r.status === 401) { ytAuth.token = null; store.set("ytTok", null); renderYt(); throw new Error("expired"); }
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       const reason = j?.error?.errors?.[0]?.reason || r.status;
@@ -1676,9 +1676,8 @@
     if (!store.get("ytConnected") || ytSignedIn() || store.get("ytCache", null) || Date.now() - ytRenewAt < 20000) return;
     ytRenewAt = Date.now(); ytConnect();
   }
-  document.addEventListener("pointerdown", (e) => {
-    if (e.target.closest?.("#musicPanel, #player, [data-panel='musicPanel'], #ytAppBtn")) ytRenew();
-  }, true);
+  // (no automatic renewal on clicks: a Google window popping up mid-click steals the page. Renewal only happens
+  //  when you press Sign in / Refresh, or search.)
   if (ytSignedIn()) setTimeout(() => { try { ytLoadAll(true); } catch {} }, 1200);
   if (store.get("ytConnected")) setTimeout(() => { if (location.protocol !== "file:") loadGsi().then(() => { if (!ytClient && /\.apps\.googleusercontent\.com$/.test(settings.gClientId || "")) ytConnectPrep(); }).catch(() => {}); }, 2500);
   function ytConnectPrep() {
@@ -1726,7 +1725,7 @@
     ytBusy = false; renderYt(); renderSide(); refreshLofi();
   }
   async function ytSearch(q) {
-    if (!ytSignedIn()) { if (store.get("ytConnected")) { ytAfterAuth = () => ytSearch(q); toast("Refreshing YouTube…"); ytConnect(); } else toast("Sign in to YouTube to search"); return; }
+    if (!ytSignedIn()) { if (store.get("ytConnected")) { ytAfterAuth = () => ytSearch(q); ytConnect(); } else toast("Sign in to YouTube to search"); return; }
     ytView = "search"; ytData.results = null; ytBusy = true; renderYt();
     try { ytData.results = (await ytFetch("search", { part: "snippet", q, type: "video,playlist", maxResults: 20, videoEmbeddable: "any" })).items || []; }
     catch (err) { if (err.message !== "expired") toast(err.message); ytData.results = []; }
@@ -3195,7 +3194,7 @@
     const grid = $("#mineGrid"); if (!grid) return;
     const tileFor = (file, name) => /\.(mp4|webm|mov)$/i.test(file)
       ? `<button class="theme photo vid-tile ${settings.videoBg === file ? "active" : ""}" data-local="${file}"><video muted loop playsinline preload="metadata" src="${file}#t=1"></video><i class="live-badge anim">▶ MOVING</i><small>${escapeHtml(name)}</small></button>`
-      : `<button class="theme photo ${settings.theme === "photo:" + file ? "active" : ""}" data-theme="photo:${file}" style="background-image:url('${file}')">${/\.gif$/i.test(file) ? `<i class="live-badge anim">GIF</i>` : ""}<small>${escapeHtml(name)}</small></button>`;
+      : `<button class="theme photo ${settings.theme === "photo:" + file ? "active" : ""}" data-theme="photo:${file}" style="background-image:url('${file}')"><img src="${file}" alt="" hidden onload="if(this.naturalWidth&&this.naturalWidth<1000&&!/\.gif$/i.test(this.src))this.parentElement.remove()" />${/\.gif$/i.test(file) ? `<i class="live-badge anim">GIF</i>` : ""}<small>${escapeHtml(name)}</small></button>`;
     const scan = async (dir, exts, label, out) => {
       let miss = 0;
       for (let i = 1; i <= 200 && miss < 2; i++) {
@@ -3274,7 +3273,7 @@
       </div>`;
     html += `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
     if (themeCat === "My backgrounds") {
-      html += `<div class="theme-grid" id="mineGrid"><p class="muted small">Looking for your backgrounds…</p></div><p class="muted small mine-help"><b>Pictures &amp; GIFs</b> go in the <b>images</b> folder, <b>videos</b> in the <b>videos</b> folder, with any names. Upload them to GitHub and they show up here (give it a minute after uploading).</p>`;
+      html += `<div class="theme-grid" id="mineGrid"><p class="muted small">Looking for your backgrounds…</p></div><p class="muted small mine-help"><b>Pictures &amp; GIFs</b> go in the <b>images</b> folder, <b>videos</b> in the <b>videos</b> folder, with any names. Upload them to GitHub and they show up here (give it a minute after uploading). Pictures under 1000 px wide are skipped because they look blurry full-screen.</p>`;
       setTimeout(findMine, 0);
     } else if (themeCat === "Colors") {
       html += `<div class="theme-grid">` + Object.entries(themes).map(([k, t]) =>
