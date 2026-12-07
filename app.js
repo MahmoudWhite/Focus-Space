@@ -2997,6 +2997,38 @@
       { name: "Blossom canal", id: "1524413840807-0c3cb6fa808d", fx: "petals" },
       { name: "Blossom lake", id: "1526344966-89049886b28d", fx: "petals" },
     ] },
+    { cat: "Dreamy", items: [
+      { name: "Pink sky, Buenos Aires", id: "1626792431317-1aaf7f0bba0c" },
+      { name: "Barcelona at sunset", id: "1522512905879-b6c5a929f569" },
+      { name: "Skyline at sunset", id: "1755271849431-b81e25fc4332" },
+      { name: "Purple clouds", id: "1591625677777-ae053aef58ff" },
+      { name: "Pink cloud over the hills", id: "1692445463981-9f2b0769e0b9" },
+      { name: "Neon diner, wet street", id: "1692634822427-ef449d489359" },
+      { name: "Katz's at night, NYC", id: "1548528761-ce696bd1b70d" },
+      { name: "Under the neon, Reno", id: "1673144962194-23a210f7a772" },
+      { name: "Classic diner at night", id: "1655269914371-243f5ef35ff1" },
+    ] },
+    { cat: "Rainy cities", items: [
+      { name: "Rainy street lights", id: "1761579340221-e50ba39c3e57", fx: "rain", level: 0.5 },
+      { name: "Umbrellas at night", id: "1761583031764-c854ce72cb3e", fx: "rain", level: 0.5 },
+      { name: "Rainy Manhattan", id: "1574634522867-f62047699705", fx: "rain", level: 0.45 },
+      { name: "Wet NYC sidewalk", id: "1695403417865-3731632c85f5", fx: "rain", level: 0.4 },
+      { name: "Brooklyn at night", id: "1735524102090-f0fd5f56855f", fx: "rain", level: 0.35 },
+      { name: "London umbrella", id: "1710969435417-efaf14962b41", fx: "rain", level: 0.5 },
+      { name: "Wet London street", id: "1564425229312-2f9c60229465", fx: "rain", level: 0.45 },
+      { name: "London bus in the rain", id: "1487762488615-8a011458b53e", fx: "rain", level: 0.5 },
+      { name: "Crosswalk in the rain", id: "1609130059772-3f0a7de9d08c", fx: "rain", level: 0.45 },
+      { name: "Paris downpour", id: "1527400303219-6bc43ec13a78", fx: "rain", level: 0.8 },
+      { name: "Rainy Paris morning", id: "1714909841537-18f26404e420", fx: "rain", level: 0.4 },
+      { name: "Raining in Paris", id: "1444384851176-6e23071c6127", fx: "rain", level: 0.5 },
+      { name: "Paris at night", id: "1735744572229-a70c0e309519", fx: "rain", level: 0.3 },
+      { name: "Theatre lights in the rain", id: "1764193875770-01a71e433cac", fx: "rain", level: 0.45 },
+      { name: "Chicago by night", id: "1764636098033-02a1c8a1e766", fx: "rain", level: 0.3 },
+      { name: "Chicago window rain", id: "1515694346937-94d85e41e6f0", fx: "rain", level: 0.4 },
+      { name: "Rainy window lights", id: "1702395709241-6914fdcca9f2", fx: "rain", level: 0.35 },
+      { name: "Rainy cobblestone lane", id: "1729834998191-06806c5def31", fx: "rain", level: 0.45 },
+      { name: "Street in the rain", id: "1728193866990-9be5d4bcd72c", fx: "rain", level: 0.5 },
+    ] },
     { cat: "Rain", items: [
       { name: "Rainy city window", id: "1644249360770-a0e104b04587", fx: "rain", level: 0.45 },
       { name: "Rain at night", id: "1643287146701-93c795880dda", fx: "rain", level: 0.45 },
@@ -3068,7 +3100,8 @@
   const localVideos = ["fireplace", "rain", "city", "snow", "night", "cozy", "lofi", "aurora"].map((n) => `videos/${n}.mp4`);
   // Your own photos: put images in /images with these names (missing ones are hidden)
   const localPhotos = ["mountains", "lake", "forest", "beach", "city", "room", "cafe", "snow", "desert"]
-    .map((n) => ({ name: n[0].toUpperCase() + n.slice(1), file: `images/${n}.jpg` }));
+    .map((n) => ({ name: n[0].toUpperCase() + n.slice(1), file: `images/${n}.jpg` }))
+  ;
 
   function themeSrc(key) {
     if (key.startsWith("u:")) return U(key.slice(2), 2400);
@@ -3108,6 +3141,26 @@
     updateSceneColors();
   }
   let themeCat = store.get("themeCat", "Animated");
+  // your own pictures in /images: bg1, bg2, … (stops after two missing numbers in a row), plus the old named ones
+  const probe = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = src; });
+  let mineCache = null;
+  async function findMine() {
+    const grid = $("#mineGrid"); if (!grid) return;
+    const tileFor = (file, name) => `<button class="theme photo ${settings.theme === "photo:" + file ? "active" : ""}" data-theme="photo:${file}" style="background-image:url('${file}')"><small>${escapeHtml(name)}</small></button>`;
+    if (!mineCache) {
+      const found = []; let miss = 0;
+      for (let i = 1; i <= 200 && miss < 2; i++) {
+        let hit = null;
+        for (const ext of ["jpg", "png", "webp", "jpeg"]) { const f = `images/bg${i}.${ext}`; if (await probe(f)) { hit = f; break; } }
+        if (hit) { found.push([hit, `My picture ${i}`]); miss = 0; } else miss++;
+        if (!$("#mineGrid")) return;
+      }
+      for (const lp of localPhotos) if (await probe(lp.file)) found.push([lp.file, lp.name]);
+      mineCache = found;
+    }
+    const g = $("#mineGrid"); if (!g) return;
+    g.innerHTML = mineCache.length ? mineCache.map(([f, n]) => tileFor(f, n)).join("") : `<p class="muted small">No pictures found yet.</p>`;
+  }
   function renderThemes() {
     const tile = (t) => t.art && window.FS_ART?.[t.art]
       ? `<button class="theme photo art-tile ${settings.theme === "art:" + t.art && !settings.videoBg ? "active" : ""}" data-theme="art:${t.art}" data-fx="none" style="background:${FS_ART[t.art].base}">${FS_ART[t.art].svg("t" + t.art + Math.random().toString(36).slice(2, 6))}<i class="live-badge anim">▶ DRAWN</i><small>${t.name}</small></button>`
@@ -3116,9 +3169,12 @@
       : t.video
       ? `<button class="theme photo ${settings.videoBg && settings.videoBg.includes(t.video) ? "active" : ""}" data-video="${t.video}" style="background-image:url('https://i.ytimg.com/vi/${t.video}/mqdefault.jpg')"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
       : `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
-    const cats = [...sceneLib.map((c) => c.cat), "Colors"];
+    const cats = [...sceneLib.map((c) => c.cat), "Colors", "My pictures"];
     let html = `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
-    if (themeCat === "Colors") {
+    if (themeCat === "My pictures") {
+      html += `<div class="theme-grid" id="mineGrid"></div><p class="muted small mine-help">Put your own pictures in the <b>images</b> folder of your site, named <b>bg1.jpg</b>, <b>bg2.jpg</b>, <b>bg3.jpg</b>… (.png and .webp work too), then upload them to GitHub. They show up here.</p>`;
+      setTimeout(findMine, 0);
+    } else if (themeCat === "Colors") {
       html += `<div class="theme-grid">` + Object.entries(themes).map(([k, t]) =>
         `<button class="theme" data-theme="${k}" style="background:${t.css}"><small>${t.name}</small></button>`).join("");
       if (settings.customBg) html += `<button class="theme" data-theme="custom" style="background:url('${settings.customBg}') center/cover"><small>Custom</small></button>`;
@@ -3131,8 +3187,6 @@
           `<button class="theme photo vid-tile hidden ${settings.videoBg === f ? "active" : ""}" data-local="${f}"><video muted loop playsinline preload="metadata" src="${f}#t=1" onloadeddata="this.parentElement.classList.remove('hidden');this.closest('.local-wrap').classList.remove('hidden')"></video><i class="live-badge anim">▶ YOURS</i><small>${f.replace(/^videos\//, "").replace(/\.\w+$/, "")}</small></button>`).join("") + `</div></div>`;
       }
     }
-    html += `<div class="local-wrap hidden"><h5>Your photos</h5><div class="theme-grid">` + localPhotos.map((p) =>
-      `<button class="theme photo hidden" data-theme="photo:${p.file}" style="background-image:url('${p.file}')"><img src="${p.file}" alt="" hidden onload="this.parentElement.classList.remove('hidden');this.closest('.local-wrap').classList.remove('hidden')" /><small>${p.name}</small></button>`).join("") + `</div></div>`;
     $("#themeGrid").innerHTML = html;
     applyBg();
   }

@@ -340,11 +340,165 @@
     return wrap(p, defs, css, body);
   }
 
+  // pine silhouettes along a line
+  function pines(x0, x1, base, hMin, hMax, col, seed) {
+    const r = rng(seed); let out = "", x = x0;
+    while (x < x1) { const h = hMin + r() * (hMax - hMin), w = h * (0.32 + r() * 0.1);
+      out += `<path d="M${f(x)} ${f(base)}L${f(x + w / 2)} ${f(base - h)}L${f(x + w)} ${f(base)}z" fill="${col}"/>`; x += w * (0.45 + r() * 0.35); }
+    return out;
+  }
+  const birds = (p, n, seed) => { const r = rng(seed); let o = ""; for (let i = 0; i < n; i++) { const x = f(r() * 200), y = f(120 + r() * 90), s = f(0.7 + r() * 0.6);
+    o += `<path d="M${x} ${y}q${f(7 * s)} ${f(-7 * s)} ${f(14 * s)} 0q${f(7 * s)} ${f(-7 * s)} ${f(14 * s)} 0" fill="none" stroke="#2a1838" stroke-width="2.4" stroke-linecap="round"/>`; }
+    return `<g class="${p}bird">${o}</g>`; };
+
+  // ---------------- 6. Sunset lake ----------------
+  function sunsetLake(p) {
+    const defs = `
+      <linearGradient id="${p}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1b4d"/><stop offset=".45" stop-color="#8c3f78"/><stop offset=".8" stop-color="#f08a6a"/><stop offset="1" stop-color="#ffc48a"/></linearGradient>
+      <radialGradient id="${p}sun"><stop offset="0" stop-color="#fff1c2"/><stop offset=".35" stop-color="#ffd38a" stop-opacity=".9"/><stop offset="1" stop-color="#ff9a6a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${p}water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9577a"/><stop offset=".35" stop-color="#5a2f62"/><stop offset="1" stop-color="#1a1230"/></linearGradient>
+      <radialGradient id="${p}vig" cx=".5" cy=".45" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>`;
+    const r = rng(42); let shimmer = "", flies = "";
+    for (let i = 0; i < 26; i++) { const y = 600 + i * 11, w = f(260 - i * 7 + r() * 60);
+      shimmer += `<rect class="${p}shim" style="animation-delay:${f(-r() * 3)}s" x="${f(800 - w / 2 + (r() - .5) * 30)}" y="${y}" width="${w}" height="3" rx="1.5" fill="#ffd9a0" opacity="${f(0.75 - i * 0.025)}"/>`; }
+    for (let i = 0; i < 18; i++) flies += `<circle class="${p}twk" style="animation-delay:${f(-r() * 3)}s;animation-duration:${f(1.6 + r() * 2)}s" cx="${f(r() < .5 ? 60 + r() * 360 : 1180 + r() * 360)}" cy="${f(470 + r() * 140)}" r="${f(1.6 + r() * 1.6)}" fill="#ffe9a0"/>`;
+    const body = `
+      <rect width="1600" height="900" fill="url(#${p}sky)"/>
+      <circle cx="800" cy="520" r="260" fill="url(#${p}sun)" class="${p}glow"/><circle cx="800" cy="530" r="78" fill="#fff0c4"/>
+      ${birds(p, 5, 3)}
+      <path d="M0 560L140 430L260 500L420 360L560 470L700 410L820 500L980 380L1120 470L1260 400L1420 480L1600 410V600H0z" fill="#7a3f6e" opacity=".75"/>
+      <path d="M0 580L180 480L320 540L470 450L640 545L760 510L900 560L1060 470L1220 540L1380 490L1600 540V600H0z" fill="#4b2752"/>
+      <rect y="580" width="1600" height="320" fill="url(#${p}water)"/>
+      ${shimmer}
+      <g opacity=".95">${pines(-20, 430, 600, 120, 230, "#1d1230", 8)}${pines(1170, 1640, 600, 120, 240, "#1d1230", 9)}</g>
+      <g opacity=".35" transform="translate(0 1200) scale(1 -1)">${pines(-20, 430, 600, 120, 230, "#1d1230", 8)}${pines(1170, 1640, 600, 120, 240, "#1d1230", 9)}</g>
+      <g class="${p}drift"><g transform="translate(760 700)"><path d="M-70 0h140l-24 22h-92z" fill="#1d1230"/><line x1="0" y1="0" x2="0" y2="-60" stroke="#1d1230" stroke-width="4"/><path d="M2 -58l40 50h-40z" fill="#f3d2b0" opacity=".9"/></g></g>
+      <path d="M1600 760h-330v14h330z" fill="#2a1a34"/>${[1300, 1380, 1460, 1540].map((x) => `<rect x="${x}" y="760" width="8" height="70" fill="#2a1a34"/>`).join("")}
+      ${flies}
+      <rect width="1600" height="900" fill="url(#${p}vig)"/>`;
+    const css = `.${p}shim{animation:${p}shim 3.2s ease-in-out infinite alternate}@keyframes ${p}shim{from{transform:translateX(-10px);opacity:.35}to{transform:translateX(10px)}}`;
+    return wrap(p, defs, css, body);
+  }
+
+  // ---------------- 7. Night train over the bridge ----------------
+  function nightTrain(p) {
+    const defs = `
+      <linearGradient id="${p}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1033"/><stop offset=".55" stop-color="#32286a"/><stop offset=".85" stop-color="#a5577f"/><stop offset="1" stop-color="#e48a7c"/></linearGradient>
+      <linearGradient id="${p}water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2457"/><stop offset="1" stop-color="#0d0b22"/></linearGradient>
+      <radialGradient id="${p}moon"><stop offset="0" stop-color="#fff3cf" stop-opacity=".5"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${p}vig" cx=".5" cy=".45" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>`;
+    const r = rng(17); let stars = "";
+    for (let i = 0; i < 70; i++) stars += `<circle class="${p}twk" style="animation-delay:${f(-r() * 3)}s" cx="${f(r() * 1600)}" cy="${f(r() * 360)}" r="${f(0.7 + r() * 1.5)}" fill="#fff"/>`;
+    let cars = "";
+    for (let c = 0; c < 6; c++) { const x = c * 200;
+      cars += `<rect x="${x}" y="0" width="190" height="56" rx="12" fill="#1a1736"/>`;
+      for (let w = 0; w < 6; w++) cars += `<rect x="${x + 14 + w * 29}" y="12" width="20" height="18" rx="3" fill="#ffd27a" opacity="${f(0.75 + r() * 0.25)}"/>`; }
+    cars += `<path d="M1200 0h70q40 0 50 56h-120z" fill="#1a1736"/><circle cx="1312" cy="40" r="6" fill="#fff1c4"/>`;
+    let arches = "";
+    for (let a = -1; a < 9; a++) arches += `<path d="M${a * 200} 900V700a100 100 0 0 1 200 0V900" fill="none" stroke="#120f2a" stroke-width="26"/>`;
+    const body = `
+      <rect width="1600" height="900" fill="url(#${p}sky)"/>${stars}
+      <circle cx="1240" cy="170" r="120" fill="url(#${p}moon)"/><circle cx="1240" cy="170" r="38" fill="#fff1cc"/>
+      <g id="${p}cty">${city(p, -20, 1640, 620, 80, 240, "#1c1840", "#ffcf80", 51, 1.1)}</g>
+      <rect y="600" width="1600" height="300" fill="url(#${p}water)"/>
+      <use href="#${p}cty" opacity=".22" transform="translate(0 1220) scale(1 -1)"/>
+      <rect y="590" width="1600" height="26" fill="#120f2a"/><rect y="578" width="1600" height="8" fill="#241e4a"/>
+      ${arches}
+      <g class="${p}train"><g transform="translate(0 522)">${cars}</g></g>
+      <rect width="1600" height="900" fill="url(#${p}vig)"/>`;
+    const css = `.${p}train{animation:${p}tr 26s linear infinite;animation-delay:-11s}@keyframes ${p}tr{from{transform:translateX(-1500px)}to{transform:translateX(1700px)}}`;
+    return wrap(p, defs, css, body);
+  }
+
+  // ---------------- 8. Rainy city street (brick buildings, a glowing bookshop) ----------------
+  function rainyStreet(p) {
+    const defs = `
+      <linearGradient id="${p}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1630"/><stop offset="1" stop-color="#2c3556"/></linearGradient>
+      <linearGradient id="${p}road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2034"/><stop offset="1" stop-color="#0c0f1c"/></linearGradient>
+      <radialGradient id="${p}lamp"><stop offset="0" stop-color="#ffd89a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd89a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${p}shop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf86"/><stop offset="1" stop-color="#f08a4a"/></linearGradient>
+      <linearGradient id="${p}refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc77a" stop-opacity=".55"/><stop offset="1" stop-color="#ffc77a" stop-opacity="0"/></linearGradient>
+      <radialGradient id="${p}vig" cx=".5" cy=".45" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>`;
+    const r = rng(77);
+    const facade = (x, y, w, h, col, seed) => { const q = rng(seed); let o = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}"/>`;
+      for (let wy = y + 30; wy < y + h - 60; wy += 84) for (let wx = x + 26; wx < x + w - 50; wx += 74) {
+        const lit = q() > 0.45; o += `<rect x="${wx}" y="${wy}" width="40" height="56" rx="3" fill="${lit ? "#ffcb7a" : "#1a1d33"}" ${lit ? `class="${p}win" style="animation-delay:${f(-q() * 8)}s"` : ""}/><rect x="${wx - 4}" y="${wy + 56}" width="48" height="6" fill="rgba(0,0,0,.35)"/>`; }
+      return o; };
+    let refl = "";
+    for (let i = 0; i < 9; i++) refl += `<rect class="${p}rip" style="animation-delay:${f(-r() * 2)}s" x="${f(100 + r() * 1400)}" y="${f(760 + r() * 110)}" width="${f(40 + r() * 120)}" height="3" rx="1.5" fill="#ffd9a0" opacity=".35"/>`;
+    const lampPost = (x) => `<circle cx="${x}" cy="420" r="130" fill="url(#${p}lamp)" class="${p}glow"/><rect x="${x - 4}" y="420" width="8" height="330" fill="#0b0d18"/><rect x="${x - 16}" y="404" width="32" height="26" rx="5" fill="#0b0d18"/><rect x="${x - 10}" y="410" width="20" height="16" rx="3" fill="#ffe7b0"/>
+      <ellipse cx="${x}" cy="800" rx="16" ry="70" fill="url(#${p}refl)" opacity=".7"/>`;
+    const body = `
+      <rect width="1600" height="900" fill="url(#${p}sky)"/>
+      ${city(p, 380, 1220, 420, 120, 260, "#1a2240", "#ffcf80", 61, 1)}
+      ${facade(-20, 120, 460, 640, "#6a2f2a", 5)}
+      <path d="M440 120v640" stroke="#4d211e" stroke-width="10"/>
+      ${[260, 430, 600].map((y) => `<rect x="60" y="${y}" width="300" height="8" fill="#1a1414"/><path d="M60 ${y}v-60M360 ${y}v-60M60 ${y - 60}h300" stroke="#1a1414" stroke-width="4" fill="none"/>`).join("")}
+      ${facade(1150, 80, 470, 680, "#3f2b4a", 9)}
+      <!-- the bookshop -->
+      <rect x="1180" y="560" width="400" height="200" fill="#2a1a2e"/><rect x="1210" y="600" width="250" height="150" rx="4" fill="url(#${p}shop)" class="${p}glow"/>
+      ${[0, 1, 2, 3, 4].map((i) => `<rect x="${1224 + i * 46}" y="${670}" width="${30}" height="${60 - (i % 2) * 14}" fill="${["#8c6bd6", "#5fb3a1", "#e07a9b", "#3b5578", "#d05a4a"][i]}" opacity=".85"/>`).join("")}
+      <path d="M1180 560h400l-20 34h-360z" fill="#c24a3c"/>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<path d="M${1200 + i * 46} 560l-6 34h22l6-34z" fill="#f3e6d0" opacity=".85"/>`).join("")}
+      <text x="1335" y="590" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-style="italic" fill="#fff3dd">books</text>
+      <rect x="1478" y="610" width="60" height="140" rx="4" fill="#1a1020"/><circle cx="1490" cy="680" r="4" fill="#ffcf86"/>
+      <!-- street -->
+      <rect y="756" width="1600" height="144" fill="url(#${p}road)"/><rect y="748" width="1600" height="12" fill="#2b3046"/>
+      <ellipse cx="1335" cy="810" rx="120" ry="60" fill="url(#${p}refl)" opacity=".8"/>
+      ${lampPost(560)}${lampPost(1020)}
+      ${refl}
+      <!-- someone with an umbrella -->
+      <g class="${p}walk"><g transform="translate(0 640)"><path d="M-46 14a46 30 0 0 1 92 0z" fill="#d7c26a"/><line x1="0" y1="14" x2="0" y2="48" stroke="#111" stroke-width="3"/><rect x="-12" y="30" width="24" height="76" rx="9" fill="#141827"/><rect x="-10" y="100" width="7" height="16" fill="#141827"/><rect x="3" y="100" width="7" height="16" fill="#141827"/></g></g>
+      ${rain(p, -40, 0, 1680, 900, 70, "rgba(200,220,255,.35)", 21)}
+      <rect width="1600" height="900" fill="url(#${p}vig)"/>`;
+    const css = `.${p}walk{animation:${p}walk 60s linear infinite}@keyframes ${p}walk{from{transform:translateX(-80px)}to{transform:translateX(1700px)}}
+      .${p}rip{animation:${p}rip 2.4s ease-in-out infinite alternate}@keyframes ${p}rip{from{transform:scaleX(.6);opacity:.15}to{transform:scaleX(1.1);opacity:.45}}
+      .${p}rip{transform-box:fill-box;transform-origin:50% 50%}`;
+    return wrap(p, defs, css, body);
+  }
+
+  // ---------------- 9. Lighthouse by the sea ----------------
+  function lighthouse(p) {
+    const defs = `
+      <linearGradient id="${p}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b22"/><stop offset=".7" stop-color="#1d2a55"/><stop offset="1" stop-color="#3c4f7c"/></linearGradient>
+      <linearGradient id="${p}sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2c55"/><stop offset="1" stop-color="#070b1c"/></linearGradient>
+      <linearGradient id="${p}beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".55"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient>
+      <radialGradient id="${p}lamp"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${p}moon"><stop offset="0" stop-color="#e6ecff" stop-opacity=".45"/><stop offset="1" stop-color="#e6ecff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${p}vig" cx=".5" cy=".45" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>`;
+    const r = rng(23); let stars = "", waves = "";
+    for (let i = 0; i < 90; i++) stars += `<circle class="${p}twk" style="animation-delay:${f(-r() * 3)}s" cx="${f(r() * 1600)}" cy="${f(r() * 480)}" r="${f(0.6 + r() * 1.5)}" fill="#fff"/>`;
+    for (let i = 0; i < 7; i++) { const y = 620 + i * 40; let d = `M-200 ${y}`; for (let x = -200; x < 1900; x += 80) d += ` q20 -8 40 0 q20 8 40 0`;
+      waves += `<path class="${p}wave" style="animation-duration:${8 + i * 2}s" d="${d}" fill="none" stroke="rgba(170,195,255,${f(0.28 - i * 0.03)})" stroke-width="2"/>`; }
+    const body = `
+      <rect width="1600" height="900" fill="url(#${p}sky)"/>${stars}
+      <circle cx="1180" cy="200" r="140" fill="url(#${p}moon)"/><circle cx="1180" cy="200" r="42" fill="#eef2ff"/>
+      <rect y="600" width="1600" height="300" fill="url(#${p}sea)"/>
+      <rect x="1150" y="610" width="60" height="260" fill="#cdd8ff" opacity=".08"/>
+      ${waves}
+      <!-- beam sweeping -->
+      <g class="${p}beam"><path d="M380 300L1700 160V440z" fill="url(#${p}beam)"/></g>
+      <!-- cliff & lighthouse -->
+      <path d="M0 900V560c80-30 170-40 260-20 90 20 150 10 220 40 60 26 90 90 120 160 20 50 60 90 90 160z" fill="#0c1020"/>
+      <path d="M330 560l12-250h76l12 250z" fill="#eef0f6"/>${[0, 1, 2].map((i) => `<path d="M${336 + i * 4} ${470 - i * 70}h${88 - i * 8}l-2 30h${-84 + i * 8}z" fill="#d04a4a"/>`).join("")}
+      <rect x="338" y="276" width="84" height="36" rx="4" fill="#1a1a2c"/><circle cx="380" cy="294" r="70" fill="url(#${p}lamp)" class="${p}glow"/><rect x="350" y="282" width="60" height="22" rx="4" fill="#fff3c4"/>
+      <path d="M326 276h108l-54-34z" fill="#1a1a2c"/><rect x="320" y="310" width="120" height="8" fill="#1a1a2c"/>
+      <rect x="140" y="500" width="120" height="70" fill="#1a1d30"/><path d="M130 500h140l-70-44z" fill="#11132a"/><rect x="170" y="520" width="26" height="24" fill="#ffcb7a" class="${p}win"/>
+      <rect width="1600" height="900" fill="url(#${p}vig)"/>`;
+    const css = `.${p}beam{transform-box:view-box;transform-origin:380px 294px;animation:${p}beam 7s ease-in-out infinite}
+      @keyframes ${p}beam{0%{transform:scaleX(1);opacity:.9}45%{transform:scaleX(.04);opacity:.15}50%{transform:scaleX(-.04);opacity:0}55%{transform:scaleX(-.04);opacity:0}95%{transform:scaleX(1);opacity:.9}100%{transform:scaleX(1);opacity:.9}}
+      .${p}wave{animation:${p}wave 10s linear infinite}@keyframes ${p}wave{from{transform:translateX(0)}to{transform:translateX(80px)}}`;
+    return wrap(p, defs, css, body);
+  }
+
   window.FS_ART = {
     nightdesk: { name: "Rainy night desk", base: "#1b1b38", svg: nightDesk },
     cafe:      { name: "Lofi café",        base: "#3a221d", svg: cafe },
     sunset:    { name: "Sunset bedroom",   base: "#2b1f40", svg: sunsetRoom },
     cabin:     { name: "Snowy cabin",      base: "#2a1a12", svg: snowyCabin },
     rooftop:   { name: "Rooftop stars",    base: "#070b24", svg: rooftop },
+    lake:      { name: "Sunset lake",      base: "#5a2f62", svg: sunsetLake },
+    train:     { name: "Night train",      base: "#1c1840", svg: nightTrain },
+    street:    { name: "Rainy city street", base: "#1b2034", svg: rainyStreet },
+    lighthouse:{ name: "Lighthouse",       base: "#0c1020", svg: lighthouse },
   };
 })();
