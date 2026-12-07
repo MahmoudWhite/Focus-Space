@@ -214,10 +214,13 @@
   // ---------- audio context (shared) ----------
   let ctx = null;
   const getCtx = () => {
-    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === "suspended") ctx.resume();
+    if (!ctx || ctx.state === "closed") ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     return ctx;
   };
+  // always play to the speakers/headphones you're using *now* (the audio engine otherwise sticks to the device it started on)
+  const followDevice = () => { try { if (ctx && ctx.state !== "closed" && ctx.setSinkId) ctx.setSinkId("").catch(() => {}); } catch {} };
+  navigator.mediaDevices?.addEventListener?.("devicechange", () => setTimeout(followDevice, 300));
 
   // ---------- end-of-session sounds (all generated live, no audio files) ----------
   const endSounds = {
@@ -1328,7 +1331,22 @@
     return master;
   };
 
+  // a fresh audio engine if the old one got stuck (and nothing is playing on it)
+  async function healAudio() {
+    if (Object.keys(active).length) { followDevice(); return; }
+    if (ctx && ctx.state !== "closed") {
+      followDevice();
+      try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]); } catch {}
+      if (ctx.state === "running") return;
+      try { ctx.close(); } catch {}
+    }
+    ctx = null; master = null; getCtx(); followDevice();
+  }
   function toggleSound(def, row) {
+    if (!active[def.id] && !Object.keys(active).length) { healAudio().then(() => startSound(def, row)); return; }
+    startSound(def, row);
+  }
+  function startSound(def, row) {
     if (active[def.id]) {
       const { gain, nodes } = active[def.id];
       gain.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
@@ -1372,7 +1390,8 @@
   });
 
   // ---------- music embeds ----------
-  const ytAuth = { token: null, exp: 0 }; // set when you sign in to YouTube (Music → YouTube)
+  // set when you sign in to YouTube (Music → YouTube); kept across reloads until it expires
+  const ytAuth = (() => { const s = store.get("ytTok", null); return s && s.token && Date.now() < s.exp - 60000 ? { token: s.token, exp: s.exp } : { token: null, exp: 0 }; })();
   const ytSignedIn = () => !!ytAuth.token && Date.now() < ytAuth.exp - 60000;
 
   // Turns a YouTube / YouTube Music / Spotify / Apple Music link into an embeddable player
@@ -1613,7 +1632,7 @@
   async function ytFetch(path, params) {
     if (!ytSignedIn()) throw new Error("expired");
     const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${ytAuth.token}` } });
-    if (r.status === 401) { ytAuth.token = null; renderYt(); throw new Error("expired"); }
+    if (r.status === 401) { ytAuth.token = null; store.set("ytTok", null); renderYt(); ytRenew(); throw new Error("expired"); }
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
       const reason = j?.error?.errors?.[0]?.reason || r.status;
@@ -1640,6 +1659,16 @@
     }
     return ids;
   }
+  // stay signed in: renew quietly (no consent screen) the next time you touch the music, once the token is near its end
+  let ytRenewAt = 0;
+  function ytRenew() {
+    if (!store.get("ytConnected") || ytSignedIn() || Date.now() - ytRenewAt < 20000) return;
+    ytRenewAt = Date.now(); ytConnect();
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest?.("#musicPanel, #player, [data-panel='musicPanel'], #ytAppBtn")) ytRenew();
+  }, true);
+  if (ytSignedIn()) setTimeout(() => { try { ytLoadAll(); } catch {} }, 1200);
   async function ytConnect() {
     const id = (settings.gClientId || "").trim();
     if (!/\.apps\.googleusercontent\.com$/.test(id)) { toast("Paste your Google Client ID first (see GOOGLE-SETUP.md)"); return; }
@@ -1651,7 +1680,7 @@
         callback: (resp) => {
           if (resp.error) { toast("YouTube: " + resp.error); return; }
           ytAuth.token = resp.access_token; ytAuth.exp = Date.now() + (resp.expires_in || 3600) * 1000;
-          store.set("ytConnected", true);
+          store.set("ytConnected", true); store.set("ytTok", { token: ytAuth.token, exp: ytAuth.exp });
           ytLoadAll();
         },
       });
@@ -1660,7 +1689,7 @@
   }
   function ytSignOut() {
     if (ytAuth.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(ytAuth.token, () => {});
-    ytAuth.token = null; store.set("ytConnected", false); ytData = { channel: null, playlists: null, liked: null, results: null };
+    ytAuth.token = null; store.set("ytConnected", false); store.set("ytTok", null); ytData = { channel: null, playlists: null, liked: null, results: null };
     renderYt();
   }
   async function ytLoadAll() {
@@ -1693,7 +1722,7 @@
       const hasId = /\.apps\.googleusercontent\.com$/.test(settings.gClientId || "");
       box.innerHTML = `<div class="yt-signin">
         <div class="yt-logo">${icon("play")}</div>
-        <h4>${store.get("ytConnected") ? "Reconnect YouTube" : "Your YouTube, inside focuspace"}</h4>
+        <h4>${store.get("ytConnected") ? "Reconnecting to YouTube…" : "Your YouTube, inside focuspace"}</h4>
         <p class="muted small">Sign in to play your own playlists and liked videos, and search YouTube, without leaving the page.</p>
         ${hasId ? "" : `<label class="field">Google Client ID <input id="ytClientId" type="text" placeholder="xxxxxxxx.apps.googleusercontent.com" /></label>
           <p class="muted small">One-time setup. See <b>GOOGLE-SETUP.md</b>. It's the same ID as Calendar sync.</p>`}
