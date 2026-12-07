@@ -3212,21 +3212,21 @@ body:has(#fxSelect option[value="none"]:checked) #themesPanel .fx-rain { display
 /* ===================== touch screens (iPad, phone): everything sized for a thumb ===================== */
 @media (pointer: coarse) {
   /* corner buttons and page switcher */
-  .cbtn { width: 52px !important; height: 52px !important; border-radius: 17px !important; }
+  .cbtn { width: 52px !important; height: 52px !important; }
   .cbtn .ic, .cbtn svg { width: 22px !important; height: 22px !important; }
-  .views { padding: 5px !important; border-radius: 18px !important; }
-  .views button { width: 50px !important; height: 44px !important; border-radius: 14px !important; }
+  .views { padding: 5px !important; }
+  .views button { width: 50px !important; height: 44px !important; }
   .corner { gap: 10px !important; }
   /* music bar */
   .pbar { min-height: 60px !important; height: auto !important; }
-  .pb-btn { width: 44px !important; height: 44px !important; border-radius: 12px !important; }
+  .pb-btn { width: 44px !important; height: 44px !important; }
   .pb-btn .ic { width: 20px !important; height: 20px !important; }
   #pbPlay .ic { width: 22px !important; height: 22px !important; }
   .pb-art { width: 42px !important; height: 42px !important; }
   /* focus page */
   .fp-timer .seg.modes button, .modes button { min-height: 44px; padding: 0 18px !important; font-size: 15px !important; }
   .tag-pill { min-height: 40px; padding: 0 16px !important; font-size: 14px !important; }
-  #startBtn, #swStart { min-height: 60px !important; min-width: 170px !important; font-size: 19px !important; border-radius: 999px !important; }
+  #startBtn, #swStart { min-height: 60px !important; min-width: 170px !important; font-size: 19px !important; }
   .fp-timer .timer-controls { gap: 16px !important; }
   .fp-timer .timer-controls .round { width: 58px !important; height: 58px !important; }
   .fp-timer .quick-add button { height: 42px !important; padding: 0 18px !important; font-size: 14.5px !important; }
@@ -3279,12 +3279,12 @@ body:has(#fxSelect option[value="none"]:checked) #themesPanel .fx-rain { display
 }
 body:not(:has(#player.is-playing)) .cma-led { animation: none !important; opacity: .25 !important; filter: none !important; fill: #7a2a2a !important; }
 /* tone arm tracks the song: from the outer groove (start) inward toward the label (end), never onto the black centre */
-body:has(#player.is-playing) .cm-arm { transform: rotate(calc(var(--arm-a0, -6deg) + var(--arm-p, 0) * var(--arm-span, 23deg))) !important; transition: transform .9s linear !important; }
+body:has(#player.is-playing) .cm-arm { transform: rotate(calc(var(--arm-a0, -2deg) + var(--arm-p, 0) * var(--arm-span, 19deg))) !important; transition: transform .9s linear !important; }
 /* record picker: room above and below so the chosen record's ring is never cut off */
 #recStyles { padding-top: 16px !important; padding-bottom: 34px !important; overflow-y: visible; }
 #recStyles button.active { transform: translateY(-2px) scale(1.04); }
 /* very short screens only: hide the tag pill and session dots so the task box never meets the music bar */
-body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill, body.fp-tight[data-view="focus"] .fp-timer .session-dots { display: none !important; }
+body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
 body.fp-tight[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 4px !important; }
 
 /* ===================== Sign-ins ===================== */
@@ -3340,3 +3340,85 @@ body.fp-tight[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 4px !impo
 #settingsPanel .set-tabs { display: flex !important; gap: 2px; }
 #settingsPanel .set-tabs button { flex: 1 1 auto; white-space: nowrap; padding: 0 8px !important; font-size: 13px !important; }
 #settingsPanel .set-tabs button[data-st="time"] { flex-grow: 1.6; }
+
+/* ===================== glass dropdowns ===================== */
+select.fsel-native { position: absolute !important; opacity: 0 !important; pointer-events: none !important; width: 1px !important; height: 1px !important; overflow: hidden; }
+.fsel { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-width: 0; height: 40px; padding: 0 12px 0 14px; border-radius: 12px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); color: #fff; font: 500 14px var(--font); text-align: left; cursor: pointer;
+  transition: background .2s, border-color .2s, box-shadow .2s; }
+.fsel:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.18); }
+.fsel.open { border-color: color-mix(in srgb, var(--ui, #f5b16b) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui, #f5b16b) 18%, transparent); }
+.fsel-v { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fsel-ch { width: 12px; height: 8px; flex-shrink: 0; fill: none; stroke: rgba(255,255,255,.7); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease); }
+.fsel.open .fsel-ch { transform: rotate(180deg); }
+.fsel:disabled { opacity: .45; cursor: not-allowed; }
+.fsel-menu { position: fixed; z-index: 200; padding: 6px; border-radius: 16px; overflow-y: auto; scrollbar-width: none;
+  background: rgba(30, 28, 38, .78) !important; border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: 0 24px 60px -20px rgba(0,0,0,.7), inset 1px 1px 0 -.5px rgba(255,255,255,.25); animation: fselIn .22s var(--ease); transform-origin: top center; }
+.fsel-menu[data-dir="up"] { transform-origin: bottom center; }
+@keyframes fselIn { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+.fsel-menu button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 38px; padding: 0 12px; border-radius: 10px;
+  color: rgba(255,255,255,.88); font: 500 14px var(--font); text-align: left; white-space: nowrap; transition: background .15s; }
+.fsel-menu button:hover { background: rgba(255,255,255,.1); color: #fff; }
+.fsel-menu button.on { color: #fff; background: color-mix(in srgb, var(--ui, #f5b16b) 22%, transparent); }
+.fsel-menu button svg { width: 15px; height: 15px; fill: none; stroke: var(--ui, #f5b16b); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .fsel { min-height: 46px; font-size: 16px; } .fsel-menu button { min-height: 46px; font-size: 16px; } }
+#settingsPanel .field:has(> select) { grid-template-columns: 1fr minmax(150px, 55%) !important; }
+#settingsPanel .field:has(> select) > .fsel { grid-column: 2; }
+
+/* ===================== text boxes in panels: same glass as everything else ===================== */
+.panel input[type="text"], .panel input[type="url"], .panel input[type="search"], .panel input:not([type]), .panel textarea {
+  background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.1) !important; color: #fff !important; border-radius: 12px !important;
+  height: 40px; padding: 0 14px !important; font: 500 14px var(--font); outline: none; transition: border-color .2s, box-shadow .2s, background .2s; }
+.panel input::placeholder, .panel textarea::placeholder { color: rgba(255,255,255,.42) !important; }
+.panel input:focus, .panel textarea:focus { border-color: color-mix(in srgb, var(--ui, #f5b16b) 60%, transparent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui, #f5b16b) 16%, transparent); background: rgba(255,255,255,.1) !important; }
+
+/* ===================== friends, tidied ===================== */
+#friendsBox { display: flex; flex-direction: column; gap: 12px; }
+.fr-code { padding: 14px 14px 14px 16px !important; gap: 8px !important; }
+.fr-code b { font-size: 22px !important; letter-spacing: .16em !important; }
+.fr-code .btn { height: 36px; padding: 0 14px; border-radius: 999px; }
+.fr-add input { height: 42px !important; text-transform: uppercase; letter-spacing: .14em !important; font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; }
+.fr-add input::placeholder { letter-spacing: .04em; text-transform: none; font-family: var(--font); }
+.fr-add .btn { height: 42px; padding: 0 18px; border-radius: 12px; }
+.fr-h { margin: 6px 0 -4px !important; }
+#friendsBox .set-hint { margin: 0 !important; }
+.dm-head { gap: 10px !important; }
+.dm-head .icon-btn { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.08); display: grid; place-items: center; }
+.dm-acts .btn { height: 38px; border-radius: 12px; font-size: 13.5px; }
+.dm-list { background: rgba(0,0,0,.14) !important; border: 1px solid rgba(255,255,255,.06); }
+.dm-form input { height: 44px !important; border-radius: 999px !important; padding: 0 18px !important; }
+.dm-form .btn { height: 44px; border-radius: 999px; padding: 0 20px; }
+
+/* ===================== settings tabs: a glass pill like the rest ===================== */
+#settingsPanel .set-tabs { border-radius: 999px !important; padding: 4px !important; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.1);
+  backdrop-filter: blur(var(--gblur, 22px)) saturate(1.5) !important; -webkit-backdrop-filter: blur(var(--gblur, 22px)) saturate(1.5) !important;
+  box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 10px 26px -14px rgba(0,0,0,.6) !important; }
+#settingsPanel .set-tabs .seg-thumb { border-radius: 999px !important; background: var(--ui, #f5b16b) !important; box-shadow: 0 4px 12px -4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.35) !important; }
+#settingsPanel .set-tabs button { border-radius: 999px !important; height: 34px; }
+#settingsPanel .set-tabs button.active { color: #15131b !important; }
+/* needle light: a soft red glow where the needle touches the record, flickering gently */
+.cma-tip { fill: #ff4a3d !important; opacity: .9; filter: blur(1.6px) drop-shadow(0 0 3px rgba(255, 60, 50, .95)) drop-shadow(0 0 7px rgba(255, 40, 40, .6)) !important;
+  animation: needleGlow 1.9s ease-in-out infinite !important; scale: calc(.9 + var(--kick, 0) * .35); }
+@keyframes needleGlow {
+  0%, 100% { opacity: .95; } 18% { opacity: .55; } 22% { opacity: .9; } 47% { opacity: .35; } 55% { opacity: .85; } 72% { opacity: .5; } 76% { opacity: .95; } }
+/* the record's edge lit faintly red under the needle */
+body:has(#player.is-playing) .calm-music[data-kind="record"] .cm-rec::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none; z-index: 2;
+  background: radial-gradient(circle at 92% 62%, rgba(255, 60, 50, .35), transparent 32%); mix-blend-mode: screen; animation: needleGlow 1.9s ease-in-out infinite; }
+@media (pointer: coarse) { .views .seg-thumb { top: 6px !important; bottom: 6px !important; } }
+
+/* page switcher (timer ↔ stopwatch): a small glass pill fully on screen, dots close together; drag or tap it */
+body .fp-nav { bottom: max(10px, env(safe-area-inset-bottom)) !important; display: flex; align-items: center; gap: 5px !important; padding: 6px 9px !important; border-radius: 999px;
+  background: rgba(20, 20, 26, .32); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); cursor: grab; touch-action: none; }
+body .fp-nav:active { cursor: grabbing; }
+body .fp-nav .fp-dot { width: 7px !important; height: 7px !important; padding: 0 !important; background-clip: border-box !important; flex-shrink: 0; }
+body .fp-nav .fp-dot.active { width: 20px !important; }
+@media (pointer: coarse) {
+  body .fp-nav { padding: 10px 14px !important; gap: 7px !important; }
+  body .fp-nav .fp-dot { width: 9px !important; height: 9px !important; }
+  body .fp-nav .fp-dot.active { width: 24px !important; }
+}
+/* the "Session 2 of 3" line only shows where the dots are, never over the progress bar */
+.fp-timer:not(:has(#sessionDots)) .session-info { display: none; }
+@media (min-width: 721px) { body[data-view="focus"] .player { bottom: 46px !important; } }
+body.fp-tight2[data-view="focus"] .fp-timer .session-dots, body.fp-tight2[data-view="focus"] .fp-timer .session-info { display: none !important; }

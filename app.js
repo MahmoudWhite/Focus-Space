@@ -664,7 +664,15 @@
     document.body.classList.toggle("sw-page", fpPage === 1);
     $$(".fp-dot").forEach((d) => d.classList.toggle("active", +d.dataset.p === fpPage));
   }
+  // drag the little page switcher left / right to change page
+  (() => {
+    const nav = $(".fp-nav"); let x0 = null;
+    nav.addEventListener("pointerdown", (e) => { x0 = e.clientX; nav.setPointerCapture?.(e.pointerId); });
+    nav.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; if (Math.abs(dx) > 18) { setFocusPage(fpPage + (dx < 0 ? 1 : -1)); x0 = null; nav.dataset.dragged = "1"; setTimeout(() => delete nav.dataset.dragged, 50); } });
+    ["pointerup", "pointercancel"].forEach((t) => nav.addEventListener(t, () => { x0 = null; }));
+  })();
   $(".fp-nav").addEventListener("click", (e) => {
+    if ($(".fp-nav").dataset.dragged) return;
     const d = e.target.closest("[data-p]"); if (d) setFocusPage(+d.dataset.p);
   });
   let wheelX = 0, wheelT = 0;
@@ -3868,8 +3876,11 @@
       const want = Math.max(64, Math.min((innerHeight - r.height) / 2, floor - r.height));
       // not enough room even at the top: tuck away the small extras (tag, dots) so nothing ever overlaps
       const tight = document.body.classList.contains("fp-tight"), room = floor - 64;
+      const tight2 = document.body.classList.contains("fp-tight2");
       if (!tight && room < r.height) document.body.classList.add("fp-tight");
-      else if (tight && room > r.height + 80) document.body.classList.remove("fp-tight");
+      else if (tight && !tight2 && room < r.height) document.body.classList.add("fp-tight2");   // only on really short screens
+      else if (tight2 && room > r.height + 50) document.body.classList.remove("fp-tight2");
+      else if (tight && !tight2 && room > r.height + 80) document.body.classList.remove("fp-tight");
       const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || parseFloat(getComputedStyle(v).marginTop) || 0;
       const next = Math.round(cur + (want - r.top));
       if (Math.abs(next - cur) > 2) v.style.setProperty("--fp-top", next + "px");
@@ -3877,6 +3888,52 @@
     addEventListener("resize", fit); setInterval(fit, 500); setTimeout(fit, 300);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
+  // dropdowns: our own glass menu instead of the browser's plain list. The real <select> stays (hidden) so everything else keeps working.
+  (function fancySelects() {
+    let open = null;
+    const close = () => { if (!open) return; open.menu.remove(); open.btn.classList.remove("open"); open.btn.setAttribute("aria-expanded", "false"); open = null; };
+    const label = (sel) => sel.selectedOptions[0]?.textContent || "";
+    function enhance(sel) {
+      if (sel.dataset.fancy || sel.multiple) return;
+      sel.dataset.fancy = "1";
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "fsel"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+      btn.innerHTML = `<span class="fsel-v"></span><svg class="fsel-ch" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg>`;
+      const sync = () => { const v = label(sel); if (btn.firstChild.textContent !== v) btn.firstChild.textContent = v; btn.disabled = sel.disabled; };
+      sync(); sel.after(btn); sel.classList.add("fsel-native"); sel.tabIndex = -1;
+      sel.addEventListener("change", sync); sel._fselSync = sync;
+      btn.addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (open?.btn === btn) { close(); return; }
+        close();
+        const menu = document.createElement("div");
+        menu.className = "fsel-menu glass"; menu.setAttribute("role", "listbox");
+        menu.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" class="${o.selected ? "on" : ""}" ${o.disabled ? "disabled" : ""}><span>${escapeHtml(o.textContent)}</span>${o.selected ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>' : ""}</button>`).join("");
+        document.body.appendChild(menu);
+        const r = btn.getBoundingClientRect(), mh = Math.min(menu.scrollHeight, 320), below = innerHeight - r.bottom - 12;
+        menu.style.minWidth = r.width + "px"; menu.style.left = Math.min(r.left, innerWidth - Math.max(r.width, menu.offsetWidth) - 8) + "px";
+        if (below >= mh || below > r.top) { menu.style.top = r.bottom + 6 + "px"; menu.style.maxHeight = Math.max(160, below) + "px"; menu.dataset.dir = "down"; }
+        else { menu.style.bottom = innerHeight - r.top + 6 + "px"; menu.style.maxHeight = r.top - 12 + "px"; menu.dataset.dir = "up"; }
+        menu.addEventListener("click", (ev) => {
+          const o = ev.target.closest("button[data-i]"); if (!o) return;
+          sel.selectedIndex = +o.dataset.i; sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true }));
+          sync(); close(); btn.focus();
+        });
+        btn.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+        open = { btn, menu };
+        menu.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+      });
+    }
+    const scan = () => $$(".panel select:not([data-fancy]), .slide-bar select:not([data-fancy])").forEach(enhance);
+    let scanQueued = false; const queueScan = () => { if (scanQueued) return; scanQueued = true; requestAnimationFrame(() => { scanQueued = false; scan(); }); };
+    document.addEventListener("click", (e) => { if (open && !open.menu.contains(e.target)) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    addEventListener("resize", close);
+    document.addEventListener("scroll", (e) => { if (open && !open.menu.contains(e.target)) close(); }, true);
+    $$(".panel").forEach((p) => new MutationObserver(queueScan).observe(p, { childList: true, subtree: true }));
+    setInterval(() => $$("select[data-fancy]").forEach((s) => s._fselSync?.()), 700);
+    scan();
+  })();
   // sliders: colour the part left of the knob
   function paintRanges() { $$('input[type="range"]').forEach((r) => { const mn = +r.min || 0, mx = r.max === "" ? 100 : +r.max; r.style.setProperty("--p", (((+r.value - mn) / ((mx - mn) || 1)) * 100).toFixed(1) + "%"); }); }
   document.addEventListener("input", (e) => { if (e.target.type === "range") paintRanges(); });
