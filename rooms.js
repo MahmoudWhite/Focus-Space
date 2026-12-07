@@ -1075,7 +1075,7 @@ function renderPeople() {
   const left = (m) => { const s = m.endAt ? Math.round((m.endAt - Date.now()) / 60000) : 0; return m.status === "focus" || m.status === "break" ? (s > 0 ? `${s}m left` : "") : ""; };
   const today = dayKey();
   pane.innerHTML = togetherHTML() + `<div class="people">${list.map((m) => `
-    <div class="person ${isOnline(m) ? "" : "away"} ${m.uid !== user.uid ? "tappable" : ""}" data-puid="${m.uid}" data-pname="${esc(m.name)}" data-pphoto="${esc(m.photo || "")}" ${m.uid !== user.uid ? `title="Chat privately with ${esc(firstName(m.name))}"` : ""}>
+    <div class="person ${isOnline(m) ? "" : "away"} ${m.uid !== user.uid ? "tappable" : ""}" data-puid="${m.uid}" data-pname="${esc(m.name)}" data-pphoto="${esc(m.photo || "")}" ${m.uid !== user.uid ? `aria-label="Chat privately with ${esc(firstName(m.name))}"` : ""}>
       ${avatar(m.photo, m.name)}<span class="dot-online"></span>
       <div class="p-main"><b>${esc(m.name)}${m.uid === user.uid ? " (you)" : ""}${m.uid === room.data.ownerUid ? ` <i class="host">Host</i>` : ""}</b>
         <small>${m.task ? esc(m.task) : isOnline(m) ? "No task set" : "Away"}</small>

@@ -786,11 +786,46 @@
       <b data-act="goal">${g.done}/${g.total}</b>${g.unit ? `<em>${escapeHtml(g.unit)}</em>` : ""}
       ${g.own !== false ? `<button type="button" data-act="gplus" aria-label="One more">+</button>` : ""}</span>`;
   };
-  const goalForm = (g) => `<form class="goal-form" data-act="goalform">
-      <input type="number" name="done" min="0" value="${g ? g.done : 0}" aria-label="Done" /><span class="gf-of">of</span>
-      <input type="number" name="total" min="1" value="${g ? g.total : ""}" placeholder="20" aria-label="Total" required />
-      <input type="text" name="unit" maxlength="20" value="${g ? escapeHtml(g.unit || "") : ""}" placeholder="pages, slides…" list="goalUnits" aria-label="What" />
-      <button class="btn primary small">Save</button>${g ? `<button type="button" class="link-btn" data-act="goalclear">Remove</button>` : ""}</form>`;
+  // amount picker: tap what you're tracking, then tap − / + (no typing needed)
+  const GOAL_UNITS = ["pages", "slides", "questions", "chapters", "problems", "videos", "cards", "lessons"];
+  const goalForm = (g) => {
+    const unit = g ? (g.unit || "") : "pages", custom = unit && !GOAL_UNITS.includes(unit);
+    const stepper = (name, val, label, min) => `<div class="gf-step"><small>${label}</small><div class="gf-num">
+        <button type="button" data-gf="dec" data-n="${name}" aria-label="Less">−</button>
+        <input type="number" inputmode="numeric" name="${name}" min="${min}" value="${val}" aria-label="${label}" />
+        <button type="button" data-gf="inc" data-n="${name}" aria-label="More">+</button></div></div>`;
+    return `<form class="goal-form v2" data-act="goalform">
+      <div class="gf-units" role="radiogroup" aria-label="What are you counting?">
+        ${GOAL_UNITS.map((u) => `<button type="button" role="radio" data-gf="unit" data-u="${u}" class="${u === unit ? "on" : ""}" aria-checked="${u === unit}">${u[0].toUpperCase() + u.slice(1)}</button>`).join("")}
+        <button type="button" role="radio" data-gf="other" class="${custom ? "on" : ""}" aria-checked="${custom}">Other…</button>
+      </div>
+      <input type="text" name="unit" class="gf-other ${custom ? "" : "hidden"}" maxlength="20" value="${escapeHtml(unit)}" placeholder="e.g. exercises" aria-label="What" />
+      <div class="gf-steps">${stepper("total", g ? g.total : 20, "How many", 1)}${stepper("done", g ? g.done : 0, "Done so far", 0)}</div>
+      <div class="gf-actions"><button class="btn primary small">Save</button>${g ? `<button type="button" class="link-btn" data-act="goalclear">Remove</button>` : `<button type="button" class="link-btn" data-gf="cancel">Cancel</button>`}</div></form>`;
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".goal-form [data-gf]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const f = b.closest(".goal-form"), kind = b.dataset.gf, unitIn = f.querySelector("input[name=unit]");
+    if (kind === "unit" || kind === "other") {
+      f.querySelectorAll(".gf-units button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
+      if (kind === "unit") { unitIn.value = b.dataset.u; unitIn.classList.add("hidden"); }
+      else { if (GOAL_UNITS.includes(unitIn.value)) unitIn.value = ""; unitIn.classList.remove("hidden"); unitIn.focus(); }
+    } else if (kind === "inc" || kind === "dec") {
+      const inp = f.querySelector(`input[name=${b.dataset.n}]`), tot = +f.querySelector("input[name=total]").value || 1;
+      let v = (+inp.value || 0) + (kind === "inc" ? 1 : -1);
+      v = Math.max(+inp.min || 0, v); if (b.dataset.n === "done") v = Math.min(tot, v);
+      inp.value = v;
+      if (b.dataset.n === "total") { const d = f.querySelector("input[name=done]"); if (+d.value > v) d.value = v; }
+    } else if (kind === "cancel") { goalEditing = null; renderTasks(); }
+  }, true);
+  // hold − / + to keep counting
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".goal-form [data-gf=inc], .goal-form [data-gf=dec]"); if (!b) return;
+    let n = 0; const tick = () => { n++; if (n > 2) b.click(); };
+    const iv = setInterval(tick, 110), stop = () => { clearInterval(iv); removeEventListener("pointerup", stop); removeEventListener("pointercancel", stop); };
+    addEventListener("pointerup", stop); addEventListener("pointercancel", stop);
+  });
   function stepGoal(t, st, d) {
     const it = st || t; if (!it.goal) return;
     it.goal.done = Math.max(0, Math.min(it.goal.total, it.goal.done + d));
@@ -824,7 +859,6 @@
                 ${t.link ? `<a class="link-chip" href="${escapeHtml(t.link)}" target="_blank" rel="noopener">${icon("link")}<span>${escapeHtml(hostOf(t.link))}</span></a>` : ""}
                 ${t.subs.length ? `<button class="sub-count" data-act="toggle">${icon("caretright", "caret")}${doneSubs}/${t.subs.length}</button>` : ""}
               </div>` : ""}
-              ${goalEditing === t.id ? goalForm(t.goal) : ""}
               ${linkEditing === t.id ? `<form class="link-form" data-act="linkform"><input type="text" inputmode="url" placeholder="https://…" value="${escapeHtml(t.link)}" /><button class="btn primary small">Save</button>${t.link ? `<button type="button" class="link-btn" data-act="unlink">Remove</button>` : ""}</form>` : ""}
             </div>
             <div class="task-actions">
@@ -835,6 +869,7 @@
               <button data-act="del" title="Delete">${icon("trash")}</button>
             </div>
           </div>
+          ${goalEditing === t.id ? goalForm(t.goal) : ""}
           ${t.open && (t.subs.length || t.adding) ? `<ul class="subtasks">
             ${t.subs.map((st) => `<li class="sub ${st.done ? "done" : ""}" data-sid="${st.id}">
               <input type="checkbox" data-act="subdone" ${st.done ? "checked" : ""} aria-label="Done" />
@@ -3866,9 +3901,10 @@
   // (no auto-shrinking of the focus page: the timer always stays the size you picked)
   // focus page: pin its top so it sits centred while the extra buttons are hidden, and only grows downwards when they show
   (function pinFocus() {
+    let resizing = 0;
     const fit = () => {
-      const v = $(".view-focus"), ft = $(".fp-timer"); if (!v || !ft || document.body.dataset.view !== "focus") return;
-      if (ft.matches(":has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within)")) return; // don't move while open
+      const v = $(".view-focus"), ft = $(".fp-timer"); if (!v || !ft || document.body.dataset.view !== "focus") return false;
+      if (!resizing && ft.matches(":has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within)")) return false; // don't move while open
       const r = ft.getBoundingClientRect();
       // the lowest it may sit: its bottom (plus the +min row that can open, ~56px) must stay clear of the music bar
       const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length ? pl.getBoundingClientRect() : null;
@@ -3902,11 +3938,48 @@
       }
       const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || parseFloat(getComputedStyle(v).marginTop) || 0;
       const next = Math.round(cur + (want - r.top));
-      if (Math.abs(next - cur) > 2) v.style.setProperty("--fp-top", next + "px");
+      if (Math.abs(next - cur) > 2) { v.style.setProperty("--fp-top", next + "px"); return true; }
+      return false;
     };
-    addEventListener("resize", fit); setInterval(fit, 250); setTimeout(fit, 120);
+    // settle everything in the same frame (measure → fix → measure again), so it never lags behind or jumps
+    let queued = 0;
+    const run = () => { queued = 0; const z0 = document.documentElement.style.getPropertyValue("--fit-z"), c0 = document.body.className;
+      for (let i = 0; i < 10; i++) { const moved = fit(); const z = document.documentElement.style.getPropertyValue("--fit-z");
+        if (!moved && z === z0 && document.body.className === c0 && i > 0) break; } };
+    const soon = () => { if (!queued) queued = requestAnimationFrame(run); };
+    let rt = 0;
+    addEventListener("resize", () => { resizing = 1; document.body.classList.add("fp-resizing"); clearTimeout(rt); rt = setTimeout(() => { resizing = 0; document.body.classList.remove("fp-resizing"); soon(); }, 180); run(); });
+    if (window.ResizeObserver) { const ro = new ResizeObserver(soon); const watch = () => ["#player", ".fp-nav", "#taskCard", ".timer-face"].forEach((q) => { const e = $(q); if (e && !e._fpRo) { e._fpRo = 1; ro.observe(e); } }); watch(); setTimeout(watch, 1500); }
+    setInterval(soon, 400); setTimeout(soon, 60);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
+  // glass tooltips instead of the browser's plain grey box (mouse only, never on touch)
+  (function glassTips() {
+    const tip = document.createElement("div"); tip.className = "gtip glass"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
+    let el = null, t = 0;
+    const hide = () => { clearTimeout(t); tip.classList.remove("on"); if (el && el.dataset.gtip != null && !el.title) { el.title = el.dataset.gtip; } el = null; };
+    document.addEventListener("pointerover", (e) => {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      const target = e.target.closest?.("[title]"); if (!target || target === el) return;
+      hide(); const txt = target.getAttribute("title"); if (!txt) return;
+      el = target; el.dataset.gtip = txt; el.removeAttribute("title");   // stops the browser's own tooltip
+      t = setTimeout(() => {
+        if (!el || !el.isConnected) return;
+        tip.textContent = txt; tip.classList.add("on");
+        const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+        let x = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)), y = r.top - th - 8;
+        if (y < 8) y = r.bottom + 8;
+        tip.style.left = x + "px"; tip.style.top = y + "px";
+      }, 420);
+    }, true);
+    document.addEventListener("pointerout", (e) => { if (el && (!e.relatedTarget || !el.contains(e.relatedTarget))) hide(); }, true);
+    addEventListener("pointerdown", hide, true); addEventListener("scroll", hide, true); addEventListener("blur", hide);
+  })();
+  // session dots + their "Session 2 of 4" label share one fixed box: hovering swaps them in place, nothing moves
+  (function sessWrap() {
+    const d = $("#sessionDots"), i = $("#sessionInfo"); if (!d || !i || d.parentElement.classList.contains("sess-wrap")) return;
+    const w = document.createElement("div"); w.className = "sess-wrap"; d.before(w); w.append(d, i); d.removeAttribute("title");
+  })();
   // dropdowns: our own glass menu instead of the browser's plain list. The real <select> stays (hidden) so everything else keeps working.
   (function fancySelects() {
     let open = null;

@@ -3545,13 +3545,59 @@ body[data-tstyle="gauge"] .tv-gauge { max-width: var(--ring-max, 2000px) !import
   box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 8px 20px -12px rgba(0,0,0,.5); }
 #dmsBox .fr-row .av { width: 44px; height: 44px; }
 
-/* timer progress bar: the same soft glass bar on every device (laptop look) */
-body[data-tstyle="default"] .timer-face .progress, body[data-tstyle="flip"].calm-keep-progress .timer-face .progress {
-  height: 7px !important; background: rgba(255,255,255,.18) !important; border: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,.25), 0 0 0 1px rgba(255,255,255,.06) !important;
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
 body.fp-tight[data-tstyle="bar"] .timer-face .progress { margin-top: 10px !important; height: 12px !important; }
 #settingsPanel .set-tabs { gap: 0 !important; }
 #settingsPanel .set-tabs button { padding: 0 6px !important; text-overflow: clip !important; letter-spacing: -.005em; }
 @media (max-width: 420px) { #settingsPanel .set-tabs button { padding: 0 3px !important; font-size: 11.5px !important; } }
 /* very short phones: the +min row steps aside before the timer gets any smaller */
 @media (hover: none) { body.fp-tight2[data-view="focus"] .fp-timer .quick-add { display: none !important; } }
+
+/* ===== v58: session dots / label swap in place (no jumping, always right where the dots are) ===== */
+.fp-timer .sess-wrap { position: relative; display: flex; justify-content: center; align-items: center; margin: 14px 0 14px; min-height: 22px; }
+.fp-timer .sess-wrap .session-dots { margin: 0 !important; transition: opacity .25s var(--ease) !important; }
+.fp-timer .sess-wrap .session-info { position: absolute !important; left: 50%; top: 50%; translate: -50% -50% !important; margin: 0 !important; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity .25s var(--ease) !important; height: auto; line-height: 1.3; }
+.fp-timer .sess-wrap:hover .session-dots, .fp-timer:has(.prog-hit:hover) .sess-wrap .session-dots { opacity: 0 !important; }
+.fp-timer .sess-wrap:hover .session-info, .fp-timer:has(.prog-hit:hover) .sess-wrap .session-info { opacity: 1 !important; }
+body.fp-tight2[data-view="focus"] .fp-timer .sess-wrap { margin: 6px 0 6px; }
+body[data-ttype="countup"] .fp-timer .sess-wrap .session-info, body[data-ttype="countdown"] .fp-timer .sess-wrap .session-info { position: static !important; translate: none !important; opacity: 1; }
+.gtip { position: fixed; z-index: 99999; left: 0; top: 0; pointer-events: none; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(30,28,36,.55) !important; border: 1px solid rgba(255,255,255,.14); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 8px 22px -10px rgba(0,0,0,.6); opacity: 0; scale: .96; transition: opacity .16s ease, scale .16s ease; }
+.gtip.on { opacity: 1; scale: 1; }
+/* timer progress bar: the same soft glass bar on every device (laptop look) */
+body[data-tstyle="default"] .timer-face .progress {
+  height: 7px !important; background: rgba(255,255,255,.18) !important; border: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,.25), 0 0 0 1px rgba(255,255,255,.06) !important; }
+/* no tab bar in any panel may ever be squashed flat */
+.panel .seg, .panel .tabs, #musicTabs { flex-shrink: 0 !important; }
+#musicTabs { min-height: 44px; }
+
+/* ===== v58: friendlier amount picker (tap, don't type) ===== */
+.goal-form.v2 { display: flex !important; flex-direction: column; align-items: stretch; gap: 10px; max-width: 360px; margin-top: 8px; padding: 12px; border-radius: 18px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.2); }
+.goal-form.v2 .gf-units { display: flex; flex-wrap: wrap; gap: 6px; }
+.goal-form.v2 .gf-units button { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.75);
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); cursor: pointer; transition: background .2s, color .2s, transform .15s; }
+.goal-form.v2 .gf-units button:hover { background: rgba(255,255,255,.13); color: #fff; }
+.goal-form.v2 .gf-units button:active { transform: scale(.95); }
+.goal-form.v2 .gf-units button.on { background: var(--ui); border-color: transparent; color: #15131b; box-shadow: 0 4px 12px -5px var(--ui-glow); }
+.goal-form.v2 .gf-other { width: 100% !important; height: 36px; border-radius: 999px !important; padding: 0 14px !important; }
+.goal-form.v2 .gf-other.hidden { display: none; }
+.goal-form.v2 .gf-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.goal-form.v2 .gf-step small { display: block; font-size: 11.5px; color: var(--muted); margin: 0 0 5px 4px; font-weight: 600; }
+.goal-form.v2 .gf-num { display: flex; align-items: center; height: 38px; border-radius: 999px; background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.1); padding: 3px; }
+.goal-form.v2 .gf-num button { flex: 0 0 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; transition: background .2s, transform .12s; touch-action: manipulation; user-select: none; }
+.goal-form.v2 .gf-num button:hover { background: rgba(255,255,255,.2); }
+.goal-form.v2 .gf-num button:active { transform: scale(.9); }
+.goal-form.v2 .gf-num input { flex: 1; min-width: 0; width: auto !important; height: 32px; border: 0 !important; background: none !important; box-shadow: none !important; text-align: center; font-size: 15px !important; font-weight: 700; padding: 0 !important; color: #fff; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.goal-form.v2 .gf-num input::-webkit-inner-spin-button, .goal-form.v2 .gf-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.goal-form.v2 .gf-actions { display: flex; align-items: center; gap: 12px; }
+.goal-form.v2 .gf-actions .btn { grid-row: auto; padding: 0 20px; height: 34px; border-radius: 999px; }
+@media (pointer: coarse) { .goal-form.v2 .gf-units button { height: 36px; padding: 0 14px; } .goal-form.v2 .gf-num { height: 46px; } .goal-form.v2 .gf-num button { flex-basis: 40px; height: 40px; } .goal-form.v2 .gf-num input { height: 40px; } }
+.task > .goal-form.v2 { margin: 2px 12px 12px; max-width: none; }
+.sub > .goal-form.v2 { flex-basis: 100%; margin: 6px 0 4px; max-width: none; }
+.task > .goal-form.v2, .sub > .goal-form.v2 { box-sizing: border-box; width: auto !important; max-width: calc(100% - 24px) !important; min-width: 0; }
+.goal-form.v2 .gf-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* while the window is being resized nothing animates, so every part moves together in sync */
+body.fp-resizing .view-focus, body.fp-resizing .view-focus *, body.fp-resizing #player, body.fp-resizing .fp-nav { transition: none !important; }
