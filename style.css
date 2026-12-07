@@ -3284,7 +3284,7 @@ body:has(#player.is-playing) .cm-arm { transform: rotate(calc(var(--arm-a0, -2de
 #recStyles { padding-top: 16px !important; padding-bottom: 34px !important; overflow-y: visible; }
 #recStyles button.active { transform: translateY(-2px) scale(1.04); }
 /* very short screens only: hide the tag pill and session dots so the task box never meets the music bar */
-body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
+
 body.fp-tight[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 4px !important; }
 
 /* ===================== Sign-ins ===================== */
@@ -3617,8 +3617,7 @@ body:has(#player.is-playing:not(.hidden)) .cbtn[data-panel="musicPanel"].playing
 @media (prefers-reduced-motion: reduce) { .cbtn[data-panel="musicPanel"] .m-eq i { animation-duration: 2.4s !important; } }
 
 /* not enough room: tag + Focus/Short/Long step aside together (they come back as soon as it fits) */
-body.fp-tight[data-view="focus"] .fp-timer .seg.modes { display: none !important; }
-body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
+
 body.fp-tight2[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 8px !important; }
 body.fp-tight2[data-view="focus"] .fp-timer .tag-pill { margin-bottom: 8px !important; }
 
@@ -3669,3 +3668,21 @@ body.fp-tagrow[data-view="focus"]:not(.fp-tight) .fp-timer .focus-head { positio
 .ev.past { opacity: .5; }
 /* focus mode: the background holds still, so the glass doesn't have to re-blur it every frame (big smoothness win) */
 body[data-view="focus"] .bg.kenburns, body.calm-idle .bg.kenburns { animation-play-state: paused !important; }
+
+
+/* ===== v61: every change in focus mode glides (same feel as calm focus), nothing snaps ===== */
+body.fp-ready[data-view="focus"] .view-focus { transition: margin-top .6s cubic-bezier(.22, 1, .36, 1) !important; }
+body.fp-ready .timer-face { transition: zoom .6s cubic-bezier(.22, 1, .36, 1); }
+.fp-timer .focus-head, .fp-timer .type-pill, .fp-timer .seg.modes {
+  max-height: 80px; transition: max-height .6s cubic-bezier(.22, 1, .36, 1), margin .6s cubic-bezier(.22, 1, .36, 1), padding .6s cubic-bezier(.22, 1, .36, 1),
+    opacity .45s ease, filter .5s ease, transform .6s cubic-bezier(.22, 1, .36, 1), border-width .6s; }
+body.fp-tight[data-view="focus"] .fp-timer .focus-head, body.fp-tight[data-view="focus"] .fp-timer .type-pill, body.fp-tight[data-view="focus"] .fp-timer .seg.modes {
+  max-height: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 0 !important;
+  opacity: 0 !important; filter: blur(6px); transform: scale(.92) translateY(-8px); pointer-events: none !important; overflow: clip !important; }
+.fp-timer .sess-wrap, .fp-timer .session-dots { transition: margin .6s cubic-bezier(.22, 1, .36, 1), opacity .25s ease !important; }
+/* while dragging the window edge: no gliding, everything follows instantly and together */
+body.fp-resizing .fp-timer *, body.fp-resizing .view-focus, body.fp-resizing .timer-face { transition: none !important; }
+/* while the page works out its next layout (one invisible frame) nothing animates */
+body.fp-measure .view-focus, body.fp-measure .view-focus *, body.fp-measure .timer-face { transition: none !important; }
+body.fp-resizing #taskCard, body.fp-measure #taskCard, body.fp-resizing #timerFace, body.fp-measure #timerFace, body.fp-resizing .fp-timer .sess-wrap, body.fp-measure .fp-timer .sess-wrap, body.fp-resizing .fp-timer .quick-add, body.fp-measure .fp-timer .quick-add { transition: none !important; }
+body.fp-ready.fp-resizing[data-view="focus"] .view-focus, body.fp-ready.fp-measure[data-view="focus"] .view-focus, body.fp-ready.fp-resizing .timer-face, body.fp-ready.fp-measure .timer-face { transition: none !important; }
