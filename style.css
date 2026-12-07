@@ -3666,7 +3666,9 @@ body.fp-measure .view-focus, body.fp-measure .view-focus *, body.fp-measure .tim
 body.fp-resizing #taskCard, body.fp-measure #taskCard, body.fp-resizing #timerFace, body.fp-measure #timerFace, body.fp-resizing .fp-timer .sess-wrap, body.fp-measure .fp-timer .sess-wrap, body.fp-resizing .fp-timer .quick-add, body.fp-measure .fp-timer .quick-add { transition: none !important; }
 body.fp-ready.fp-resizing[data-view="focus"] .view-focus, body.fp-ready.fp-measure[data-view="focus"] .view-focus, body.fp-ready.fp-resizing .timer-face, body.fp-ready.fp-measure .timer-face { transition: none !important; }
 
-body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
 
 /* tag + Focus/Short/Long grow with the clock size, so they never look tiny next to big digits */
 body[data-view="focus"] .fp-timer .tag-pill, body[data-view="focus"] .fp-timer .seg.modes, body[data-view="focus"] .fp-timer .type-pill { zoom: clamp(1, calc(.55 + var(--csize, 1) * .45), 1.3); }
+
+/* the tag always stays at the top */
+body.fp-tight[data-view="focus"] .fp-timer .focus-head, body.fp-tight[data-view="focus"] .fp-timer .tag-pill { display: inline-flex !important; opacity: 1 !important; max-height: none !important; }
