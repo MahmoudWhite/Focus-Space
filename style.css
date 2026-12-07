@@ -3637,3 +3637,35 @@ body.fp-qa-swap .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .t
 /* not quite enough room: the tag moves up beside Focus / Short / Long (same row) instead of disappearing */
 body.fp-tagrow[data-view="focus"] .fp-timer { position: relative; }
 body.fp-tagrow[data-view="focus"]:not(.fp-tight) .fp-timer .focus-head { position: absolute !important; width: max-content; height: auto !important; min-height: 0 !important; top: var(--mt, 24px); right: calc(50% + var(--mw, 300px) / 2 + 12px); translate: 0 -50% !important; margin: 0 !important; z-index: 3; }
+
+/* ===== v60: Google Calendar card + events in Google's own colours ===== */
+.sync-card .g-head { justify-content: flex-start; gap: 12px; }
+.g-ic { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(76,139,245,.18); border: 1px solid rgba(76,139,245,.3); }
+.g-ic svg { width: 22px; height: 22px; fill: none; stroke: #8fb6ff; stroke-width: 1.8; stroke-linecap: round; }
+.g-tt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.g-tt b { font-size: 15px; }
+.g-tt .pill-status { white-space: nowrap; }
+.g-cals { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(0,0,0,.14); }
+.g-cal { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 999px; background: none; color: #fff; font-size: 13px; text-align: left; cursor: pointer; transition: background .2s; }
+.g-cal:hover { background: rgba(255,255,255,.07); }
+.g-cal span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-dot { width: 12px; height: 12px; flex: 0 0 12px; border-radius: 50%; background: var(--cc); box-shadow: 0 0 8px -1px var(--cc); }
+.g-sw { width: 34px; height: 20px; flex: 0 0 34px; border-radius: 999px; background: var(--cc); position: relative; transition: background .25s; opacity: .9; }
+.g-sw::after { content: ""; position: absolute; top: 2px; left: 16px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: left .25s var(--spring, ease); }
+.g-cal.off { color: rgba(255,255,255,.5); } .g-cal.off .g-dot { opacity: .4; box-shadow: none; }
+.g-cal.off .g-sw { background: rgba(255,255,255,.16); } .g-cal.off .g-sw::after { left: 2px; }
+.g-adv summary { cursor: pointer; font-size: 12.5px; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+.g-adv summary::-webkit-details-marker { display: none; }
+.g-adv summary::before { content: "›"; transition: transform .2s; display: inline-block; } .g-adv[open] summary::before { transform: rotate(90deg); }
+.g-adv .field { margin-top: 8px; } .g-adv input { font-size: 12.5px !important; }
+.g-actions { gap: 8px; flex-wrap: wrap; }
+.g-actions .btn { border-radius: 999px; height: 34px; padding: 0 16px; }
+.g-actions .g-btn { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.12); }
+.g-actions .g-btn.ghost { background: none; color: rgba(255,255,255,.7); }
+/* events: colour bar + calendar dot in the event's real Google colour */
+.ev::before { background: var(--ec) !important; }
+.ev .ev-cal { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ec); margin-right: 6px; vertical-align: 1px; }
+.ev { background: color-mix(in srgb, var(--ec) 10%, rgba(255,255,255,.05)); }
+.ev.past { opacity: .5; }
+/* focus mode: the background holds still, so the glass doesn't have to re-blur it every frame (big smoothness win) */
+body[data-view="focus"] .bg.kenburns, body.calm-idle .bg.kenburns { animation-play-state: paused !important; }

@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261208-59" rel="stylesheet"/>
+<link href="style.css?v=20261208-60" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -215,10 +215,11 @@
 </div>
 <div class="tab-pane hidden" data-pane="sync">
 <div class="sync-card">
-<div class="sync-head"><b>Google Calendar</b><span class="pill-status" id="gStatus">Not connected</span></div>
-<p class="muted small" id="gHelp">Shows your upcoming Google Calendar events here (read-only). It needs a free Google “Client ID” once. See <b>GOOGLE-SETUP.md</b> in your project for the 5-minute setup (the same ID also works for YouTube).</p>
-<label class="field">Google Client ID <input id="gClientId" placeholder="xxxxxxxx.apps.googleusercontent.com" type="text"/></label>
-<div class="row"><button class="btn primary small" id="gConnect" type="button">Connect Google Calendar</button><button class="link-btn hidden" id="gRefresh" type="button">Refresh</button><button class="link-btn hidden" id="gDisconnect" type="button">Disconnect</button></div>
+<div class="sync-head g-head"><span class="g-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="g-tt"><b>Google Calendar</b><small class="pill-status" id="gStatus">Not connected</small></span></div>
+<p class="muted small" id="gHelp">See your Google Calendar events here, in their own colours (read-only).</p>
+<div class="g-cals hidden" id="gCals"></div>
+<details class="g-adv" id="gAdv"><summary>Google Client ID</summary><label class="field"><input id="gClientId" placeholder="xxxxxxxx.apps.googleusercontent.com" type="text" aria-label="Google Client ID"/></label><p class="muted small">One-time setup: see GOOGLE-SETUP.md. The same ID also works for YouTube.</p></details>
+<div class="row g-actions"><button class="btn primary small" id="gConnect" type="button">Connect Google Calendar</button><button class="btn small g-btn hidden" id="gRefresh" type="button">Sync now</button><button class="btn small g-btn ghost hidden" id="gDisconnect" type="button">Disconnect</button></div>
 </div>
 <div class="sync-card">
 <div class="sync-head"><b>Apple Calendar · Outlook · any calendar</b></div>
@@ -468,11 +469,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261208-59"></script>
-<script src="firebase-config.js?v=20261208-59"></script>
-<script src="scenes.js?v=20261208-59"></script>
-<script src="app.js?v=20261208-59"></script>
-<script src="rooms.js?v=20261208-59" type="module"></script>
+<script src="icons.js?v=20261208-60"></script>
+<script src="firebase-config.js?v=20261208-60"></script>
+<script src="scenes.js?v=20261208-60"></script>
+<script src="app.js?v=20261208-60"></script>
+<script src="rooms.js?v=20261208-60" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>

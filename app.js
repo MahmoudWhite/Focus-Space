@@ -3930,15 +3930,14 @@
       const setZ = (z) => { fz = Math.max(.3, Math.min(1, z)); if (fz >= 1) root.removeProperty("--fit-z"); else root.setProperty("--fit-z", fz.toFixed(2)); };
       root.removeProperty("--ring-max");
       let changed = false;
-      const t15 = B.classList.contains("fp-tagrow");
+      const t15 = false; B.classList.remove("fp-tagrow");
       const tg = ft.querySelector(".tag-pill"), md = ft.querySelector(".seg.modes");
       const tagRowFits = () => tg && md && md.getClientRects().length && innerWidth > md.offsetWidth + 2 * (tg.offsetWidth + 14) + 32;
       const placeTagRow = () => { if (md) { ft.style.setProperty("--mt", Math.round(md.offsetTop + md.offsetHeight / 2) + "px"); ft.style.setProperty("--mw", md.offsetWidth + "px"); } };
       if (t15) placeTagRow();
       if (excess > 0) {
         if (!t1) { B.classList.add("fp-tight2"); changed = true; }
-        else if (!t15 && !t2 && tagRowFits()) { fpGain15 = tg.offsetHeight + 10; B.classList.add("fp-tagrow"); placeTagRow(); changed = true; }
-        else if (!t2) {
+                else if (!t2) {
           const top = t15 ? md.getBoundingClientRect().top : tg && tg.getClientRects().length ? tg.getBoundingClientRect().top : md ? md.getBoundingClientRect().top : r.top;
           const bot = md && md.getClientRects().length ? md.getBoundingClientRect().bottom : top;
           fpGain = Math.max(30, bot - top + 10);
@@ -3961,11 +3960,20 @@
     const run = () => { queued = 0; const z0 = document.documentElement.style.getPropertyValue("--fit-z"), c0 = document.body.className;
       for (let i = 0; i < 24; i++) { const moved = fit(); const z = document.documentElement.style.getPropertyValue("--fit-z");
         if (!moved && i > 0) break; } };
-    const soon = () => { if (!queued) queued = requestAnimationFrame(run); };
+    // the layout stays perfectly still while you move the mouse or while calm mode is showing;
+    // it only re-fits when you resize the window, or once everything is still again
+    let lastMove = 0, later = 0;
+    addEventListener("pointermove", () => { lastMove = performance.now(); }, { passive: true });
+    const soon = () => {
+      if (queued) return;
+      const still = performance.now() - lastMove > 700 && !document.body.classList.contains("calm-idle");
+      if (!still && !resizing) { clearTimeout(later); later = setTimeout(soon, 750); return; }
+      queued = requestAnimationFrame(run);
+    };
     let rt = 0;
     addEventListener("resize", () => { resizing = 1; document.body.classList.add("fp-resizing"); clearTimeout(rt); rt = setTimeout(() => { resizing = 0; document.body.classList.remove("fp-resizing"); soon(); }, 180); run(); });
-    if (window.ResizeObserver) { const ro = new ResizeObserver(soon); const watch = () => ["#player", ".fp-nav", "#taskCard", ".timer-face"].forEach((q) => { const e = $(q); if (e && !e._fpRo) { e._fpRo = 1; ro.observe(e); } }); watch(); setTimeout(watch, 1500); }
-    setInterval(soon, 1000); setTimeout(soon, 60);
+    if (window.ResizeObserver) { const ro = new ResizeObserver(soon); const watch = () => ["#player", ".fp-nav", "#taskCard"].forEach((q) => { const e = $(q); if (e && !e._fpRo) { e._fpRo = 1; ro.observe(e); } }); watch(); setTimeout(watch, 1500); }
+    setInterval(soon, 3000); setTimeout(soon, 60);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // glass tooltips instead of the browser's plain grey box (mouse only, never on touch)
@@ -4038,14 +4046,14 @@
     addEventListener("resize", close);
     document.addEventListener("scroll", (e) => { if (open && !open.menu.contains(e.target)) close(); }, true);
     $$(".panel").forEach((p) => new MutationObserver(queueScan).observe(p, { childList: true, subtree: true }));
-    setInterval(() => $$("select[data-fancy]").forEach((s) => s._fselSync?.()), 700);
+    setInterval(() => { if (document.querySelector(".panel.open")) $$("select[data-fancy]").forEach((s) => s._fselSync?.()); }, 700);
     scan();
   })();
   // sliders: colour the part left of the knob
   function paintRanges() { $$('input[type="range"]').forEach((r) => { const mn = +r.min || 0, mx = r.max === "" ? 100 : +r.max; r.style.setProperty("--p", (((+r.value - mn) / ((mx - mn) || 1)) * 100).toFixed(1) + "%"); }); }
   document.addEventListener("input", (e) => { if (e.target.type === "range") paintRanges(); });
   document.addEventListener("click", () => setTimeout(paintRanges, 60));
-  paintRanges(); setTimeout(paintRanges, 800); setInterval(paintRanges, 1500);
+  paintRanges(); setTimeout(paintRanges, 800); setInterval(() => { if (document.querySelector(".panel.open")) paintRanges(); }, 1500);
   // iPhone/iPad only show "pressed" button styles when the page listens for touches
   document.addEventListener("touchstart", () => {}, { passive: true });
   // iPad/iPhone: stop the whole page from being dragged around; anything that really scrolls (panels, lists, chat) still does
@@ -4548,15 +4556,16 @@
   // ---------- calendar ----------
   let localEvents = store.get("events", []);
   let icsEvents = store.get("icsEvents", []);
-  let gEvents = store.get("gEvents", []);
+  let gEvents = store.get("gEvents", []), gCals = store.get("gCals", []);
+  const gHidden = new Set(store.get("gHidden", []));
   const DAY = 86400000;
   const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
   const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], settings.h24 ? { hour: "2-digit", minute: "2-digit", hour12: false } : { hour: "numeric", minute: "2-digit" });
   const srcInfo = { local: ["Focus Space", "var(--ui)"], google: ["Google", "#4c8bf5"], ics: ["Imported", "#ff9f0a"] };
 
   function allEvents() {
-    const from = Date.now() - DAY / 2;
-    return [...localEvents, ...icsEvents, ...gEvents].filter((e) => (e.end || e.start) >= from).sort((a, b) => a.start - b.start);
+    const from = dayStart(Date.now());
+    return [...localEvents, ...icsEvents, ...gEvents.filter((e) => !gHidden.has(e.calId))].filter((e) => (e.end || e.start) > from).sort((a, b) => a.start - b.start);
   }
   const icsDate = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   function googleAddLink(e) {
@@ -4577,22 +4586,27 @@
 
   function renderCalendar() {
     $("#calToday").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-    const evs = allEvents().filter((e) => e.start < Date.now() + 30 * DAY);
-    const today = dayStart(Date.now());
+    const today = dayStart(Date.now()), now = Date.now();
+    // something that started earlier but is still going (e.g. a 5-day reading period) is listed under Today
+    const evs = allEvents().filter((e) => e.start < now + 30 * DAY && !(!e.allDay && e.end <= now - 3 * 3600000))
+      .map((e) => ({ e, d: Math.max(dayStart(e.start), today) })).sort((a, b) => a.d - b.d || (b.e.allDay - a.e.allDay) || a.e.start - b.e.start);
     let html = "", lastDay = null;
-    evs.forEach((e) => {
-      const d = dayStart(e.start);
+    const dShort = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    evs.forEach(({ e, d }) => {
       if (d !== lastDay) {
         const label = d === today ? "Today" : d === today + DAY ? "Tomorrow" : new Date(d).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
         html += `<h5 class="cal-day">${label}</h5>`; lastDay = d;
       }
-      const now = Date.now(), live = !e.allDay && e.start <= now && e.end > now;
+      const live = !e.allDay && e.start <= now && e.end > now, past = !e.allDay && e.end <= now;
       const [srcName, srcColor] = srcInfo[e.src] || srcInfo.local;
-      html += `<div class="ev ${live ? "live" : ""}" data-id="${e.id}" data-src="${e.src}" style="--ec:${srcColor}">
+      const multi = e.allDay && e.end - e.start > DAY, lastDayMs = e.end - DAY;
+      const sub = live ? "Happening now" : multi ? (dayStart(e.start) < today ? `Until ${dShort(lastDayMs)}` : `${dShort(e.start)} – ${dShort(lastDayMs)}`) : "";
+      html += `<div class="ev ${live ? "live" : ""} ${past ? "past" : ""}" data-id="${e.id}" data-src="${e.src}" style="--ec:${escapeHtml(e.color || srcColor)}">
         <div class="ev-time">${e.allDay ? "All day" : fmtTime(e.start)}${e.allDay ? "" : `<small>${fmtTime(e.end)}</small>`}</div>
-        <div class="ev-main"><b>${escapeHtml(e.title)}</b><small>${live ? "Happening now · " : ""}${srcName}</small></div>
+        <div class="ev-main"><b>${escapeHtml(e.title)}</b><small><i class="ev-cal"></i>${escapeHtml(e.cal || srcName)}${sub ? ` · ${sub}` : ""}</small></div>
         <div class="ev-actions">
           <button data-act="focus" title="Focus on this">${icon("timer")}</button>
+          ${e.src === "google" && e.link ? `<a href="${escapeHtml(e.link)}" target="_blank" rel="noopener" title="Open in Google Calendar">${icon("arrowsquareout")}</a>` : ""}
           ${e.src !== "google" ? `<a href="${googleAddLink(e)}" target="_blank" rel="noopener" title="Add to Google Calendar">${icon("arrowsquareout")}</a>` : ""}
           <button data-act="ics" title="Download for Apple Calendar / Outlook">${icon("download")}</button>
           ${e.src !== "google" ? `<button data-act="del" title="Delete">${icon("trash")}</button>` : ""}
@@ -4726,26 +4740,35 @@
   }
   async function fetchGoogle() {
     // every calendar you have switched on in Google Calendar, not just the main one
-    let cals = [{ id: "primary" }];
+    let cals = [{ id: "primary", summary: "Calendar", backgroundColor: "#4c8bf5" }];
     try {
       const l = await gGet("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&maxResults=100");
       const on = (l.items || []).filter((c) => c.selected !== false && !c.deleted && !c.hidden);
       if (on.length) cals = on;
     } catch (e) { if (!gToken) throw e; }
+    // Google's own event colours (when an event has its own colour instead of its calendar's)
+    let evColors = store.get("gEvColors", null);
+    if (!evColors) { try { evColors = (await gGet("https://www.googleapis.com/calendar/v3/colors")).event || {}; store.set("gEvColors", evColors); } catch { evColors = {}; } }
+    gCals = cals.map((c) => ({ id: c.id, name: c.summaryOverride || c.summary || "Calendar", color: c.backgroundColor || "#4c8bf5", primary: !!c.primary }))
+      .sort((a, b) => (b.primary - a.primary) || a.name.localeCompare(b.name));
+    store.set("gCals", gCals);
     const p = new URLSearchParams(gRange()), seen = new Set(), all = [];
     const res = await Promise.allSettled(cals.map((c) => gGet(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.id)}/events?${p}`).then((j) => ({ c, j }))));
     if (!gToken) throw new Error("Google sign-in expired. Press Sync now");
     if (!res.some((x) => x.status === "fulfilled")) throw res[0].reason;
     res.forEach((x) => {
       if (x.status !== "fulfilled") return;
-      const { c, j } = x.value;
+      const { c, j } = x.value, calName = c.summaryOverride || c.summary || "Calendar";
       (j.items || []).forEach((e) => {
         if (e.status === "cancelled" || !e.start) return;
-        const key = (e.iCalUID || e.id) + (e.start.dateTime || e.start.date); if (seen.has(key)) return; seen.add(key);
         const allDay = !e.start.dateTime;
         const start = allDay ? new Date(e.start.date + "T00:00").getTime() : new Date(e.start.dateTime).getTime();
         const end = allDay ? new Date((e.end?.date || e.start.date) + "T00:00").getTime() : new Date(e.end?.dateTime || e.start.dateTime).getTime();
-        all.push({ id: "g-" + e.id, title: e.summary || "(No title)", start, end, allDay, src: "google", color: c.backgroundColor || "" });
+        const title = e.summary || "(No title)";
+        const key = title.trim().toLowerCase() + "|" + start + "|" + end;   // same event in two calendars → show once
+        if (seen.has(key)) return; seen.add(key);
+        const color = (e.colorId && evColors[e.colorId]?.background) || c.backgroundColor || "#4c8bf5";
+        all.push({ id: "g-" + e.id, title, start, end, allDay, src: "google", color, cal: calName, calId: c.id, link: e.htmlLink || "" });
       });
     });
     gEvents = all.sort((a, b) => a.start - b.start);
@@ -4781,14 +4804,27 @@
     gToken = null; store.set("gTok", null); gEvents = []; store.set("gEvents", []); store.set("gConnected", false);
     renderSync(); renderCalendar();
   });
+  $("#gCals")?.addEventListener("click", (e) => {
+    const b = e.target.closest(".g-cal"); if (!b) return;
+    const id = b.dataset.cal; gHidden.has(id) ? gHidden.delete(id) : gHidden.add(id);
+    store.set("gHidden", [...gHidden]); renderSync(); renderCalendar();
+  });
+  $("#gAdv")?.addEventListener("toggle", (e) => { e.currentTarget._touched = true; });
   function renderSync() {
     const g = store.get("gConnected", false);
-    $("#gStatus").textContent = g ? `Connected · ${gEvents.length} event${gEvents.length === 1 ? "" : "s"} · synced ${ago(store.get("gSynced", Date.now()))}` : "Not connected";
-    if ($("#gRefresh")) $("#gRefresh").textContent = "Sync now";
+    $("#gStatus").textContent = g ? `Connected · synced ${ago(store.get("gSynced", Date.now()))}` : "Not connected";
     $("#gStatus").classList.toggle("on", g);
     $("#gConnect").classList.toggle("hidden", g);
     $("#gRefresh").classList.toggle("hidden", !g);
     $("#gDisconnect").classList.toggle("hidden", !g);
+    $("#gHelp")?.classList.toggle("hidden", g);
+    const adv = $("#gAdv"); if (adv && !adv._touched) adv.open = !g && !$("#gClientId").value;
+    const gc = $("#gCals");
+    if (gc) {
+      gc.classList.toggle("hidden", !g || !gCals.length);
+      gc.innerHTML = gCals.map((c) => `<button type="button" class="g-cal ${gHidden.has(c.id) ? "off" : ""}" data-cal="${escapeHtml(c.id)}" role="switch" aria-checked="${!gHidden.has(c.id)}" style="--cc:${escapeHtml(c.color)}">
+        <i class="g-dot"></i><span>${escapeHtml(c.name)}</span><span class="g-sw" aria-hidden="true"></span></button>`).join("");
+    }
     $("#icsClear").classList.toggle("hidden", !icsEvents.length);
     $("#icsInfo").textContent = icsEvents.length ? `${icsEvents.length} events from ${store.get("icsName", "your file")}` : "";
   }
