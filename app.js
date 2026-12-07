@@ -38,7 +38,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30, countDir: "down",
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, ytShuffle: false, recStyle: "marble", recSpeed: 14, recSize: "medium", recArm: false, recPulse: true, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, ytShuffle: false, recStyle: "marble", recSpeed: 14, recSize: "medium", recArm: false, recPulse: true, barCount: 9, barWidth: "regular", barColor: "cover", barHeight: 26, barMirror: false, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -52,7 +52,7 @@
   };
   // first visit ever: a bright, welcoming look (white glass over a sunny Santorini photo). Saved settings always win.
   const firstVisit = store.get("settings", null) == null;
-  const settings = Object.assign({}, defaults, firstVisit ? { glassTone: "light", theme: "u:1477757133081-f2aa9c66b398", dim: 0.12, fx: "none" } : {}, store.get("settings", {}));
+  const settings = Object.assign({}, defaults, firstVisit ? { glassTone: "liquid", glassBlur: 26, glassTint: 8, theme: "u:1477757133081-f2aa9c66b398", dim: 0.12, fx: "none" } : {}, store.get("settings", {}));
   if (window.GOOGLE_CLIENT_ID) settings.gClientId = window.GOOGLE_CLIENT_ID.trim(); // set by the site owner in firebase-config.js
   settings.modeCfg = Object.assign({}, defaults.modeCfg, settings.modeCfg || {});
   if (!Array.isArray(settings.tagList)) { // migrate old comma-separated tags
@@ -3267,13 +3267,13 @@
     const cats = [...sceneLib.map((c) => c.cat), "Colors", "My backgrounds"];
     const picks = settings.slidePicks || [];
     let html = `<div class="slide-bar ${settings.slideOn ? "on" : ""} ${slidePicking ? "picking" : ""}">
-        <label class="switch-row"><input type="checkbox" id="slideOn" ${settings.slideOn ? "checked" : ""} /><span><b>Slideshow</b><small>${picks.length ? `${picks.length} picked` : "Pick some photos to flip through"}</small></span></label>
-        <label class="slide-every">every <select id="slideEvery">${[[0.5, "30 sec"], [1, "1 min"], [3, "3 min"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]].map(([v, n]) => `<option value="${v}" ${+settings.slideEvery === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <label class="slide-every"><input type="checkbox" id="slideShuffle" ${settings.slideShuffle ? "checked" : ""} /> shuffle</label>
+        <label class="check slide-main"><span class="sl-txt"><b>Slideshow</b><small>${picks.length ? `${picks.length} picked` : "Pick some photos to flip through"}</small></span><input type="checkbox" id="slideOn" ${settings.slideOn ? "checked" : ""} /></label>
+        <label class="slide-every">Change every <select id="slideEvery">${[[0.5, "30 sec"], [1, "1 min"], [3, "3 min"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]].map(([v, n]) => `<option value="${v}" ${+settings.slideEvery === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="check slide-shuf">Shuffle<input type="checkbox" id="slideShuffle" ${settings.slideShuffle ? "checked" : ""} /></label>
         <button class="btn ${slidePicking ? "primary" : "ghost"} small" id="slidePick">${slidePicking ? "Done" : "Pick photos"}</button>
         ${slidePicking ? `<p class="muted small slide-tip">Tap photos in any category to add or remove them.${picks.length ? ` <button class="link-btn" id="slideClear">Clear all</button>` : ""}</p>` : ""}
       </div>`;
-    html += `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
+    html += `<div class="chips cat-row">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
     if (themeCat === "My backgrounds") {
       html += `<div class="theme-grid" id="mineGrid"><p class="muted small">Looking for your backgrounds…</p></div><p class="muted small mine-help"><b>Pictures &amp; GIFs</b> go in the <b>images</b> folder, <b>videos</b> in the <b>videos</b> folder, with any names. Upload them to GitHub and they show up here (give it a minute after uploading). Pictures under 1000 px wide are skipped because they look blurry full-screen.</p>`;
       setTimeout(findMine, 0);
@@ -3309,7 +3309,7 @@
     if (i >= 0) picks.splice(i, 1);
     else picks.push({ key, fx: t.dataset.fx || "none", level: t.dataset.level ? +t.dataset.level : null, name: t.querySelector("small")?.textContent || "" });
     saveSettings(); markPicks();
-    const sm = $(".slide-bar small"); if (sm) sm.textContent = picks.length ? `${picks.length} picked` : "Pick some photos to flip through";
+    const sm = $(".slide-bar .sl-txt small"); if (sm) sm.textContent = picks.length ? `${picks.length} picked` : "Pick some photos to flip through";
   }
   function slideGo(d = 1) {
     const picks = settings.slidePicks || []; if (!picks.length) return;
@@ -3761,7 +3761,7 @@
   addEventListener("resize", () => { if (document.body.classList.contains("calm-idle")) calmPlace(); });
   // sound bars that move like music: a beat on the low bars, livelier highs, flat when paused, smaller when quieter
   (function eqLoop() {
-    const N = 9; let built = false, lv = new Array(N).fill(.15), t0 = performance.now(), nextBeat = 0, beatLen = 60000 / 112;
+    let N = +settings.barCount || 9, built = false, lv = new Array(30).fill(.15), t0 = performance.now(), nextBeat = 0, beatLen = 60000 / 112;
     function frame(now) {
       requestAnimationFrame(frame);
       const b = document.body, cm = $("#calmMusic");
@@ -3779,7 +3779,7 @@
         return;
       }
       const eq = $(".cm-eq", cm);
-      if (!built) { eq.innerHTML = "<i></i>".repeat(N); built = true; }
+      if (!built || eq.children.length !== (+settings.barCount || 9)) { N = +settings.barCount || 9; eq.innerHTML = "<i></i>".repeat(N); built = true; }
       const pl = $("#player"), playing = pl && pl.classList.contains("is-playing");
       const vol = Math.max(.25, (+($("#pbVol")?.value ?? 70)) / 100);
       if (now > nextBeat) { nextBeat = now + beatLen * (Math.random() < .15 ? .5 : 1); frame.kick = 1; }
@@ -3805,8 +3805,9 @@
       // measure without un-scaling (no jumps): the block is scaled from its top edge
       const r = ft.getBoundingClientRect();
       const kids = [...ft.children].filter((c) => c.offsetParent && getComputedStyle(c).position !== "fixed");
-      const bottom = Math.max(...kids.map((c) => c.getBoundingClientRect().bottom), r.top + 1);
-      const natural = r.top + (bottom - r.top) / k;
+      const ty = (c) => { const t = getComputedStyle(c).translate; return t && t !== "none" ? (parseFloat(t.split(" ")[1]) || 0) * k : 0; };
+      const bottom = Math.max(...kids.map((c) => c.getBoundingClientRect().bottom - ty(c)), r.top + 1);
+      const natural = r.top + (bottom - r.top) / k + 44; // + room for the task box sliding down on hover
       const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length && getComputedStyle(pl).opacity !== "0" ? pl.getBoundingClientRect() : null;
       let limit = innerHeight - 16;
       if (pr && pr.top < innerHeight - 4) limit = Math.min(limit, pr.top - 16);
@@ -3820,6 +3821,11 @@
     }
     setInterval(fit, 700); addEventListener("resize", fit);
   })();
+  // sliders: colour the part left of the knob
+  function paintRanges() { $$('input[type="range"]').forEach((r) => { const mn = +r.min || 0, mx = r.max === "" ? 100 : +r.max; r.style.setProperty("--p", (((+r.value - mn) / ((mx - mn) || 1)) * 100).toFixed(1) + "%"); }); }
+  document.addEventListener("input", (e) => { if (e.target.type === "range") paintRanges(); });
+  document.addEventListener("click", () => setTimeout(paintRanges, 60));
+  paintRanges(); setTimeout(paintRanges, 800); setInterval(paintRanges, 1500);
   // iPhone/iPad only show "pressed" button styles when the page listens for touches
   document.addEventListener("touchstart", () => {}, { passive: true });
   // iPad/iPhone: stop the whole page from being dragged around; anything that really scrolls (panels, lists, chat) still does
@@ -3916,7 +3922,7 @@
   })();
   // glass: dark / light, how blurry, how tinted (live while dragging)
   function applyGlass() {
-    const r = document.documentElement.style, light = settings.glassTone === "light";
+    const r = document.documentElement.style, liquid = settings.glassTone === "liquid", light = settings.glassTone === "light" || liquid;
     const blur = +settings.glassBlur, tint = +settings.glassTint / 100;
     r.setProperty("--gb", light ? "255, 255, 255" : "16, 16, 22");
     const t = Math.min(0.92, tint * 1.15);           // 0% = fully clear … 80% = nearly solid
@@ -3926,6 +3932,7 @@
     r.setProperty("--gblur", blur + "px");
     r.setProperty("--gedge", light ? ".38" : ".14");
     document.body.classList.toggle("glass-light", light);
+    document.body.classList.toggle("glass-liquid", liquid);
     const bv = $("#glassBlurVal"), tv = $("#glassTintVal");
     if (bv) bv.textContent = document.body.classList.contains("no-blur") ? "off (Performance)" : blur ? blur + " px" : "none";
     if (tv) tv.textContent = Math.round(tint * 100) + "%";
@@ -3948,6 +3955,42 @@
   bind("#setConfetti", "confetti", "check");
   bind("#setNight", "night");
   bind("#setQuoteEvery", "quoteEvery");
+  // settings tabs: General · Look · Timer · Focus · Speed — one group at a time instead of one long scroll
+  (function settingsTabs() {
+    const panel = $("#settingsPanel"); if (!panel || $(".set-tabs", panel)) return;
+    const map = { "Profile": "general", "Quotes": "general", "Tags": "general", "More": "general",
+      "Colours": "look", "Glass": "look", "Clock & timer": "look", "Timer": "timer", "Calm focus": "focus", "Performance": "speed" };
+    $$(".set-sec", panel).forEach((sec) => { const t = $("h4", sec)?.textContent.trim(); sec.dataset.tab = map[t] || "general"; });
+    const tabs = [["general", "General"], ["look", "Look"], ["timer", "Timer"], ["focus", "Focus"], ["speed", "Speed"]];
+    const bar = document.createElement("div");
+    bar.className = "set-tabs seg tabs";
+    bar.innerHTML = `<span class="seg-thumb"></span>` + tabs.map(([k, n]) => `<button type="button" data-st="${k}">${n}</button>`).join("");
+    $(".panel-head", panel).after(bar);
+    const show = (k) => {
+      panel.dataset.stab = k; store.set("setTab", k);
+      $$("button", bar).forEach((b) => b.classList.toggle("active", b.dataset.st === k));
+      panel.scrollTop = 0; $$(".set-sec", panel).forEach((s) => { s.hidden = s.dataset.tab !== k; });
+      setTimeout(() => { try { placeThumbs(); } catch {} }, 0);
+    };
+    bar.addEventListener("click", (e) => { const b = e.target.closest("button[data-st]"); if (b) show(b.dataset.st); });
+    show(store.get("setTab", "general"));
+  })();
+  // sound bar options (only shown when "moving sound bars" is chosen)
+  function applyBars() {
+    const cm = $("#calmMusic"); if (!cm) return;
+    cm.dataset.bw = settings.barWidth || "regular"; cm.dataset.bc = settings.barColor || "cover"; cm.classList.toggle("bar-mirror", !!settings.barMirror);
+    cm.style.setProperty("--bar-h", (+settings.barHeight || 26) + "px");
+    const hv = $("#barHeightVal"); if (hv) hv.textContent = (+settings.barHeight || 26) + " px";
+    [["#barCount", String(settings.barCount || 9)], ["#barWidth", settings.barWidth || "regular"], ["#barColor", settings.barColor || "cover"]].forEach(([id, v]) => {
+      const seg = $(id); if (seg) $$("button", seg).forEach((b) => b.classList.toggle("active", b.dataset.v === v)); });
+    setTimeout(() => placeThumbs?.(), 0);
+  }
+  [["#barCount", "barCount", Number], ["#barWidth", "barWidth", String], ["#barColor", "barColor", String]].forEach(([id, key, cast]) => {
+    $(id)?.addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; settings[key] = cast(b.dataset.v); saveSettings(); applyBars(); });
+  });
+  const bh = $("#barHeight"); if (bh) { bh.value = settings.barHeight || 26; bh.addEventListener("input", () => { settings.barHeight = +bh.value; saveSettings(); applyBars(); }); }
+  const bm = $("#setBarMirror"); if (bm) { bm.checked = !!settings.barMirror; bm.addEventListener("change", () => { settings.barMirror = bm.checked; saveSettings(); applyBars(); }); }
+  applyBars();
   bind("#setNotify", "notify", "check");
 
   // --- per-mode settings (Focus / Short break / Long break each have their own) ---

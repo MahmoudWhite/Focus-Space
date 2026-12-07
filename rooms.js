@@ -79,11 +79,15 @@ async function init() {
     fb.A.onAuthStateChanged(fb.auth, async (u) => {
       user = u; authKnown = true;
       if (u && !room && !browsing) {
-        const code = pendingCode || store.get("roomCode", null) || MAIN;
+        let code = pendingCode || store.get("roomCode", null);
         pendingCode = null;
+        if (!code) {
+          // first time here: you get a room of your own (not the shared main room). Re-use it on other devices.
+          code = await findMyRoom();
+          if (!code) { await createRoom(); render(); return; }
+        }
         if (code === MAIN) await ensureMain();
-        await join(code, { quiet: code !== MAIN || !!store.get("joinedMainBefore") });
-        if (code === MAIN) store.set("joinedMainBefore", true);
+        await join(code, { quiet: true });
       }
       render();
     });
@@ -115,10 +119,22 @@ async function createRoom(name, isPublic) {
       timer: { mode: "focus", running: false, endAt: 0, remaining: s.focus * 60, total: s.focus * 60, seq: 0, cycleDone: 0, by: myName(), action: "create" },
       music: { url: null, on: false, by: null },
     });
+    if (!store.get("myRoom", null)) store.set("myRoom", code);
     await join(code);
   } catch (err) { fail(err, "Couldn't create room"); }
 }
 
+async function findMyRoom() {
+  const { F } = fb;
+  const saved = store.get("myRoom", null);
+  try {
+    if (saved && (await F.getDoc(roomRef(saved))).exists()) return saved;
+    const snap = await F.getDocs(F.query(F.collection(fb.db, "rooms"), F.where("ownerUid", "==", user.uid), F.limit(5)));
+    const mine = snap.docs.map((d) => d.data()).find((r) => !r.main && r.code !== MAIN);
+    if (mine) { store.set("myRoom", mine.code); return mine.code; }
+  } catch {}
+  return null;
+}
 async function ensureMain() {
   const { F } = fb, s = FS.settings;
   try {

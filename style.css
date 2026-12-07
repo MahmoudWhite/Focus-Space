@@ -1114,7 +1114,7 @@ body[data-view="ambient"] .player:not([data-kind="youtube"]) { bottom: 50%; left
 body[data-view="ambient"].yt-big .player[data-kind="youtube"] .pw-search { margin-left: 0; }
 
 /* ---- decluttered: the mini player sits in the empty space at the bottom centre ---- */
-@media (min-width: 1180px) {
+@media (min-width: 900px) {
   .player { left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); width: 400px; transform: translateX(-50%); border-radius: 16px; }
   .pbar { height: 52px; padding: 0 6px; gap: 4px; }
   .pb-btn { width: 32px; height: 32px; border-radius: 9px; }
@@ -1291,7 +1291,7 @@ body.yt-ext #yaPlay { display: grid !important; }
 .quote.q-out { opacity: 0; filter: blur(6px); transform: translateY(-4px); }
 
 /* ---- mini player: wider and slimmer ---- */
-@media (min-width: 1180px) {
+@media (min-width: 900px) {
   .player { width: min(600px, calc(100vw - 760px)); min-width: 460px; border-radius: 14px; }
   .pbar { height: 44px; padding: 0 6px 0 4px; gap: 2px; }
   .pb-btn { width: 30px; height: 30px; border-radius: 8px; }
@@ -1359,7 +1359,7 @@ body.yt-ext #yaPlay { display: grid !important; }
 .player.min .pb-btn { border-radius: 999px; }
 .player.min .pb-center { border-radius: 999px; }
 .player.min .pb-art { border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
-@media (min-width: 1180px) { .player.min .pbar { height: 46px; } }
+@media (min-width: 900px) { .player.min .pbar { height: 46px; } }
 
 /* ---- smooth moving backgrounds ---- */
 .bg-vid { opacity: 0; transition: opacity 1.4s linear; transform: translateZ(0); backface-visibility: hidden; }
@@ -1752,7 +1752,7 @@ body.brand-open .topbar { z-index: 14; }
 .panel.open { opacity: 1; transform: none !important; }
 
 /* ---- a wider mini player now there's room ---- */
-@media (min-width: 1180px) {
+@media (min-width: 900px) {
   .player { width: min(820px, calc(100vw - 600px)) !important; }
 }
 .session-dots + .session-info { margin: 4px 0 16px !important; }
@@ -2929,3 +2929,197 @@ body:not(:has(#player.is-playing)) .cm-under { opacity: .12; scale: .8; transiti
 /* the page itself never scrolls or rubber-bands (iPad / iPhone); only panels and lists scroll inside */
 html, body { overscroll-behavior: none; }
 body { position: fixed; inset: 0; width: 100%; touch-action: manipulation; }
+
+/* ===== focus page v3: the task box sits right under Start. Hovering the time/buttons fades the +min buttons in
+   underneath and slides the task box down to make room. Sliding (not resizing) means nothing jumps under the mouse. ===== */
+.fp-timer .quick-add, .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add {
+  height: 0 !important; max-height: none !important; margin: 0 !important; overflow: visible !important; align-items: flex-start !important; position: relative; z-index: 3; }
+.fp-timer .quick-add { opacity: 0; pointer-events: none; translate: 0 6px !important; }
+.fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add { opacity: 1; pointer-events: auto; translate: 0 14px !important; }
+.fp-timer .task-card, .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .task-card { margin-top: 18px !important; margin-bottom: 0 !important; }
+body:not(.calm-idle) #taskCard { translate: var(--cx-t, 0px) calc(var(--cy-t, 0px) + var(--hv-y, 0px)); transition: translate .45s cubic-bezier(.3, 1.2, .4, 1), opacity .9s var(--ease), filter 1s var(--ease) !important; }
+.fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) { --hv-y: 40px; }
+/* phones show the +min buttons all the time, so keep their room there */
+@media (hover: none) and (max-width: 720px) {
+  .fp-timer .quick-add { height: auto !important; opacity: 1 !important; pointer-events: auto !important; translate: none !important; margin-top: 12px !important; }
+  .fp-timer { --hv-y: 0px !important; }
+}
+
+/* iPad-size screens get the computer's centred mini player; keep it clear of the corner buttons */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .player { width: min(560px, calc(100vw - 540px)) !important; min-width: 380px !important; }
+  .pb-text .kind-badge { display: none; }
+}
+/* a hover bridge between the buttons and the +min row, so moving the mouse down doesn't close it */
+.fp-timer .timer-controls { padding-bottom: 14px !important; margin-bottom: -14px !important; }
+.fp-timer .quick-add button { position: relative; }
+.fp-timer .quick-add button::before { content: ""; position: absolute; inset: -10px -4px; }
+/* focus page: with the extras tucked away, the whole block sits in the true centre of the screen */
+@media (min-width: 721px) {
+  body[data-view="focus"] .stage, body[data-view="focus"].has-music .stage { padding: 116px 0 76px !important; }
+}
+
+/* ===== Liquid glass (Apple-style): nearly clear, strong blur that makes colours behind it richer,
+   and a bright rim that catches the light on the top-left edge ===== */
+body.glass-liquid { --lg-rim: rgba(255,255,255,.62); --lg-rim2: rgba(255,255,255,.16); }
+body.glass-liquid :is(.cbtn:not(.active), .views, .player, .task-card, .scene-switch, .island, .seg.modes, .fp-timer .round, .quick-add button, .tag-pill, .calm-music, .ya-pill) {
+  background: linear-gradient(150deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,.06) 42%, rgba(255,255,255,.1) 100%) !important;
+  border: 1px solid transparent !important;
+  backdrop-filter: blur(var(--gblur, 26px)) saturate(1.9) brightness(1.06) !important; -webkit-backdrop-filter: blur(var(--gblur, 26px)) saturate(1.9) brightness(1.06) !important;
+  box-shadow:
+    inset 1.5px 1.5px 0 -0.5px var(--lg-rim),       /* the shiny top-left edge */
+    inset -1px -1px 0 -0.5px var(--lg-rim2),        /* faint light on the far edge */
+    inset 0 0 18px rgba(255,255,255,.06),           /* soft glow inside the glass */
+    0 10px 30px -12px rgba(0,0,0,.35), 0 2px 6px -2px rgba(0,0,0,.2) !important;
+  text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+body.glass-liquid :is(.panel, .brand-menu, .tp-menu, .toast, .vol-pop) {
+  background: linear-gradient(160deg, rgba(60,60,72,.55), rgba(40,40,52,.62)) !important;
+  backdrop-filter: blur(34px) saturate(1.8) !important; -webkit-backdrop-filter: blur(34px) saturate(1.8) !important;
+  box-shadow: inset 1.5px 1.5px 0 -0.5px rgba(255,255,255,.45), inset -1px -1px 0 -0.5px rgba(255,255,255,.12), 0 30px 70px -30px rgba(0,0,0,.6) !important;
+  border: 1px solid rgba(255,255,255,.08) !important; }
+body.glass-liquid :is(.cbtn, .fp-timer .round, .quick-add button, .views button) { transition: background .3s, box-shadow .3s, scale .25s cubic-bezier(.3,1.5,.5,1) !important; }
+@media (hover: hover) {
+  body.glass-liquid :is(.cbtn:not(.active), .fp-timer .round, .quick-add button):hover {
+    background: linear-gradient(150deg, rgba(255,255,255,.3), rgba(255,255,255,.1) 45%, rgba(255,255,255,.16)) !important; scale: 1.05; }
+}
+body.glass-liquid .views .seg-thumb, body.glass-liquid .cbtn.active { box-shadow: inset 1px 1px 0 -0.5px rgba(255,255,255,.7), 0 4px 14px -4px rgba(0,0,0,.35) !important; }
+body.glass-liquid.no-blur :is(.cbtn:not(.active), .views, .player, .task-card, .scene-switch, .island, .seg.modes, .fp-timer .round, .quick-add button, .tag-pill) {
+  background: rgba(60, 60, 72, .55) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* liquid glass legibility: a whisper of shade inside the glass and crisp white labels, so text stays readable on bright photos */
+body.glass-liquid :is(.cbtn:not(.active), .views, .player, .task-card, .scene-switch, .island, .seg.modes, .fp-timer .round, .quick-add button, .tag-pill, .calm-music, .ya-pill) {
+  background: linear-gradient(150deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,.05) 42%, rgba(255,255,255,.09) 100%), rgba(20,20,30,.14) !important;
+  backdrop-filter: blur(var(--gblur, 26px)) saturate(1.8) brightness(.94) !important; -webkit-backdrop-filter: blur(var(--gblur, 26px)) saturate(1.8) brightness(.94) !important; }
+body.glass-liquid :is(.seg.modes button, .tag-pill, .tag-pill *, .quick-add button, .task-card input, .task-card input::placeholder, .pb-text small, .scene-switch small, .island) {
+  color: #fff !important; opacity: 1 !important; text-shadow: 0 1px 3px rgba(0,0,0,.45), 0 0 14px rgba(0,0,0,.25); }
+body.glass-liquid .seg.modes button:not(.active) { color: rgba(255,255,255,.92) !important; }
+
+/* ===================== controls, done properly ===================== */
+/* sliders: slim track that fills with the accent colour, a soft white knob with depth */
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; --p: 50%; }
+input[type="range"]:focus { outline: none; }
+input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px;
+  background: linear-gradient(90deg, var(--ui, #f5b16b) 0 var(--p), rgba(255,255,255,.16) var(--p) 100%);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 99px; background: rgba(255,255,255,.16); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
+input[type="range"]::-moz-range-progress { height: 6px; border-radius: 99px; background: var(--ui, #f5b16b); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; border: 0;
+  background: radial-gradient(circle at 50% 35%, #fff 0 55%, #ececf0 100%);
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 3px 8px rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.2); transition: transform .2s var(--spring), box-shadow .2s; }
+input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.08); }
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.15); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ui, #f5b16b) 25%, transparent), 0 4px 10px rgba(0,0,0,.4); }
+
+/* a label with a value: name on the left, value on the right, slider underneath */
+.field:has(> .range-val) { display: grid !important; grid-template-columns: 1fr auto; align-items: center; row-gap: 8px; }
+.field:has(> .range-val) > input[type="range"] { grid-column: 1 / -1; }
+.field > .range-val, #settingsPanel .range-val { float: none !important; justify-self: end; font-size: 12.5px; font-weight: 600; color: #fff !important; padding: 2px 9px; border-radius: 99px; background: rgba(255,255,255,.1); font-variant-numeric: tabular-nums; }
+.field { font-size: 13.5px !important; color: rgba(255,255,255,.72) !important; gap: 8px !important; }
+
+/* toggles: iOS-sized, accent colour, smooth knob */
+.check input { width: 46px !important; height: 28px !important; flex-shrink: 0; background: rgba(255,255,255,.16) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.check input::after { width: 24px !important; height: 24px !important; top: 2px !important; left: 2px !important; box-shadow: 0 2px 6px rgba(0,0,0,.3), 0 0 0 .5px rgba(0,0,0,.08) !important; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1) !important; }
+.check input:checked { background: #34c759 !important; }
+.check input:checked::after { transform: translateX(18px) !important; }
+.check { min-height: 40px; font-size: 14.5px; color: #fff; }
+
+/* selects: quiet glass pill with a neat chevron */
+.panel select { -webkit-appearance: none; appearance: none; height: 40px; padding: 0 36px 0 14px; border-radius: 12px; font: 500 14px var(--font); color: #fff;
+  background: rgba(255,255,255,.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+  border: 1px solid rgba(255,255,255,.1); cursor: pointer; transition: background-color .2s, border-color .2s; }
+.panel select:hover { background-color: rgba(255,255,255,.12); border-color: rgba(255,255,255,.18); }
+.panel select option { background: #26232e; color: #fff; }
+
+/* settings: sections breathe a little more */
+#settingsPanel .set-sec { padding: 18px 18px 16px !important; }
+#settingsPanel .set-sec > * + * { margin-top: 14px; }
+#settingsPanel .set-sec h4 { margin-bottom: 4px; }
+#settingsPanel .set-hint, #settingsPanel p.muted.small { font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.5); }
+
+/* ===================== backgrounds panel, tidied ===================== */
+#themesPanel .fx-controls { grid-template-columns: 1fr 1fr !important; gap: 14px 14px !important; padding: 16px !important; border-radius: 18px !important;
+  background: rgba(255,255,255,.05) !important; border: 1px solid rgba(255,255,255,.07); align-items: start !important; }
+#themesPanel .fx-controls .fx-rain { grid-column: 1 / -1; order: 3; }
+#themesPanel .fx-controls .field:nth-child(3) { order: 2; }
+#themesPanel .fx-controls .check { order: 4; border-top: 1px solid rgba(255,255,255,.07); padding-top: 10px; }
+body:has(#fxSelect option[value="none"]:checked) #themesPanel .fx-rain { display: none !important; }
+
+/* slideshow card */
+.slide-bar { display: grid !important; grid-template-columns: 1fr auto; gap: 12px 14px !important; padding: 14px 16px !important; border-radius: 18px !important;
+  background: rgba(255,255,255,.05) !important; border: 1px solid rgba(255,255,255,.07) !important; }
+.slide-bar.on { border-color: color-mix(in srgb, var(--ui, #f5b16b) 45%, transparent) !important; }
+.slide-bar .slide-main { grid-column: 1 / -1; min-height: 0; }
+.slide-bar .sl-txt { display: flex; flex-direction: column; line-height: 1.3; }
+.slide-bar .sl-txt b { font-size: 15px; font-weight: 600; }
+.slide-bar .sl-txt small { font-size: 12.5px; color: rgba(255,255,255,.55); margin-top: 2px; }
+.slide-bar:not(.on) .slide-every, .slide-bar:not(.on) .slide-shuf { display: none; }
+.slide-bar .slide-every { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: rgba(255,255,255,.72); }
+.slide-bar .slide-every select { height: 34px; }
+.slide-bar .slide-shuf { min-height: 34px; gap: 10px; justify-content: flex-end; font-size: 13.5px; color: rgba(255,255,255,.72); }
+.slide-bar #slidePick { grid-column: 1 / -1; justify-self: start; }
+.slide-bar .slide-tip { grid-column: 1 / -1; }
+
+/* categories: one row you can swipe, fading at the edges */
+#themeGrid .cat-row { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 8px; padding: 2px 2px 10px; margin: 0 -2px 6px;
+  scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 0 88%, transparent); mask-image: linear-gradient(90deg, #000 0 88%, transparent); scroll-snap-type: x proximity; }
+#themeGrid .cat-row::-webkit-scrollbar { display: none; }
+#themeGrid .cat-row .chip { flex-shrink: 0; scroll-snap-align: start; height: 34px; padding: 0 15px !important; border-radius: 99px; font-size: 13.5px; font-weight: 500;
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.8); }
+#themeGrid .cat-row .chip.active { background: #fff; color: #15131b; border-color: #fff; }
+
+/* tiles: rounder, cleaner; the "moving" tag becomes a small play icon */
+#themeGrid .theme { border-radius: 14px !important; }
+#themeGrid .live-badge { font-size: 0 !important; padding: 0 !important; width: 22px; height: 22px; justify-content: center; border-radius: 50% !important; top: 7px !important; left: auto !important; right: 7px;
+  background: rgba(0,0,0,.42) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#themeGrid .live-badge .ic { width: 10px !important; height: 10px !important; margin-left: 1px; }
+#themeGrid .theme small { font-size: 12px; font-weight: 500; }
+
+/* bottom of the backgrounds panel */
+#themesPanel h4 { margin-top: 22px; }
+#themesPanel .dim-field { margin-top: 18px; }
+#themesPanel .upload { width: 100%; margin-top: 10px; }
+/* a bit less air between settings rows than the first pass */
+#settingsPanel .set-sec > * + * { margin-top: 11px !important; }
+#themeGrid .live-badge > * { display: none !important; }
+#themeGrid .live-badge::after { content: ""; margin-left: 2px; border-left: 7px solid #fff; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+
+/* ===== settings only show what applies ===== */
+#settingsPanel:has(#setCalm:not(:checked)) #calmOpts,
+#settingsPanel:has(#setQuote:not(:checked)) #quoteOpts { display: none !important; }
+#settingsPanel:has(#setCalmMusic option[value="record"]:not(:checked)) #recStyleField { display: none !important; }
+#settingsPanel:has(#setCalmMusic option[value="bars"]:not(:checked)) #barOptsField { display: none !important; }
+#barOptsField { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+#recStyleField { padding: 14px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+#calmOpts, #quoteOpts, #barOptsField, #recStyleField { animation: optIn .35s var(--ease); }
+@keyframes optIn { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ===== sound bars: your choices ===== */
+.calm-music .cm-eq { height: var(--bar-h, 26px) !important; align-items: flex-end; }
+.calm-music[data-bw="thin"] .cm-eq { gap: 2px !important; } .calm-music[data-bw="thin"] .cm-eq i { width: 2px !important; }
+.calm-music[data-bw="regular"] .cm-eq i { width: 3px !important; }
+.calm-music[data-bw="bold"] .cm-eq { gap: 4px !important; } .calm-music[data-bw="bold"] .cm-eq i { width: 6px !important; border-radius: 3px !important; }
+.calm-music[data-bc="white"] .cm-eq i { background: linear-gradient(0deg, rgba(255,255,255,.75), #fff) !important; }
+.calm-music[data-bc="accent"] .cm-eq i { background: linear-gradient(0deg, color-mix(in srgb, var(--ui, #f5b16b) 70%, #000), var(--ui, #f5b16b)) !important; }
+.calm-music.bar-mirror .cm-eq { align-items: center; }
+.calm-music.bar-mirror .cm-eq i { transform-origin: center !important; }
+
+/* ===================== settings, friendlier ===================== */
+#settingsPanel .set-tabs { position: sticky; top: -1px; z-index: 5; margin: 0 0 14px; display: grid; grid-template-columns: repeat(5, 1fr);
+  padding: 4px; border-radius: 14px; background: rgba(20,18,26,.72); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 8px 20px -12px rgba(0,0,0,.6); }
+#settingsPanel .set-tabs button { height: 34px; font-size: 13.5px; font-weight: 600; color: rgba(255,255,255,.7); }
+#settingsPanel .set-tabs button.active { color: #15131b; }
+#settingsPanel .set-sec[hidden] { display: none !important; }
+#settingsPanel .set-sec { animation: optIn .35s var(--ease); margin-bottom: 12px; }
+
+/* switches that sit together read as one list: thin lines between them, no gaps */
+#settingsPanel .set-sec > .check + .check, #settingsPanel .set-sub > .check + .check, #barOptsField > .check + .check, #recStyleField > .check + .check {
+  margin-top: 0 !important; border-top: 1px solid rgba(255,255,255,.07); padding-top: 4px; }
+#settingsPanel .check { min-height: 46px; }
+/* every row: label on the left, control on the right when it's small */
+#settingsPanel .field:has(> select) { display: grid !important; grid-template-columns: 1fr minmax(150px, 55%); align-items: center; column-gap: 12px; }
+#settingsPanel .field:has(> select) > select { width: 100%; }
+/* hints sit right under what they explain */
+#settingsPanel .set-hint { margin-top: -6px !important; }
+/* nested options: indented under the switch that turns them on */
+#settingsPanel .set-sub, #barOptsField, #recStyleField { margin-left: 6px !important; }
+#settingsPanel .set-sub { border-left: 2px solid color-mix(in srgb, var(--ui, #f5b16b) 40%, transparent) !important; padding-left: 16px !important; }
+#settingsPanel .set-sec h4 { font-size: 11.5px; color: rgba(255,255,255,.5); }
