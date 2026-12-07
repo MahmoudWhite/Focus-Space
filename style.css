@@ -2884,3 +2884,48 @@ button, .cbtn, .chip, .theme, .btn, .views button, .round, .ya-app, .yt-item, .l
 /* phones & tablets can't run the Chrome helper: don't show its setup notes there */
 .helper-status { font-size: 12px; line-height: 1.4; }
 @media (hover: none) and (pointer: coarse) { .helper-status, .helper-note { display: none !important; } }
+
+/* ===== tone arm v2: a real-looking arm — counterweight, pivot, S-tube, headshell, a little LED on the base
+   and a warm flicker where the needle touches the record. It lifts off when the music pauses. ===== */
+.cm-arm { top: -16% !important; right: -26% !important; width: 52% !important; height: 100% !important; transform-origin: 75% 15% !important;
+  transform: rotate(4deg) !important; transition: transform 1.1s cubic-bezier(.3, 1.15, .4, 1) !important; filter: drop-shadow(1px 3px 2px rgba(0,0,0,.55)); }
+.cm-arm::before, .cm-arm::after { display: none !important; content: none !important; }
+.cm-arm svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.cma-weight { fill: #3a3a42; stroke: rgba(255,255,255,.25); stroke-width: .5; }
+.cma-base { fill: #2a2a31; stroke: rgba(255,255,255,.18); stroke-width: .6; }
+.cma-tube { fill: none; stroke: url(#cmTube); stroke-width: 2.3; stroke-linecap: round; }
+.cma-head rect:first-child { fill: #d9d9df; stroke: rgba(0,0,0,.35); stroke-width: .4; }
+.cma-cart { fill: #1d1d22; }
+.cma-led { fill: #ff5a3c; filter: drop-shadow(0 0 1.6px #ff5a3c); animation: cmaLed 2.8s steps(1) infinite; }
+.cma-tip { fill: color-mix(in srgb, var(--m1, #ffb347) 70%, #fff); opacity: calc(.25 + var(--kick, 0) * .75);
+  filter: blur(1.4px) drop-shadow(0 0 calc(2px + var(--kick, 0) * 5px) var(--m1, #ffb347)); transform-box: fill-box; transform-origin: center;
+  scale: calc(.8 + var(--kick, 0) * .6); animation: cmaFlicker 1.7s linear infinite; }
+@keyframes cmaLed { 0%, 100% { opacity: 1; } 47% { opacity: 1; } 48% { opacity: .35; } 51% { opacity: 1; } 76% { opacity: .55; } 78% { opacity: 1; } }
+@keyframes cmaFlicker { 0%, 100% { filter: blur(1.4px) brightness(1); } 23% { filter: blur(1.6px) brightness(1.35); } 41% { filter: blur(1.2px) brightness(.8); } 63% { filter: blur(1.5px) brightness(1.2); } 82% { filter: blur(1.3px) brightness(.9); } }
+/* paused: arm swings back off the record, needle light goes out, LED glows steady and dim */
+body:not(:has(#player.is-playing)) .cm-arm { transform: rotate(30deg) !important; }
+body:not(:has(#player.is-playing)) .cma-tip { opacity: 0; animation: none; }
+body:not(:has(#player.is-playing)) .cma-led { animation: none; opacity: .45; }
+
+/* light under the record: a soft pool of the cover's colour that breathes with the beat */
+.cm-under { position: absolute; left: 50%; bottom: -34%; width: 150%; height: 55%; translate: -50% 0; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--m1, #ffb347) 85%, transparent), color-mix(in srgb, var(--m2, #ff7a59) 45%, transparent) 55%, transparent);
+  filter: blur(8px); opacity: calc(.28 + var(--lvl, 0) * .4 + var(--kick, 0) * .45); scale: calc(.85 + var(--kick, 0) * .3) calc(.8 + var(--kick, 0) * .45);
+  transition: opacity .12s linear, scale .12s linear; }
+body:not(:has(#player.is-playing)) .cm-under { opacity: .12; scale: .8; transition: opacity 1s, scale 1s; }
+.calm-music:not([data-kind="record"]) .cm-under { display: none; }
+
+/* task amount bar = same look as the timer bar (white pill on a soft track) */
+.task-card .fg-bar, .focus-goal .fg-bar { height: 6px; background: rgba(255,255,255,.2); box-shadow: inset 0 1px 1px rgba(0,0,0,.18); }
+.task-card .fg-bar i, .focus-goal .fg-bar i { background: linear-gradient(180deg, #fff, rgba(255,255,255,.88)) !important; box-shadow: 0 0 10px rgba(255,255,255,.45); }
+.task-card.full .fg-bar i, .focus-goal.full .fg-bar i { background: linear-gradient(180deg, #8af0c4, #3ed598) !important; box-shadow: 0 0 10px rgba(62,213,152,.5); }
+.goal-bar i { background: rgba(255,255,255,.92); }
+/* phone, focus page: dots sit just above the dock, the mini player right above the dots (like on a computer) */
+@media (max-width: 720px) {
+  body[data-view="focus"] .fp-nav, body[data-view="focus"].has-music .fp-nav { bottom: calc(var(--dock) + 58px) !important; }
+  body[data-view="focus"] .player { bottom: calc(var(--dock) + 78px) !important; }
+  body[data-view="focus"].has-music .stage { padding-bottom: 230px !important; }
+}
+/* the page itself never scrolls or rubber-bands (iPad / iPhone); only panels and lists scroll inside */
+html, body { overscroll-behavior: none; }
+body { position: fixed; inset: 0; width: 100%; touch-action: manipulation; }

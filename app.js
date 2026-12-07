@@ -50,7 +50,9 @@
     },
     tagList: null,
   };
-  const settings = Object.assign({}, defaults, store.get("settings", {}));
+  // first visit ever: a bright, welcoming look (white glass over a sunny Santorini photo). Saved settings always win.
+  const firstVisit = store.get("settings", null) == null;
+  const settings = Object.assign({}, defaults, firstVisit ? { glassTone: "light", theme: "u:1477757133081-f2aa9c66b398", dim: 0.12, fx: "none" } : {}, store.get("settings", {}));
   if (window.GOOGLE_CLIENT_ID) settings.gClientId = window.GOOGLE_CLIENT_ID.trim(); // set by the site owner in firebase-config.js
   settings.modeCfg = Object.assign({}, defaults.modeCfg, settings.modeCfg || {});
   if (!Array.isArray(settings.tagList)) { // migrate old comma-separated tags
@@ -3766,12 +3768,14 @@
       if (!cm || !b.classList.contains("calm-music-on")) return;
       if (now - (frame.last || 0) < 70) return; frame.last = now;
       if (cm.dataset.kind !== "bars") {
-        // the record's glow ring: a soft kick on each beat
-        if (!cm.classList.contains("with-pulse")) return;
+        // the record's glow ring, the needle light and the light under the record: they all kick on each beat
         const pl0 = $("#player"), on = pl0 && pl0.classList.contains("is-playing");
-        if (now > nextBeat) { nextBeat = now + beatLen * (Math.random() < .15 ? .5 : 1); frame.kick = 1; }
+        const vol0 = Math.max(.25, (+($("#pbVol")?.value ?? 70)) / 100);
+        if (now > nextBeat) { nextBeat = now + beatLen * (Math.random() < .15 ? .5 : 1); frame.kick = (.75 + Math.random() * .25) * vol0; }
         frame.kick = (frame.kick || 0) * .8;
+        frame.lvl = (frame.lvl || 0) * .9 + (on ? (.35 + Math.random() * .4) * vol0 : 0) * .1;
         cm.style.setProperty("--kick", on ? frame.kick.toFixed(3) : "0");
+        cm.style.setProperty("--lvl", frame.lvl.toFixed(3));
         return;
       }
       const eq = $(".cm-eq", cm);
@@ -3792,8 +3796,44 @@
     requestAnimationFrame(frame);
   })();
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
+  // focus page: if the timer + task box would run into the music bar (or the bottom), shrink the whole block to fit
+  (function fitFocusLoop() {
+    let k = 1;
+    function fit() {
+      const ft = $(".fp-timer"); if (!ft) return;
+      if (document.body.dataset.view !== "focus" || !ft.offsetParent) { if (k !== 1) { k = 1; ft.style.scale = ""; } return; }
+      // measure without un-scaling (no jumps): the block is scaled from its top edge
+      const r = ft.getBoundingClientRect();
+      const kids = [...ft.children].filter((c) => c.offsetParent && getComputedStyle(c).position !== "fixed");
+      const bottom = Math.max(...kids.map((c) => c.getBoundingClientRect().bottom), r.top + 1);
+      const natural = r.top + (bottom - r.top) / k;
+      const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length && getComputedStyle(pl).opacity !== "0" ? pl.getBoundingClientRect() : null;
+      let limit = innerHeight - 16;
+      if (pr && pr.top < innerHeight - 4) limit = Math.min(limit, pr.top - 16);
+      const nk = natural > limit ? Math.max(.6, (limit - r.top) / (natural - r.top)) : 1;
+      const rounded = Math.round(nk * 50) / 50;
+      if (Math.abs(rounded - k) < .015) return;
+      k = rounded;
+      ft.style.transformOrigin = "50% 0";
+      ft.style.transition = "scale .4s cubic-bezier(.3,1,.4,1)";
+      ft.style.scale = k < 1 ? String(k) : "";
+    }
+    setInterval(fit, 700); addEventListener("resize", fit);
+  })();
   // iPhone/iPad only show "pressed" button styles when the page listens for touches
   document.addEventListener("touchstart", () => {}, { passive: true });
+  // iPad/iPhone: stop the whole page from being dragged around; anything that really scrolls (panels, lists, chat) still does
+  document.addEventListener("touchmove", (e) => {
+    if (e.touches.length > 1) return;                                  // pinch-zoom is the user's choice
+    for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+      if (el.matches?.("input[type=range], textarea, iframe, [data-scroll], .yt-iframe")) return;
+      const cs = getComputedStyle(el);
+      const canY = /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1;
+      const canX = /(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
+      if (canY || canX) return;
+    }
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
   // if the mouse is over an embedded frame (YouTube, an app window…) the page never hears it move:
   // treat the page losing focus or the pointer leaving it as "awake", so buttons never get stuck hidden
   addEventListener("blur", () => { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); });
