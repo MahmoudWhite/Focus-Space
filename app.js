@@ -230,6 +230,7 @@
   // always play to the speakers/headphones you're using *now* (the audio engine otherwise sticks to the device it started on)
   const followDevice = () => { try { if (ctx && ctx.state !== "closed" && ctx.setSinkId) ctx.setSinkId("").catch(() => {}); } catch {} };
   navigator.mediaDevices?.addEventListener?.("devicechange", () => setTimeout(followDevice, 300));
+  document.addEventListener("pointerdown", () => { if (ctx && ctx.state === "interrupted" || (ctx && ctx.state === "suspended" && document.querySelector(".sound.on"))) { try { ctx.resume(); } catch {} } }, true);
 
   // ---------- end-of-session sounds (all generated live, no audio files) ----------
   const endSounds = {
@@ -1351,9 +1352,36 @@
     }
     ctx = null; master = null; getCtx(); followDevice();
   }
+  // iPhone/iPad: web sound is muted by the ring/silent switch unless the page is treated as "media playback".
+  // Playing a tiny silent <audio> loop (started by your tap) and asking for the playback session fixes that.
+  let unlockEl = null;
+  function unlockAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+    try {
+      if (!unlockEl) {
+        // 0.1 s of silence as a WAV, made on the spot
+        const n = 4410, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+        w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+        unlockEl = new Audio(URL.createObjectURL(new Blob([b], { type: "audio/wav" })));
+        unlockEl.loop = true; unlockEl.setAttribute("playsinline", ""); unlockEl.volume = 0.01;
+      }
+      unlockEl.play().catch(() => {});
+    } catch {}
+  }
   function toggleSound(def, row) {
-    if (!active[def.id] && !Object.keys(active).length) { healAudio().then(() => startSound(def, row)); return; }
+    // everything here runs inside your tap, which is the only moment browsers allow sound to start
+    if (!active[def.id] && !Object.keys(active).length) {
+      unlockAudio();
+      if (ctx && ctx.state !== "running" && ctx.state !== "closed") {
+        // a stuck engine: replace it right now (not after a delay, or the new one would start muted)
+        try { ctx.close(); } catch {}
+        ctx = null; master = null;
+      }
+      getCtx(); followDevice();
+    }
     startSound(def, row);
+    if (!Object.keys(active).length && unlockEl) { try { unlockEl.pause(); } catch {} }
   }
   function startSound(def, row) {
     if (active[def.id]) {
@@ -1375,18 +1403,43 @@
     $('[data-panel="soundsPanel"]').classList.toggle("playing", Object.keys(active).length > 0);
   }
 
+  // line icons for each sound (24×24, drawn with strokes)
+  const SND_IC = {
+    rain: '<path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 16H7"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/>',
+    storm: '<path d="M7 14a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 8 3.5 3.5 0 0 1 18 15h-1"/><path d="M12 12l-2 4h4l-2 5"/>',
+    waves: '<path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M5 10c1-3 4-5 7-5"/>',
+    wind: '<path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 15h15a3 3 0 1 1-3 3"/><path d="M3 12h7"/>',
+    fire: '<path d="M12 21c-3.9 0-7-2.7-7-6.5C5 10 9 8 9.5 3c3 2 4.5 4.5 4.5 7 1-.6 1.6-1.7 1.8-2.8 1.9 1.7 3.2 4 3.2 6.8 0 3.8-3.1 7-7 7z"/><path d="M12 21c-1.7 0-3-1.2-3-2.9 0-1.9 1.6-2.6 2.2-4.6 1.6 1 3.8 2.6 3.8 4.6 0 1.7-1.3 2.9-3 2.9z"/>',
+    stream: '<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/><path d="M9 15a3 3 0 0 0 3 3"/>',
+    birds: '<path d="M3 11c2-2 4.5-2 6 0 1.5-2 4-2 6 0"/><path d="M11 17c1.5-1.5 3.5-1.5 5 0 1.2-1.5 3-1.5 4.5 0"/><path d="M14 6c1.2-1.2 2.8-1.2 4 0"/>',
+    night: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M17 4v3M15.5 5.5h3"/>',
+    drops: '<path d="M8 4s4 4.3 4 7.5a4 4 0 0 1-8 0C4 8.3 8 4 8 4z"/><path d="M17 11s3 3.2 3 5.5a3 3 0 0 1-6 0c0-2.3 3-5.5 3-5.5z"/>',
+    bubbles: '<circle cx="9" cy="14" r="5"/><circle cx="17" cy="7" r="3"/><circle cx="18.5" cy="16.5" r="1.8"/><path d="M7 12a2.5 2.5 0 0 1 2-1.5"/>',
+    cafe: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c-1 1 1 2 0 3M12 3c-1 1 1 2 0 3"/>',
+    city: '<path d="M3 21V10l5-3v14M8 21V4l7 3v14M15 21v-9h6v9M2 21h20"/><path d="M11 10v1M11 14v1M18 15v1"/>',
+    train: '<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 11h14M9 20l-2 2M15 20l2 2M8.5 16v.5M15.5 16v.5"/>',
+    plane: '<path d="M10 14l-7 2v-2l7-5V4.5a2 2 0 0 1 4 0V9l7 5v2l-7-2v4l2.5 2v1.5L12 20l-4.5 1.5V20L10 18v-4z"/>',
+    keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6"/>',
+    pencil: '<path d="M4 20l1.2-4.6L15.8 4.8a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8 4 20z"/><path d="M14 6.5l3.5 3.5"/>',
+    brown: '<path d="M2 12c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0"/>',
+    pink: '<path d="M2 12c1-2 2-2 3 0s2 2 3 0 2-2 3 0 2 2 3 0 2-2 3 0 2 2 3 0 2-2 2-2"/>',
+    white: '<path d="M3 12h1l1-4 1.5 8L8 9l1.5 6 1.5-9 1.5 12 1.5-8 1.5 5 1.5-6 1.5 4 1-2h1"/>',
+  };
   $("#soundList").innerHTML = soundDefs.map((d) => `
-    <div class="sound" data-id="${d.id}">
-      <button title="Play / stop">${d.icon}</button>
+    <div class="sound" data-id="${d.id}" role="button" tabindex="0" aria-pressed="false" aria-label="${d.name}">
+      <button class="snd-ic" title="Play / stop" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true">${SND_IC[d.id] || ""}</svg></button>
       <b>${d.name}</b>
-      <input type="range" min="0" max="1" step="0.01" value="${soundVols[d.id] ?? 0.5}" />
-      ${d.extra ? `<div class="rain-ctl"><span>☂ <b class="rain-label"></b></span><input class="rain-level" type="range" min="0" max="1" step="0.01" title="Light ⟷ Heavy" /><span class="muted small">Light ⟷ Heavy</span></div>` : ""}
+      <span class="snd-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <input type="range" min="0" max="1" step="0.01" value="${soundVols[d.id] ?? 0.5}" aria-label="${d.name} volume" />
+      ${d.extra ? `<div class="rain-ctl"><span>Light</span><input class="rain-level" type="range" min="0" max="1" step="0.01" aria-label="Rain strength" /><span>Heavy</span></div>` : ""}
     </div>`).join("");
   $$(".rain-level").forEach((el) => el.addEventListener("input", (e) => setRainLevel(+e.target.value)));
   setRainLevel(settings.rainLevel);
   $$(".sound").forEach((row) => {
     const def = soundDefs.find((d) => d.id === row.dataset.id);
-    $("button", row).addEventListener("click", () => toggleSound(def, row));
+    // tap anywhere on the tile (not the sliders) to start or stop it
+    row.addEventListener("click", (e) => { if (e.target.closest("input, .rain-ctl")) return; toggleSound(def, row); row.setAttribute("aria-pressed", row.classList.contains("on")); });
+    row.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === row) { e.preventDefault(); toggleSound(def, row); } });
     $("input", row).addEventListener("input", (e) => {
       soundVols[def.id] = +e.target.value;
       store.set("soundVols", soundVols);
@@ -3264,7 +3317,7 @@
       : t.video
       ? `<button class="theme photo ${settings.videoBg && settings.videoBg.includes(t.video) ? "active" : ""}" data-video="${t.video}" style="background-image:url('https://i.ytimg.com/vi/${t.video}/mqdefault.jpg')"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
       : `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
-    const cats = [...sceneLib.map((c) => c.cat), "Colors", "My backgrounds"];
+    const cats = ["My backgrounds", ...sceneLib.map((c) => c.cat), "Colors"];
     const picks = settings.slidePicks || [];
     let html = `<div class="slide-bar ${settings.slideOn ? "on" : ""} ${slidePicking ? "picking" : ""}">
         <label class="check slide-main"><span class="sl-txt"><b>Slideshow</b><small>${picks.length ? `${picks.length} picked` : "Pick some photos to flip through"}</small></span><input type="checkbox" id="slideOn" ${settings.slideOn ? "checked" : ""} /></label>
@@ -3796,31 +3849,8 @@
     requestAnimationFrame(frame);
   })();
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
-  // focus page: if the timer + task box would run into the music bar (or the bottom), shrink the whole block to fit
-  (function fitFocusLoop() {
-    let k = 1;
-    function fit() {
-      const ft = $(".fp-timer"); if (!ft) return;
-      if (document.body.dataset.view !== "focus" || !ft.offsetParent) { if (k !== 1) { k = 1; ft.style.scale = ""; } return; }
-      // measure without un-scaling (no jumps): the block is scaled from its top edge
-      const r = ft.getBoundingClientRect();
-      const kids = [...ft.children].filter((c) => c.offsetParent && getComputedStyle(c).position !== "fixed");
-      const ty = (c) => { const t = getComputedStyle(c).translate; return t && t !== "none" ? (parseFloat(t.split(" ")[1]) || 0) * k : 0; };
-      const bottom = Math.max(...kids.map((c) => c.getBoundingClientRect().bottom - ty(c)), r.top + 1);
-      const natural = r.top + (bottom - r.top) / k + 44; // + room for the task box sliding down on hover
-      const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length && getComputedStyle(pl).opacity !== "0" ? pl.getBoundingClientRect() : null;
-      let limit = innerHeight - 16;
-      if (pr && pr.top < innerHeight - 4) limit = Math.min(limit, pr.top - 16);
-      const nk = natural > limit ? Math.max(.6, (limit - r.top) / (natural - r.top)) : 1;
-      const rounded = Math.round(nk * 50) / 50;
-      if (Math.abs(rounded - k) < .015) return;
-      k = rounded;
-      ft.style.transformOrigin = "50% 0";
-      ft.style.transition = "scale .4s cubic-bezier(.3,1,.4,1)";
-      ft.style.scale = k < 1 ? String(k) : "";
-    }
-    setInterval(fit, 700); addEventListener("resize", fit);
-  })();
+  // (no auto-shrinking of the focus page: the timer always stays the size you picked)
+  $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // sliders: colour the part left of the knob
   function paintRanges() { $$('input[type="range"]').forEach((r) => { const mn = +r.min || 0, mx = r.max === "" ? 100 : +r.max; r.style.setProperty("--p", (((+r.value - mn) / ((mx - mn) || 1)) * 100).toFixed(1) + "%"); }); }
   document.addEventListener("input", (e) => { if (e.target.type === "range") paintRanges(); });

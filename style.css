@@ -3123,3 +3123,74 @@ body:has(#fxSelect option[value="none"]:checked) #themesPanel .fx-rain { display
 #settingsPanel .set-sub, #barOptsField, #recStyleField { margin-left: 6px !important; }
 #settingsPanel .set-sub { border-left: 2px solid color-mix(in srgb, var(--ui, #f5b16b) 40%, transparent) !important; padding-left: 16px !important; }
 #settingsPanel .set-sec h4 { font-size: 11.5px; color: rgba(255,255,255,.5); }
+
+/* record styles: an even grid. Same-size tiles, one-line names, the disc centred, the chosen one ringed */
+#recStyles { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 8px !important; margin-top: 4px; }
+#recStyles button { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 84px; padding: 0 !important; margin: 0 !important;
+  border-radius: 14px !important; border: 1px solid transparent !important; background: rgba(255,255,255,.05) !important;
+  font-size: 12px !important; font-weight: 500; color: rgba(255,255,255,.72) !important; white-space: nowrap; line-height: 1; transition: background .2s, border-color .2s, color .2s; box-shadow: none !important; }
+#recStyles button:hover { background: rgba(255,255,255,.09) !important; }
+#recStyles button.active { background: rgba(255,255,255,.1) !important; border-color: var(--ui, #f5b16b) !important; color: #fff !important; }
+#recStyles .rs-disc { width: 36px !important; height: 36px !important; margin: 0 !important; flex-shrink: 0; }
+#recStyleField > .field, #recStyleField > .check { margin-top: 6px; }
+
+/* record styles v3: just the records, in one swipeable row. No boxes. The chosen one lifts and gets a thin ring; only its name shows. */
+#recStyles { display: flex !important; gap: 14px !important; overflow-x: auto; padding: 10px 6px 30px !important; margin: 0 -6px !important; scroll-snap-type: x mandatory; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); }
+#recStyles::-webkit-scrollbar { display: none; }
+#recStyles button { position: relative; flex: 0 0 auto; width: 52px !important; height: 52px !important; padding: 0 !important; border-radius: 50% !important;
+  background: none !important; border: 0 !important; box-shadow: none !important; font-size: 0 !important; color: transparent !important; scroll-snap-align: center;
+  transition: transform .35s cubic-bezier(.3, 1.4, .5, 1) !important; }
+#recStyles button .rs-disc { width: 52px !important; height: 52px !important; transition: box-shadow .3s; }
+#recStyles button:hover { transform: translateY(-2px); background: none !important; }
+#recStyles button.active { transform: translateY(-3px) scale(1.06); }
+#recStyles button.active .rs-disc { box-shadow: 0 0 0 2.5px rgba(20,18,26,.9), 0 0 0 4.5px var(--ui, #f5b16b), 0 8px 18px rgba(0,0,0,.45) !important; }
+#recStyles button.active::after { content: attr(data-name); position: absolute; left: 50%; top: calc(100% + 10px); translate: -50% 0; white-space: nowrap;
+  font: 600 12.5px var(--font); color: #fff; letter-spacing: -.01em; }
+#recStyleField, #calmOpts, #settingsPanel .set-sec, #settingsPanel .set-sub { min-width: 0 !important; max-width: 100%; }
+#recStyleField { overflow: hidden; }
+#recStyles { width: 100%; max-width: 100%; box-sizing: border-box; padding-left: 14px !important; padding-right: 14px !important; margin: 0 !important; }
+#recStyles { gap: 12px !important; padding-top: 8px !important; padding-bottom: 28px !important; }
+#recStyles button, #recStyles button .rs-disc { width: 44px !important; height: 44px !important; }
+/* "My backgrounds" is first in the row and marked with a little star so it's easy to spot */
+#themeGrid .cat-row .chip[data-cat="My backgrounds"]::before { content: "★"; margin-right: 6px; font-size: 11px; color: var(--ui, #f5b16b); }
+#themeGrid .cat-row .chip[data-cat="My backgrounds"].active::before { color: #15131b; }
+
+/* ===================== ambient sounds, rebuilt ===================== */
+#soundList { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+#soundList .sound { position: relative; display: flex !important; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 92px; padding: 12px !important;
+  border-radius: 18px !important; background: rgba(255,255,255,.05) !important; border: 1px solid rgba(255,255,255,.06); cursor: pointer; user-select: none;
+  transition: background .3s, border-color .3s, box-shadow .3s, scale .2s cubic-bezier(.3,1.5,.5,1) !important; }
+#soundList .sound:hover { background: rgba(255,255,255,.09) !important; }
+#soundList .sound:active { scale: .97; }
+#soundList .sound:focus-visible { outline: 2px solid var(--ui, #f5b16b); outline-offset: 2px; }
+#soundList .sound .snd-ic { width: 36px !important; height: 36px !important; border-radius: 12px !important; display: grid; place-items: center; background: rgba(255,255,255,.08) !important; pointer-events: none; transition: background .3s, color .3s; }
+#soundList .sound .snd-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#soundList .sound b { font-size: 13px; font-weight: 600; line-height: 1.25; color: rgba(255,255,255,.85); }
+#soundList .sound input[type="range"] { display: none; height: 18px; }
+#soundList .sound input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; }
+#soundList .sound input[type="range"]::-webkit-slider-runnable-track { height: 6px; }
+/* on: lit tile, accent icon, moving waves, volume slider */
+#soundList .sound.on { background: color-mix(in srgb, var(--ui, #f5b16b) 16%, rgba(255,255,255,.06)) !important; border-color: color-mix(in srgb, var(--ui, #f5b16b) 45%, transparent);
+  box-shadow: 0 8px 24px -14px var(--ui, #f5b16b); }
+#soundList .sound.on .snd-ic { background: var(--ui, #f5b16b) !important; color: #1b1410; }
+#soundList .sound.on b { color: #fff; }
+#soundList .sound.on input[type="range"] { display: block; }
+.snd-wave { position: absolute; top: 14px; right: 13px; display: flex; align-items: flex-end; gap: 2px; height: 14px; opacity: 0; transition: opacity .3s; }
+.snd-wave i { width: 2.5px; height: 100%; border-radius: 2px; background: var(--ui, #f5b16b); transform-origin: bottom; transform: scaleY(.3); }
+#soundList .sound.on .snd-wave { opacity: 1; }
+#soundList .sound.on .snd-wave i { animation: sndWave 1.1s ease-in-out infinite; }
+#soundList .sound.on .snd-wave i:nth-child(2) { animation-duration: .85s; animation-delay: -.3s; }
+#soundList .sound.on .snd-wave i:nth-child(3) { animation-duration: 1.3s; animation-delay: -.6s; }
+#soundList .sound.on .snd-wave i:nth-child(4) { animation-duration: .95s; animation-delay: -.15s; }
+@keyframes sndWave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+/* rain: wider tile with a light ↔ heavy slider when on */
+#soundList .sound[data-id="rain"] { grid-column: 1 / -1; }
+#soundList .sound .rain-ctl { display: none; width: 100%; align-items: center; gap: 10px; font-size: 12px; color: rgba(255,255,255,.6); }
+#soundList .sound.on .rain-ctl { display: flex; }
+#soundList .sound .rain-ctl input { display: block !important; flex: 1; }
+@media (max-width: 420px) { #soundList { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+/* focus page: buttons hidden → everything centred. Buttons shown → the block rises a little and the task box makes room below. Nothing shrinks. */
+.fp-timer { transition: translate .45s cubic-bezier(.3, 1.1, .4, 1); }
+.fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) { translate: 0 -22px; }
+@media (hover: none) and (max-width: 720px) { .fp-timer:has(.timer-controls:hover) { translate: none; } }

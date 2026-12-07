@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261207-32" rel="stylesheet"/>
+<link href="style.css?v=20261207-37" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -358,23 +358,23 @@
 <label class="field">When music is playing <select id="setCalmMusic"><option value="record">Spinning record</option><option value="bars">Sound bars</option><option value="none">Nothing</option></select></label>
 <div class="field" id="recStyleField">Record style
 <div class="rec-styles" id="recStyles">
-<button type="button" data-r="marble"><span class="rs-disc rs-marble"></span>Marble</button>
-<button type="button" data-r="picture"><span class="rs-disc rs-picture"></span>Picture disc</button>
-<button type="button" data-r="classic"><span class="rs-disc rs-classic"></span>Classic</button>
-<button type="button" data-r="clear"><span class="rs-disc rs-clear"></span>Clear</button>
-<button type="button" data-r="holo"><span class="rs-disc rs-holo"></span>Holographic</button>
-<button type="button" data-r="gold"><span class="rs-disc rs-gold"></span>Gold</button>
-<button type="button" data-r="neon"><span class="rs-disc rs-neon"></span>Neon</button>
-<button type="button" data-r="sunset"><span class="rs-disc rs-sunset"></span>Sunset</button>
-<button type="button" data-r="galaxy"><span class="rs-disc rs-galaxy"></span>Galaxy</button>
-<button type="button" data-r="glow"><span class="rs-disc rs-glow"></span>Glow</button>
+<button type="button" data-r="marble" data-name="Marble"><span class="rs-disc rs-marble"></span>Marble</button>
+<button type="button" data-r="picture" data-name="Picture disc"><span class="rs-disc rs-picture"></span>Picture</button>
+<button type="button" data-r="classic" data-name="Classic"><span class="rs-disc rs-classic"></span>Classic</button>
+<button type="button" data-r="clear" data-name="Clear"><span class="rs-disc rs-clear"></span>Clear</button>
+<button type="button" data-r="holo" data-name="Holographic"><span class="rs-disc rs-holo"></span>Holo</button>
+<button type="button" data-r="gold" data-name="Gold"><span class="rs-disc rs-gold"></span>Gold</button>
+<button type="button" data-r="neon" data-name="Neon"><span class="rs-disc rs-neon"></span>Neon</button>
+<button type="button" data-r="sunset" data-name="Sunset"><span class="rs-disc rs-sunset"></span>Sunset</button>
+<button type="button" data-r="galaxy" data-name="Galaxy"><span class="rs-disc rs-galaxy"></span>Galaxy</button>
+<button type="button" data-r="glow" data-name="Glow"><span class="rs-disc rs-glow"></span>Glow</button>
 </div>
 <label class="field">Spin speed <span class="range-val" id="recSpeedVal"></span><input id="recSpeed" max="40" min="4" step="1" type="range"/></label>
 <div class="field">Record size
 <div class="seg tabs" id="recSize"><span class="seg-thumb"></span><button data-s="small" type="button">Small</button><button data-s="medium" type="button">Medium</button><button data-s="large" type="button">Large</button></div>
 </div>
-<label class="check"><input id="setRecArm" type="checkbox"/> Tone arm resting on the record</label>
-<label class="check"><input id="setRecPulse" type="checkbox"/> Glow ring that pulses with the music</label>
+<label class="check"><input id="setRecArm" type="checkbox"/> Tone arm</label>
+<label class="check"><input id="setRecPulse" type="checkbox"/> Glow that pulses with the beat</label>
 </div>
 <div class="field" id="barOptsField">
 <div class="field">Number of bars
@@ -387,7 +387,7 @@
 <div class="seg tabs" id="barColor"><span class="seg-thumb"></span><button data-v="cover" type="button">Cover</button><button data-v="accent" type="button">Accent</button><button data-v="white" type="button">White</button></div>
 </div>
 <label class="field">Bar height <span class="range-val" id="barHeightVal"></span><input id="barHeight" max="60" min="18" step="1" type="range"/></label>
-<label class="check"><input id="setBarMirror" type="checkbox"/> Mirror the bars (grow up and down)</label>
+<label class="check"><input id="setBarMirror" type="checkbox"/> Mirror (grow up and down)</label>
 </div>
 <label class="check"><input id="setCalmLines" type="checkbox"/> Motivational lines at the top</label>
 </div>
@@ -459,11 +459,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261207-32"></script>
-<script src="firebase-config.js?v=20261207-32"></script>
-<script src="scenes.js?v=20261207-32"></script>
-<script src="app.js?v=20261207-32"></script>
-<script src="rooms.js?v=20261207-32" type="module"></script>
+<script src="icons.js?v=20261207-37"></script>
+<script src="firebase-config.js?v=20261207-37"></script>
+<script src="scenes.js?v=20261207-37"></script>
+<script src="app.js?v=20261207-37"></script>
+<script src="rooms.js?v=20261207-37" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>
