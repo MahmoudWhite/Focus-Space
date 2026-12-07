@@ -3829,6 +3829,12 @@
         frame.lvl = (frame.lvl || 0) * .9 + (on ? (.35 + Math.random() * .4) * vol0 : 0) * .1;
         cm.style.setProperty("--kick", on ? frame.kick.toFixed(3) : "0");
         cm.style.setProperty("--lvl", frame.lvl.toFixed(3));
+        // tone arm follows the song: outer edge at the start, near the label at the end
+        let prog = 0;
+        try { const d = ytPlayer?.getDuration?.(), t = ytPlayer?.getCurrentTime?.(); if (d > 0 && t >= 0) prog = t / d; } catch {}
+        if (!prog) { if (on) frame.el = (frame.el || 0) + (now - (frame.lastT || now)); prog = ((frame.el || 0) / 210000) % 1; }
+        frame.lastT = now;
+        cm.style.setProperty("--arm-p", Math.min(1, Math.max(0, prog)).toFixed(4));
         return;
       }
       const eq = $(".cm-eq", cm);
@@ -3850,6 +3856,26 @@
   })();
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
   // (no auto-shrinking of the focus page: the timer always stays the size you picked)
+  // focus page: pin its top so it sits centred while the extra buttons are hidden, and only grows downwards when they show
+  (function pinFocus() {
+    const fit = () => {
+      const v = $(".view-focus"), ft = $(".fp-timer"); if (!v || !ft || document.body.dataset.view !== "focus") return;
+      if (ft.matches(":has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within)")) return; // don't move while open
+      const r = ft.getBoundingClientRect();
+      // the lowest it may sit: its bottom (plus the +min row that can open, ~56px) must stay clear of the music bar
+      const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length ? pl.getBoundingClientRect() : null;
+      const floor = (pr && pr.top < innerHeight - 4 ? pr.top : innerHeight - 90) - 18 - 56;
+      const want = Math.max(64, Math.min((innerHeight - r.height) / 2, floor - r.height));
+      // not enough room even at the top: tuck away the small extras (tag, dots) so nothing ever overlaps
+      const tight = document.body.classList.contains("fp-tight"), room = floor - 64;
+      if (!tight && room < r.height) document.body.classList.add("fp-tight");
+      else if (tight && room > r.height + 80) document.body.classList.remove("fp-tight");
+      const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || parseFloat(getComputedStyle(v).marginTop) || 0;
+      const next = Math.round(cur + (want - r.top));
+      if (Math.abs(next - cur) > 2) v.style.setProperty("--fp-top", next + "px");
+    };
+    addEventListener("resize", fit); setInterval(fit, 500); setTimeout(fit, 300);
+  })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // sliders: colour the part left of the knob
   function paintRanges() { $$('input[type="range"]').forEach((r) => { const mn = +r.min || 0, mx = r.max === "" ? 100 : +r.max; r.style.setProperty("--p", (((+r.value - mn) / ((mx - mn) || 1)) * 100).toFixed(1) + "%"); }); }
@@ -3986,12 +4012,13 @@
   bind("#setNight", "night");
   bind("#setQuoteEvery", "quoteEvery");
   // settings tabs: General · Look · Timer · Focus · Speed — one group at a time instead of one long scroll
+  let FS_settingsTab = null;
   (function settingsTabs() {
     const panel = $("#settingsPanel"); if (!panel || $(".set-tabs", panel)) return;
-    const map = { "Profile": "general", "Quotes": "general", "Tags": "general", "More": "general",
-      "Colours": "look", "Glass": "look", "Clock & timer": "look", "Timer": "timer", "Calm focus": "focus", "Performance": "speed" };
+    const map = { "Profile": "general", "Colours": "general", "Glass": "general", "Quotes": "general", "Tags": "general", "More": "general",
+      "Clock & focus": "time", "Timer": "time", "Calm focus": "time", "Sign-ins": "signins", "Friends": "friends", "Performance": "speed" };
     $$(".set-sec", panel).forEach((sec) => { const t = $("h4", sec)?.textContent.trim(); sec.dataset.tab = map[t] || "general"; });
-    const tabs = [["general", "General"], ["look", "Look"], ["timer", "Timer"], ["focus", "Focus"], ["speed", "Speed"]];
+    const tabs = [["general", "General"], ["time", "Time & focus"], ["signins", "Sign-ins"], ["friends", "Friends"], ["speed", "Speed"]];
     const bar = document.createElement("div");
     bar.className = "set-tabs seg tabs";
     bar.innerHTML = `<span class="seg-thumb"></span>` + tabs.map(([k, n]) => `<button type="button" data-st="${k}">${n}</button>`).join("");
@@ -4003,7 +4030,9 @@
       setTimeout(() => { try { placeThumbs(); } catch {} }, 0);
     };
     bar.addEventListener("click", (e) => { const b = e.target.closest("button[data-st]"); if (b) show(b.dataset.st); });
-    show(store.get("setTab", "general"));
+    const saved = store.get("setTab", "general");
+    show(tabs.some(([k]) => k === saved) ? saved : "general");
+    FS_settingsTab = show;
   })();
   // sound bar options (only shown when "moving sound bars" is chosen)
   function applyBars() {
@@ -4610,6 +4639,9 @@
 
   // ---------- API for rooms.js ----------
   window.FS = Object.assign(window.FS || {}, {
+    yt: { connect: () => ytConnect(), signOut: () => ytSignOut(), signedIn: () => ytLinked(), name: () => ytData.channel?.title || "" },
+    gcal: { connected: () => !!store.get("gConnected", false), connect: () => $("#gConnect")?.click(), disconnect: () => $("#gDisconnect")?.click() },
+    showSettingsTab: (k) => { openPanel?.("settingsPanel"); FS_settingsTab?.(k); },
     $, $$, toast, escapeHtml, icon: window.icon, openPanel, closePanels, playSound, store,
     settings, saveSettings, tagColor, modeLabels,
     timerState,

@@ -78,6 +78,8 @@ async function init() {
     await loadFirebase();
     fb.A.onAuthStateChanged(fb.auth, async (u) => {
       user = u; authKnown = true;
+      renderSignins(); watchFriends();
+      if (u) ensureProfile().then(() => { const pf = store.get("pendingFriend", null); if (pf) { store.set("pendingFriend", null); addFriend(pf); } });
       if (u && !room && !browsing) {
         let code = pendingCode || store.get("roomCode", null);
         pendingCode = null;
@@ -1113,4 +1115,198 @@ if (inviteCode) {
   history.replaceState(null, "", location.pathname);
   setTimeout(() => FS.openPanel("roomsPanel"), 600);
 }
+
+/* ================= sign-ins (Settings → Sign-ins) ================= */
+function renderSignins() {
+  const box = $("#signinList"); if (!box) return;
+  const yt = FS.yt || {}, g = FS.gcal || {};
+  const row = (ic, title, sub, on, btn) => `<div class="si-row ${on ? "on" : ""}"><span class="si-ic">${ic}</span><span class="si-txt"><b>${title}</b><small>${sub}</small></span>${btn}</div>`;
+  const G = '<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 6 12 6z"/></svg>';
+  const YT = '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0033"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>';
+  const CAL = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3" fill="#fff"/><rect x="3" y="4" width="18" height="5" rx="2" fill="#4285F4"/><text x="12" y="18.5" font-size="8" font-weight="700" text-anchor="middle" fill="#4285F4" font-family="Inter,sans-serif">31</text></svg>';
+  box.innerHTML =
+    row(G, "Google account", !configured ? "Rooms aren't set up on this site" : user ? `${esc(user.displayName || myName())} · ${esc(user.email || "")}` : "For Rooms and Friends", !!user,
+      !configured ? "" : user ? `<button class="btn ghost small" data-si="g-out">Sign out</button>` : `<button class="btn primary small" data-si="g-in">Sign in</button>`) +
+    row(YT, "YouTube", yt.signedIn?.() ? (yt.name?.() ? `Signed in as ${esc(yt.name())}` : "Signed in") : "Your playlists, liked videos and search", !!yt.signedIn?.(),
+      yt.signedIn?.() ? `<button class="btn ghost small" data-si="yt-out">Sign out</button>` : `<button class="btn primary small" data-si="yt-in">Sign in</button>`) +
+    row(CAL, "Google Calendar", g.connected?.() ? "Connected · your events show in the calendar" : "Show your upcoming events", !!g.connected?.(),
+      g.connected?.() ? `<button class="btn ghost small" data-si="cal-out">Disconnect</button>` : `<button class="btn primary small" data-si="cal-in">Connect</button>`);
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-si]"); if (!b) return;
+  const a = b.dataset.si;
+  if (a === "g-in") { await loadFirebase(); await signIn(); }
+  if (a === "g-out") { await signOut(); }
+  if (a === "yt-in") FS.yt?.connect();
+  if (a === "yt-out") FS.yt?.signOut();
+  if (a === "cal-in") FS.gcal?.connect();
+  if (a === "cal-out") FS.gcal?.disconnect();
+  setTimeout(renderSignins, 400); setTimeout(renderSignins, 2500);
+});
+
+/* ================= friends ================= */
+// users/{uid}: { name, photo, code }   users/{uid}/friends/{fid}: { uid, name, photo, status: in|out|friends, lastAt, lastText, lastBy }
+// dms/{a_b}: { members: [a, b] }   dms/{a_b}/messages: { uid, name, text, kind: text|invite|music, code?, roomName?, url?, at }
+let friends = [], friendsUnsub = null, myCode = null, dmWith = null, dmUnsub = null, dmMsgs = [];
+const dmRead = store.get("dmRead", {});
+const pairOf = (a, b) => [a, b].sort().join("_");
+const userRef = (uid) => fb.F.doc(fb.db, "users", uid);
+const friendRef = (uid, fid) => fb.F.doc(fb.db, "users", uid, "friends", fid);
+
+async function ensureProfile() {
+  if (!user) return;
+  const { F } = fb;
+  try {
+    const snap = await F.getDoc(userRef(user.uid));
+    myCode = snap.exists() && snap.data().code;
+    if (!myCode) myCode = Array.from({ length: 6 }, () => ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)]).join("");
+    await F.setDoc(userRef(user.uid), { name: myName(), photo: user.photoURL || "", code: myCode, updatedAt: F.serverTimestamp() }, { merge: true });
+  } catch (err) { console.warn("profile", err); }
+  renderFriends();
+}
+function watchFriends() {
+  friendsUnsub?.(); friendsUnsub = null; friends = [];
+  if (!user) { renderFriends(); return; }
+  friendsUnsub = fb.F.onSnapshot(fb.F.collection(fb.db, "users", user.uid, "friends"), (snap) => {
+    const before = new Map(friends.map((f) => [f.uid, f]));
+    friends = snap.docs.map((d) => d.data());
+    friends.forEach((f) => {
+      const old = before.get(f.uid);
+      if (old && f.status === "in" && old.status !== "in") toast(`${firstName(f.name)} wants to be friends`);
+      if (old && f.status === "friends" && old.status === "out") toast(`${firstName(f.name)} accepted your friend request`);
+      if (old && f.lastBy === f.uid && ms(f.lastAt) > ms(old.lastAt) && dmWith !== f.uid) toast(`${firstName(f.name)}: ${f.lastText}`);
+    });
+    updateFriendBadge(); renderFriends();
+  }, (err) => console.warn("friends", err));
+}
+function unreadOf(f) { return f.status === "friends" && f.lastBy === f.uid && ms(f.lastAt) > (dmRead[f.uid] || 0); }
+function updateFriendBadge() {
+  const n = friends.filter((f) => f.status === "in" || unreadOf(f)).length;
+  const t = $('#settingsPanel .set-tabs button[data-st="friends"]'); if (t) t.dataset.badge = n || "";
+}
+async function addFriend(code) {
+  code = (code || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) { toast("Friend codes are 6 letters or numbers"); return; }
+  if (code === myCode) { toast("That's your own code 🙂"); return; }
+  const { F } = fb;
+  try {
+    const q = await F.getDocs(F.query(F.collection(fb.db, "users"), F.where("code", "==", code), F.limit(1)));
+    if (q.empty) { toast("No one has that code. Check it and try again"); return; }
+    const them = q.docs[0], t = them.data();
+    if (friends.some((f) => f.uid === them.id && f.status === "friends")) { toast(`You're already friends with ${firstName(t.name)}`); return; }
+    const incoming = friends.find((f) => f.uid === them.id && f.status === "in");
+    if (incoming) { await acceptFriend(incoming); return; }
+    await F.setDoc(friendRef(user.uid, them.id), { uid: them.id, name: t.name || "Friend", photo: t.photo || "", status: "out", at: F.serverTimestamp() });
+    await F.setDoc(friendRef(them.id, user.uid), { uid: user.uid, name: myName(), photo: user.photoURL || "", status: "in", at: F.serverTimestamp() });
+    toast(`Request sent to ${firstName(t.name)}`);
+  } catch (err) { fail(err, "Couldn't send the request"); }
+}
+async function acceptFriend(f) {
+  const { F } = fb;
+  try {
+    await F.setDoc(friendRef(user.uid, f.uid), { status: "friends", at: F.serverTimestamp() }, { merge: true });
+    await F.updateDoc(friendRef(f.uid, user.uid), { status: "friends", name: myName(), photo: user.photoURL || "" });
+    toast(`You and ${firstName(f.name)} are friends now`);
+  } catch (err) { fail(err, "Couldn't accept"); }
+}
+async function removeFriend(f) {
+  const { F } = fb;
+  try { await F.deleteDoc(friendRef(user.uid, f.uid)); } catch {}
+  try { await F.deleteDoc(friendRef(f.uid, user.uid)); } catch {}
+  if (dmWith === f.uid) closeDm();
+}
+async function sendDm(f, data) {
+  const { F } = fb, pair = pairOf(user.uid, f.uid);
+  try {
+    await F.setDoc(F.doc(fb.db, "dms", pair), { members: [user.uid, f.uid].sort() }, { merge: true });
+    await F.addDoc(F.collection(fb.db, "dms", pair, "messages"), { uid: user.uid, name: myName(), text: "", kind: "text", ...data, at: F.serverTimestamp() });
+    const preview = data.kind === "invite" ? "invited you to a room" : data.kind === "music" ? "shared some music" : data.text;
+    const meta = { lastAt: F.serverTimestamp(), lastText: preview.slice(0, 80), lastBy: user.uid };
+    await F.setDoc(friendRef(user.uid, f.uid), meta, { merge: true });
+    await F.updateDoc(friendRef(f.uid, user.uid), meta);
+  } catch (err) { fail(err, "Couldn't send"); }
+}
+function openDm(uid) {
+  dmWith = uid; dmMsgs = []; dmUnsub?.();
+  const pair = pairOf(user.uid, uid);
+  dmUnsub = fb.F.onSnapshot(fb.F.query(fb.F.collection(fb.db, "dms", pair, "messages"), fb.F.orderBy("at", "desc"), fb.F.limit(60)), (snap) => {
+    dmMsgs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
+    dmRead[uid] = Date.now(); store.set("dmRead", dmRead); updateFriendBadge(); renderFriends();
+  }, (err) => console.warn("dm", err));
+  renderFriends();
+}
+function closeDm() { dmUnsub?.(); dmUnsub = null; dmWith = null; dmMsgs = []; renderFriends(); }
+
+function renderFriends() {
+  const box = $("#friendsBox"); if (!box) return;
+  if (!configured) { box.innerHTML = `<p class="set-hint">Friends need Rooms to be set up on this site (see ROOMS-SETUP.md).</p>`; return; }
+  if (!user) {
+    box.innerHTML = `<div class="fr-empty"><b>Study with your friends</b><p>Add friends with a code, chat privately, invite them to your room and share what you're listening to.</p><button class="btn primary" data-si="g-in">Sign in with Google</button></div>`;
+    return;
+  }
+  // a chat is open
+  if (dmWith) {
+    const f = friends.find((x) => x.uid === dmWith) || { name: "Friend" };
+    const msgs = dmMsgs.map((m) => {
+      const me = m.uid === user.uid;
+      let inner = linkify(m.text || "");
+      if (m.kind === "invite") inner = `<span class="dm-card"><b>${me ? "You invited them to" : "Join me in"} ${esc(m.roomName || "my room")}</b>${me ? "" : `<button class="btn primary small" data-fr="join" data-code="${esc(m.code)}">Join room</button>`}</span>`;
+      if (m.kind === "music") inner = `<span class="dm-card"><b>${me ? "You shared" : "Listen with me"}</b><small>${esc(m.title || m.url || "")}</small>${`<button class="btn primary small" data-fr="play" data-url="${esc(m.url)}">Play</button>`}</span>`;
+      return `<div class="dm-msg ${me ? "me" : ""}"><span class="dm-bubble">${inner}</span><small>${m.at ? timeOf(ms(m.at)) : "sending…"}</small></div>`;
+    }).join("") || `<p class="set-hint" style="text-align:center;margin:24px 0">Say hi to ${esc(firstName(f.name))} 👋</p>`;
+    box.innerHTML = `
+      <div class="dm">
+        <div class="dm-head"><button class="icon-btn" data-fr="back" aria-label="Back">${icon("back")}</button>${avatar(f.photo, f.name)}<b>${esc(f.name)}</b>
+          <span class="dm-acts">
+            <button class="btn ghost small" data-fr="invite" data-uid="${f.uid}" ${room ? "" : "disabled title=\"Join or make a room first\""}>Invite to my room</button>
+            <button class="btn ghost small" data-fr="share" data-uid="${f.uid}" ${FS.currentMusic() ? "" : "disabled title=\"Play something first\""}>Share my music</button>
+          </span></div>
+        <div class="dm-list" id="dmList">${msgs}</div>
+        <form class="dm-form" data-uid="${f.uid}"><input name="t" maxlength="500" placeholder="Message ${esc(firstName(f.name))}" autocomplete="off" /><button class="btn primary small">Send</button></form>
+      </div>`;
+    const l = $("#dmList"); if (l) l.scrollTop = l.scrollHeight;
+    return;
+  }
+  const req = friends.filter((f) => f.status === "in"), sent = friends.filter((f) => f.status === "out"), fr = friends.filter((f) => f.status === "friends")
+    .sort((a, b) => ms(b.lastAt || b.at) - ms(a.lastAt || a.at));
+  const person = (f, actions, sub = "") => `<div class="fr-row">${avatar(f.photo, f.name)}<span class="fr-txt"><b>${esc(f.name)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${actions}</div>`;
+  box.innerHTML = `
+    <div class="fr-code"><span><small>Your friend code</small><b>${myCode || "······"}</b></span>
+      <button class="btn ghost small" data-fr="copy">Copy</button><button class="btn ghost small" data-fr="link">Share link</button></div>
+    <form class="fr-add"><input name="c" maxlength="6" placeholder="Friend's code" autocapitalize="characters" autocomplete="off" /><button class="btn primary small">Add</button></form>
+    ${req.length ? `<h5 class="fr-h">Requests</h5>` + req.map((f) => person(f, `<button class="btn primary small" data-fr="accept" data-uid="${f.uid}">Accept</button><button class="btn ghost small" data-fr="remove" data-uid="${f.uid}">Decline</button>`, "wants to be friends")).join("") : ""}
+    <h5 class="fr-h">Friends${fr.length ? ` · ${fr.length}` : ""}</h5>
+    ${fr.length ? fr.map((f) => person(f, `${unreadOf(f) ? '<i class="fr-dot"></i>' : ""}<button class="btn ghost small" data-fr="chat" data-uid="${f.uid}">Chat</button><button class="icon-btn fr-more" data-fr="remove" data-uid="${f.uid}" title="Remove friend" aria-label="Remove friend">×</button>`,
+      f.lastText ? esc((f.lastBy === user.uid ? "You: " : "") + f.lastText) : "Tap Chat to say hi")).join("")
+      : `<p class="set-hint">No friends yet. Send someone your code, or type theirs above.</p>`}
+    ${sent.length ? `<h5 class="fr-h">Waiting for them</h5>` + sent.map((f) => person(f, `<button class="btn ghost small" data-fr="remove" data-uid="${f.uid}">Cancel</button>`, "request sent")).join("") : ""}`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-fr]"); if (!b || !$("#friendsBox")?.contains(b)) return;
+  const f = friends.find((x) => x.uid === b.dataset.uid);
+  switch (b.dataset.fr) {
+    case "copy": navigator.clipboard?.writeText(myCode || "").then(() => toast("Code copied")); break;
+    case "link": { const url = `${location.origin}${location.pathname}?friend=${myCode}`; if (navigator.share) navigator.share({ title: "Add me on focuspace", url }).catch(() => {}); else navigator.clipboard?.writeText(url).then(() => toast("Link copied")); break; }
+    case "accept": if (f) acceptFriend(f); break;
+    case "remove": if (f && (f.status !== "friends" || confirm(`Remove ${f.name} from your friends?`))) removeFriend(f); break;
+    case "chat": if (f) openDm(f.uid); break;
+    case "back": closeDm(); break;
+    case "invite": if (f && room) { await sendDm(f, { kind: "invite", code: room.code, roomName: room.data?.name || "my room" }); } break;
+    case "share": { const url = FS.currentMusic(); if (f && url) await sendDm(f, { kind: "music", url, title: $("#pbTitle")?.textContent || $(".pb-text b")?.textContent || "" }); break; }
+    case "join": { const code = b.dataset.code; browsing = false; await join(code); FS.openPanel("roomsPanel"); break; }
+    case "play": FS.loadMusic(b.dataset.url, true); toast("Playing"); break;
+  }
+});
+document.addEventListener("submit", async (e) => {
+  const fAdd = e.target.closest(".fr-add"), fDm = e.target.closest(".dm-form");
+  if (fAdd) { e.preventDefault(); await addFriend(fAdd.c.value); fAdd.c.value = ""; }
+  if (fDm) { e.preventDefault(); const t = fDm.t.value.trim(); if (!t) return; fDm.t.value = ""; const f = friends.find((x) => x.uid === fDm.dataset.uid); if (f) await sendDm(f, { kind: "text", text: t }); fDm.t?.focus(); }
+});
+/* ?friend=CODE links: open Friends and send a request after sign-in */
+const friendCode = new URLSearchParams(location.search).get("friend");
+if (friendCode) { history.replaceState(null, "", location.pathname); store.set("pendingFriend", friendCode); setTimeout(() => FS.showSettingsTab?.("friends"), 800); }
+setInterval(() => { if (!$("#settingsPanel")?.classList.contains("open")) return; renderSignins(); }, 3000);
+document.addEventListener("click", (e) => { if (e.target.closest('[data-st="signins"], [data-panel="settingsPanel"]')) setTimeout(renderSignins, 50); });
+renderSignins(); renderFriends();
+
 init();

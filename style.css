@@ -3194,3 +3194,149 @@ body:has(#fxSelect option[value="none"]:checked) #themesPanel .fx-rain { display
 .fp-timer { transition: translate .45s cubic-bezier(.3, 1.1, .4, 1); }
 .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) { translate: 0 -22px; }
 @media (hover: none) and (max-width: 720px) { .fp-timer:has(.timer-controls:hover) { translate: none; } }
+
+/* ===== focus page v4 (back to the old way): task box right under Start; the +min buttons push it down when they appear.
+   The page only grows downwards (its top is pinned), so nothing under the mouse moves and nothing flickers. ===== */
+.fp-timer, .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) { translate: none !important; --hv-y: 0px !important; }
+.fp-timer .quick-add, .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add {
+  height: auto !important; overflow: hidden !important; position: static; translate: none !important; }
+.fp-timer .quick-add { max-height: 0 !important; margin-top: 0 !important; opacity: 0; pointer-events: none;
+  transition: max-height .35s cubic-bezier(.3, 1, .4, 1), margin-top .35s cubic-bezier(.3, 1, .4, 1), opacity .25s !important; }
+.fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add { max-height: 46px !important; margin-top: 12px !important; opacity: 1; pointer-events: auto; }
+.fp-timer .quick-add button::before { display: none; }
+@media (min-width: 721px) {
+  body[data-view="focus"] .view-focus { align-self: start; margin-top: var(--fp-top, 12vh); }
+}
+@media (hover: none) and (max-width: 720px) { .fp-timer .quick-add { max-height: none !important; opacity: 1 !important; pointer-events: auto !important; margin-top: 12px !important; } }
+
+/* ===================== touch screens (iPad, phone): everything sized for a thumb ===================== */
+@media (pointer: coarse) {
+  /* corner buttons and page switcher */
+  .cbtn { width: 52px !important; height: 52px !important; border-radius: 17px !important; }
+  .cbtn .ic, .cbtn svg { width: 22px !important; height: 22px !important; }
+  .views { padding: 5px !important; border-radius: 18px !important; }
+  .views button { width: 50px !important; height: 44px !important; border-radius: 14px !important; }
+  .corner { gap: 10px !important; }
+  /* music bar */
+  .pbar { min-height: 60px !important; height: auto !important; }
+  .pb-btn { width: 44px !important; height: 44px !important; border-radius: 12px !important; }
+  .pb-btn .ic { width: 20px !important; height: 20px !important; }
+  #pbPlay .ic { width: 22px !important; height: 22px !important; }
+  .pb-art { width: 42px !important; height: 42px !important; }
+  /* focus page */
+  .fp-timer .seg.modes button, .modes button { min-height: 44px; padding: 0 18px !important; font-size: 15px !important; }
+  .tag-pill { min-height: 40px; padding: 0 16px !important; font-size: 14px !important; }
+  #startBtn, #swStart { min-height: 60px !important; min-width: 170px !important; font-size: 19px !important; border-radius: 999px !important; }
+  .fp-timer .timer-controls { gap: 16px !important; }
+  .fp-timer .timer-controls .round { width: 58px !important; height: 58px !important; }
+  .fp-timer .quick-add button { height: 42px !important; padding: 0 18px !important; font-size: 14.5px !important; }
+  .fp-timer .quick-add { gap: 10px !important; }
+  .fp-timer:has(.timer-controls:hover, .quick-add:hover) .quick-add, .fp-timer .quick-add { --qa-h: 50px; }
+  .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add { max-height: 54px !important; }
+  .task-card .task-pick input { height: 50px !important; font-size: 16px !important; }
+  .task-card .fg-row button, .fg-row button { width: 40px !important; height: 40px !important; font-size: 20px !important; }
+  .task-card .tc-row input[type="checkbox"], .task-card .tc-check { transform: scale(1.2); }
+  .fp-dot { width: 12px !important; height: 12px !important; padding: 8px; box-sizing: content-box; }
+  .scene-switch .round.sm { width: 44px !important; height: 44px !important; }
+  /* panels */
+  .panel .icon-btn.close { width: 42px !important; height: 42px !important; }
+  .panel .chip, #themeGrid .cat-row .chip { min-height: 42px !important; height: 42px !important; padding: 0 18px !important; font-size: 14.5px !important; }
+  .panel .seg.tabs button, .set-tabs button { min-height: 42px !important; font-size: 14.5px !important; }
+  .panel .btn { min-height: 46px; padding: 0 20px; font-size: 15px; }
+  .panel input[type="text"], .panel input[type="url"], .panel input[type="number"], .panel select { min-height: 46px !important; font-size: 16px !important; }
+  .check { min-height: 52px !important; font-size: 15.5px !important; }
+  .check input { width: 52px !important; height: 32px !important; }
+  .check input::after { width: 28px !important; height: 28px !important; }
+  .check input:checked::after { transform: translateX(20px) !important; }
+  input[type="range"] { height: 34px !important; }
+  input[type="range"]::-webkit-slider-thumb { width: 28px !important; height: 28px !important; margin-top: -11px !important; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 7px !important; }
+  input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; }
+  #soundList .sound { min-height: 104px !important; padding: 14px !important; }
+  #soundList .sound .snd-ic { width: 42px !important; height: 42px !important; }
+  #soundList .sound b { font-size: 14px !important; }
+  #recStyles button, #recStyles button .rs-disc { width: 52px !important; height: 52px !important; }
+  .task-row, .sub { min-height: 50px; }
+  .task-row input[type="checkbox"], .sub > input[type="checkbox"] { width: 24px !important; height: 24px !important; }
+  .task-act, .task-row .icon-btn, .sub .icon-btn { width: 40px !important; height: 40px !important; }
+}
+/* phones: the dock gets the same thumb sizes without running off the screen */
+@media (pointer: coarse) and (max-width: 720px) {
+  .cbtn { width: 48px !important; height: 48px !important; }
+  .views button { width: 46px !important; height: 42px !important; }
+  .corner.left { gap: 8px !important; }
+  .player .pbar #pbPlay { width: 48px !important; height: 48px !important; }
+}
+@media (pointer: coarse) and (max-width: 380px) { .cbtn { width: 44px !important; height: 44px !important; } .views button { width: 42px !important; } }
+@media (pointer: coarse) { .fp-dot { width: 8px !important; height: 8px !important; padding: 10px !important; background-clip: content-box !important; box-sizing: content-box !important; } }
+/* tone arm light: an ON AIR sign. Bright red, fades slowly on and off while music plays */
+.cma-led { r: 1.6px; fill: #ff2d2d !important; animation: onAir 2.4s ease-in-out infinite !important; filter: drop-shadow(0 0 1.5px #ff2d2d) drop-shadow(0 0 4px rgba(255, 45, 45, .9)) !important; }
+@keyframes onAir {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 1.5px #ff2d2d) drop-shadow(0 0 5px rgba(255,45,45,.95)); }
+  45% { opacity: 1; }
+  55% { opacity: .18; filter: none; }
+  90% { opacity: .18; filter: none; }
+}
+body:not(:has(#player.is-playing)) .cma-led { animation: none !important; opacity: .25 !important; filter: none !important; fill: #7a2a2a !important; }
+/* tone arm tracks the song: from the outer groove (start) inward toward the label (end), never onto the black centre */
+body:has(#player.is-playing) .cm-arm { transform: rotate(calc(var(--arm-a0, -6deg) + var(--arm-p, 0) * var(--arm-span, 23deg))) !important; transition: transform .9s linear !important; }
+/* record picker: room above and below so the chosen record's ring is never cut off */
+#recStyles { padding-top: 16px !important; padding-bottom: 34px !important; overflow-y: visible; }
+#recStyles button.active { transform: translateY(-2px) scale(1.04); }
+/* very short screens only: hide the tag pill and session dots so the task box never meets the music bar */
+body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill, body.fp-tight[data-view="focus"] .fp-timer .session-dots { display: none !important; }
+body.fp-tight[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 4px !important; }
+
+/* ===================== Sign-ins ===================== */
+.signin-list { display: flex; flex-direction: column; }
+.si-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.si-row + .si-row { border-top: 1px solid rgba(255,255,255,.07); }
+.si-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.08); flex-shrink: 0; }
+.si-ic svg { width: 24px; height: 24px; }
+.si-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.si-txt b { font-size: 14.5px; font-weight: 600; }
+.si-txt small { font-size: 12.5px; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si-row.on .si-txt small { color: #6ee7a8; }
+
+/* ===================== Friends ===================== */
+.set-tabs button[data-badge]:not([data-badge=""]) { position: relative; }
+.set-tabs button[data-badge]:not([data-badge=""])::after { content: attr(data-badge); position: absolute; top: 2px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+  background: #ff3b30; color: #fff; font: 700 10px/16px var(--font); }
+.fr-empty { text-align: center; padding: 18px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.fr-empty b { font-size: 16px; } .fr-empty p { font-size: 13.5px; color: rgba(255,255,255,.62); max-width: 30ch; }
+.fr-code { display: flex; align-items: center; gap: 8px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--ui, #f5b16b) 22%, transparent), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.08); }
+.fr-code span { flex: 1; display: flex; flex-direction: column; }
+.fr-code small { font-size: 12px; color: rgba(255,255,255,.6); }
+.fr-code b { font: 700 24px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .18em; }
+.fr-add { display: flex; gap: 8px; }
+.fr-add input { flex: 1; text-transform: uppercase; letter-spacing: .12em; font-family: ui-monospace, monospace; }
+.fr-h { margin: 8px 0 0; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+.fr-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.fr-row + .fr-row { border-top: 1px solid rgba(255,255,255,.06); }
+.fr-row .av, .dm-head .av { width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; object-fit: cover; display: grid; place-items: center; background: rgba(255,255,255,.12); font-weight: 700; }
+.fr-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.fr-txt b { font-size: 14.5px; font-weight: 600; }
+.fr-txt small { font-size: 12.5px; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 8px #ff3b30; flex-shrink: 0; }
+.fr-more { width: 32px; height: 32px; font-size: 18px; color: rgba(255,255,255,.5); }
+/* private chat */
+.dm { display: flex; flex-direction: column; gap: 10px; }
+.dm-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dm-head > b { font-size: 15.5px; flex: 1; }
+.dm-acts { display: flex; gap: 6px; width: 100%; }
+.dm-acts .btn { flex: 1; }
+.dm-acts .btn:disabled { opacity: .4; cursor: not-allowed; }
+.dm-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; min-height: 200px; overflow-y: auto; padding: 10px; border-radius: 16px; background: rgba(0,0,0,.18); }
+.dm-msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 82%; }
+.dm-msg.me { align-self: flex-end; align-items: flex-end; }
+.dm-bubble { padding: 8px 12px; border-radius: 18px; background: rgba(255,255,255,.12); font-size: 14.5px; line-height: 1.4; word-break: break-word; }
+.dm-msg.me .dm-bubble { background: #0a84ff; color: #fff; }
+.dm-msg small { font-size: 10.5px; color: rgba(255,255,255,.4); margin: 2px 6px 0; }
+.dm-card { display: flex; flex-direction: column; gap: 6px; min-width: 180px; }
+.dm-card small { color: rgba(255,255,255,.7); font-size: 12px; }
+.dm-card .btn { align-self: flex-start; }
+.dm-form { display: flex; gap: 8px; }
+.dm-form input { flex: 1; }
+#settingsPanel .set-tabs { display: flex !important; gap: 2px; }
+#settingsPanel .set-tabs button { flex: 1 1 auto; white-space: nowrap; padding: 0 8px !important; font-size: 13px !important; }
+#settingsPanel .set-tabs button[data-st="time"] { flex-grow: 1.6; }
