@@ -3792,6 +3792,8 @@
     requestAnimationFrame(frame);
   })();
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
+  // iPhone/iPad only show "pressed" button styles when the page listens for touches
+  document.addEventListener("touchstart", () => {}, { passive: true });
   // if the mouse is over an embedded frame (YouTube, an app window…) the page never hears it move:
   // treat the page losing focus or the pointer leaving it as "awake", so buttons never get stuck hidden
   addEventListener("blur", () => { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); });

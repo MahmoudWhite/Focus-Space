@@ -362,7 +362,8 @@ body.embed .time { font-size: clamp(64px, 20vw, 140px); }
   .view-ambient { bottom: 76px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+  /* "Reduce motion" (often on for iPhone / iPad): no drifting or zooming, but buttons and fades still respond */
+  .bg.kenburns, .bg .art-svg * { animation: none !important; }
 }
 
 /* =====================================================
@@ -2339,7 +2340,7 @@ body[data-tstyle="default"] .fp-timer .time { font-size: clamp(80px, min(18vw, 2
 .fp-timer .timer-controls #skipBtn { transform: translateX(-78px) scale(.6); opacity: 0; pointer-events: none; }
 .fp-timer .timer-controls:hover .round, .fp-timer .timer-controls:focus-within .round { transform: none; opacity: 1; pointer-events: auto; }
 .fp-timer .timer-controls:hover #resetBtn:hover, .fp-timer .timer-controls:hover #skipBtn:hover { transform: translateY(-2px) scale(1.06); }
-@media (hover: none) { .fp-timer .timer-controls .round { transform: none !important; opacity: 1 !important; pointer-events: auto !important; } .fp-timer .quick-add { max-height: 44px; margin-top: 14px !important; opacity: 1; } }
+@media (hover: none) and (max-width: 720px) { .fp-timer .timer-controls .round { transform: none !important; opacity: 1 !important; pointer-events: auto !important; } .fp-timer .quick-add { max-height: 44px; margin-top: 14px !important; opacity: 1; } }
 
 /* ================= glass: stronger range + every glass piece follows it ================= */
 .cbtn:not(.active), .views, .player, .task-card, .scene-switch, .chat-field, .island,
@@ -2396,7 +2397,7 @@ body[data-tstyle="default"] .timer-face .progress-bar, body[data-tstyle="flip"] 
 .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .quick-add { max-height: 44px; margin-top: 14px !important; opacity: 1; }
 .fp-timer .task-card { margin-bottom: 40px !important; transition: margin .35s var(--ease), padding .3s var(--ease) !important; }
 .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .task-card { margin-bottom: 0 !important; }
-@media (hover: none) { .fp-timer .task-card { margin-bottom: 0 !important; } }
+@media (hover: none) and (max-width: 720px) { .fp-timer .task-card { margin-bottom: 0 !important; } }
 .timer-face .prog-hit { position: relative; z-index: 3; }
 /* page dots sit under the music bar, at the very bottom */
 .fp-nav { position: fixed !important; bottom: 8px !important; left: 50%; translate: -50% 0; z-index: 6; }
@@ -2820,3 +2821,66 @@ body[data-tstyle="default"] .fp-timer .time { font-size: clamp(72px, min(17vw, 2
 .goal-form input[name=unit] { grid-column: 1 / -1; grid-row: 2; }
 .goal-form .btn, .goal-form .link-btn { grid-row: 3 !important; }
 .goal-form .btn { grid-column: 1 / span 2 !important; justify-self: start; } .goal-form .link-btn { grid-column: 3 !important; }
+
+/* ================= touch: buttons react to your finger (iPhone / iPad) ================= */
+html { -webkit-tap-highlight-color: transparent; }
+button, .cbtn, .chip, .theme, .btn, .views button, .round, .ya-app, .yt-item, .lofi-card { -webkit-touch-callout: none; }
+@media (hover: none) {
+  button, .cbtn, .chip, .theme, .btn, .round, .yt-item, .lofi-card, .task-row, .sub {
+    transition-property: scale, opacity, background, background-color, color, box-shadow, border-color, transform !important;
+    transition-duration: .22s !important; transition-timing-function: cubic-bezier(.3, 1.5, .5, 1) !important; }
+  button:active, .cbtn:active, .chip:active, .theme:active, .btn:active, .round:active, .yt-item:active, .lofi-card:active { scale: .93; transition-duration: .08s !important; }
+  #startBtn:active, #swStart:active { scale: .96; }
+  .cbtn:active, .round:active { background: rgba(255,255,255,.22) !important; }
+  .chip:active, .yt-item:active, .task-row:active { background: rgba(255,255,255,.12) !important; }
+  [data-tip]::after { display: none !important; }
+}
+
+/* ================= phone: calm, roomy, one tidy dock at the bottom ================= */
+@media (max-width: 720px) {
+  :root { --dock: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: 4; pointer-events: none;
+    background: linear-gradient(to top, rgba(0,0,0,.45), rgba(0,0,0,0)); }
+  .topbar { padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 0 !important; }
+  .quote, #fullscreenBtn { display: none !important; }
+  /* the dock: tools on the left, pages on the right, all one height, easy to hit with a thumb */
+  .corner { bottom: var(--dock) !important; z-index: 7; }
+  .corner.left { left: 14px !important; flex-direction: row !important; gap: 8px !important; }
+  .corner.right { right: 14px !important; gap: 8px !important; }
+  .cbtn { width: 46px !important; height: 46px !important; border-radius: 15px !important; }
+  .cbtn .ic, .cbtn svg { width: 20px !important; height: 20px !important; }
+  .views { padding: 4px !important; border-radius: 16px !important; }
+  .views button { width: 42px !important; height: 38px !important; border-radius: 12px !important; }
+  /* everything else sits above the dock, never on it */
+  .player { left: 12px !important; right: 12px !important; width: auto !important; bottom: calc(var(--dock) + 58px) !important; transform: none !important; max-width: none !important; }
+  body[data-view] .view-ambient { bottom: calc(var(--dock) + 60px) !important; }
+  body[data-view]:has(#player:not(.hidden)) .view-ambient { bottom: calc(var(--dock) + 132px) !important; }
+  /* the mini player on a phone: just play/pause, the title and close */
+  .player .pbar #pbPrev, .player .pbar #pbNext, .player .pbar .pb-vol, .player .pbar #pbVol, .player .pbar #pbVolBtn, .player .pbar #pbQueue, .player .pbar [data-act="queue"] { display: none !important; }
+  .fp-nav { bottom: calc(var(--dock) + 62px) !important; }
+  body.has-music .fp-nav { bottom: calc(var(--dock) + 130px) !important; }
+  body[data-view="focus"] .stage { padding: 70px 0 150px !important; }
+  body[data-view="focus"].has-music .stage { padding-bottom: 210px !important; }
+  /* focus page: bigger, simpler */
+  .fp-timer .seg.modes button, .modes button { padding: 9px 14px !important; font-size: 14px !important; }
+  .fp-timer .task-card { width: calc(100vw - 32px) !important; }
+  .fp-timer .timer-controls { gap: 14px; }
+  .fp-timer .timer-controls .round { width: 52px !important; height: 52px !important; }
+  #startBtn { min-height: 56px; min-width: 150px; font-size: 18px; }
+  .fp-timer .session-dots { margin-bottom: 14px !important; }
+  /* panels open as a sheet from the bottom, above the dock */
+  .panel, .panel.wide { left: 8px !important; right: 8px !important; width: auto !important; bottom: calc(var(--dock) + 58px) !important;
+    max-height: calc(100dvh - 140px) !important; border-radius: 24px !important; }
+  .panel input, .panel select, .panel textarea { font-size: 16px !important; } /* stops iPhone zooming in when you type */
+  .chip { padding: 8px 13px !important; }
+  .theme-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .toast { max-width: calc(100vw - 120px); }
+  .welcome-card input { font-size: 18px; }
+}
+@media (max-width: 380px) {
+  .cbtn { width: 42px !important; height: 42px !important; }
+  .views button { width: 38px !important; height: 36px !important; }
+}
+/* phones & tablets can't run the Chrome helper: don't show its setup notes there */
+.helper-status { font-size: 12px; line-height: 1.4; }
+@media (hover: none) and (pointer: coarse) { .helper-status, .helper-note { display: none !important; } }
