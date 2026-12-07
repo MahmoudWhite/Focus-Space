@@ -11,8 +11,15 @@
       catch { return fallback; }
     },
     set(k, v) {
-      try { localStorage.setItem("fs_" + k, JSON.stringify(v)); return true; }
-      catch { return false; }
+      const val = JSON.stringify(v);
+      try { localStorage.setItem("fs_" + k, val); return true; }
+      catch {
+        // storage full (big custom pictures, caches…): drop throw-away caches and try again, so sign-ins and settings still save
+        try {
+          Object.keys(localStorage).filter((x) => /^fs_(ghls_|lofiLive|thumb|cache|mixkit|chatCache)/i.test(x) && x !== "fs_" + k).forEach((x) => localStorage.removeItem(x));
+          localStorage.setItem("fs_" + k, val); return true;
+        } catch { console.warn("focuspace: storage is full, couldn't save", k); return false; }
+      }
     },
   };
   const pad = (n) => String(n).padStart(2, "0");
