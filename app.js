@@ -3142,24 +3142,33 @@
   }
   let themeCat = store.get("themeCat", "Animated");
   // your own pictures in /images: bg1, bg2, … (stops after two missing numbers in a row), plus the old named ones
-  const probe = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = src; });
+  const probe = (src) => fetch(src, { method: "HEAD", cache: "no-cache" }).then((r) => r.ok && !/text\/html/.test(r.headers.get("content-type") || "")).catch(() => false);
   let mineCache = null;
   async function findMine() {
     const grid = $("#mineGrid"); if (!grid) return;
-    const tileFor = (file, name) => `<button class="theme photo ${settings.theme === "photo:" + file ? "active" : ""}" data-theme="photo:${file}" style="background-image:url('${file}')"><small>${escapeHtml(name)}</small></button>`;
-    if (!mineCache) {
-      const found = []; let miss = 0;
+    const tileFor = (file, name) => /\.(mp4|webm|mov)$/i.test(file)
+      ? `<button class="theme photo vid-tile ${settings.videoBg === file ? "active" : ""}" data-local="${file}"><video muted loop playsinline preload="metadata" src="${file}#t=1"></video><i class="live-badge anim">▶ MOVING</i><small>${escapeHtml(name)}</small></button>`
+      : `<button class="theme photo ${settings.theme === "photo:" + file ? "active" : ""}" data-theme="photo:${file}" style="background-image:url('${file}')">${/\.gif$/i.test(file) ? `<i class="live-badge anim">GIF</i>` : ""}<small>${escapeHtml(name)}</small></button>`;
+    const scan = async (dir, exts, label, out) => {
+      let miss = 0;
       for (let i = 1; i <= 200 && miss < 2; i++) {
         let hit = null;
-        for (const ext of ["jpg", "png", "webp", "jpeg"]) { const f = `images/bg${i}.${ext}`; if (await probe(f)) { hit = f; break; } }
-        if (hit) { found.push([hit, `My picture ${i}`]); miss = 0; } else miss++;
-        if (!$("#mineGrid")) return;
+        for (const ext of exts) { const f = `${dir}/bg${i}.${ext}`; if (await probe(f)) { hit = f; break; } }
+        if (hit) { out.push([hit, `${label} ${i}`]); miss = 0; } else miss++;
+        if (!$("#mineGrid")) return false;
       }
+      return true;
+    };
+    if (!mineCache) {
+      const found = [];
+      if (!(await scan("videos", ["mp4", "webm", "mov"], "My video", found))) return;
+      if (!(await scan("images", ["jpg", "png", "webp", "jpeg", "gif"], "My picture", found))) return;
+      for (const f of localVideos) if (await probe(f)) found.push([f, f.replace(/^videos\//, "").replace(/\.\w+$/, "")]);
       for (const lp of localPhotos) if (await probe(lp.file)) found.push([lp.file, lp.name]);
       mineCache = found;
     }
     const g = $("#mineGrid"); if (!g) return;
-    g.innerHTML = mineCache.length ? mineCache.map(([f, n]) => tileFor(f, n)).join("") : `<p class="muted small">No pictures found yet.</p>`;
+    g.innerHTML = mineCache.length ? mineCache.map(([f, n]) => tileFor(f, n)).join("") : `<p class="muted small">Nothing yet. Add some with the steps below.</p>`;
   }
   function renderThemes() {
     const tile = (t) => t.art && window.FS_ART?.[t.art]
@@ -3169,10 +3178,10 @@
       : t.video
       ? `<button class="theme photo ${settings.videoBg && settings.videoBg.includes(t.video) ? "active" : ""}" data-video="${t.video}" style="background-image:url('https://i.ytimg.com/vi/${t.video}/mqdefault.jpg')"><i class="live-badge anim">▶ MOVING</i><small>${t.name}</small></button>`
       : `<button class="theme photo" data-theme="u:${t.id}" data-fx="${t.fx || "none"}" data-level="${t.level ?? ""}" style="background-image:url('${U(t.id, 400)}')"><img src="${U(t.id, 400)}" alt="" hidden onerror="this.parentElement.remove()" />${t.fx ? `<i class="live-badge">LIVE</i>` : ""}<small>${t.name}</small></button>`;
-    const cats = [...sceneLib.map((c) => c.cat), "Colors", "My pictures"];
+    const cats = [...sceneLib.map((c) => c.cat), "Colors", "My backgrounds"];
     let html = `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
-    if (themeCat === "My pictures") {
-      html += `<div class="theme-grid" id="mineGrid"></div><p class="muted small mine-help">Put your own pictures in the <b>images</b> folder of your site, named <b>bg1.jpg</b>, <b>bg2.jpg</b>, <b>bg3.jpg</b>… (.png and .webp work too), then upload them to GitHub. They show up here.</p>`;
+    if (themeCat === "My backgrounds") {
+      html += `<div class="theme-grid" id="mineGrid"><p class="muted small">Looking for your backgrounds…</p></div><p class="muted small mine-help"><b>Pictures &amp; GIFs:</b> put them in the <b>images</b> folder named <b>bg1.jpg</b>, <b>bg2.gif</b>… · <b>Videos:</b> put them in the <b>videos</b> folder named <b>bg1.mp4</b>, <b>bg2.mp4</b>… Upload to GitHub and they show up here.</p>`;
       setTimeout(findMine, 0);
     } else if (themeCat === "Colors") {
       html += `<div class="theme-grid">` + Object.entries(themes).map(([k, t]) =>

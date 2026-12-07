@@ -1,13 +1,11 @@
 # Your own moving backgrounds
 
-Put looping video files here, and they show up in **Backgrounds → Animated → Your videos**.
-They load from your own site, so they work without YouTube.
-
-Use these exact names (you don't need all of them):
-
-`fireplace.mp4`, `rain.mp4`, `city.mp4`, `snow.mp4`, `night.mp4`, `cozy.mp4`, `lofi.mp4`, `aurora.mp4`
+Put videos in this folder named **bg1.mp4, bg2.mp4, bg3.mp4, …** (numbers in order). `.webm` works too.
+Upload them to GitHub with the rest of the site, and they show up in **Backgrounds → My backgrounds**.
 
 Tips
-- Free 4K loops: https://mixkit.co/free-stock-video/ and https://www.pexels.com/videos/ (free to use).
-- Keep each file under **25 MB**: GitHub's website won't upload bigger files. A 10–20 second 1080p loop is usually 5–20 MB.
-- Short, seamless loops (fire, rain, snow, city lights) look best.
+- Short loops (10–30 seconds) work best; they repeat smoothly.
+- GitHub's website only accepts files up to **25 MB** — keep each video under that
+  (1080p, ~20 seconds, MP4/H.264 is usually fine; shrink with HandBrake or an online compressor).
+- Sound is always muted.
+- Moving GIFs go in the **images** folder instead (bg1.gif, bg2.gif…).
