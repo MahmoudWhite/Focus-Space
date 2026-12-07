@@ -3007,6 +3007,10 @@
       { name: "Katz's at night, NYC", id: "1548528761-ce696bd1b70d" },
       { name: "Under the neon, Reno", id: "1673144962194-23a210f7a772" },
       { name: "Classic diner at night", id: "1655269914371-243f5ef35ff1" },
+      { name: "Dreamy sky", id: "1712164325522-66f0388f62b4" },
+      { name: "Sunset over rooftops", id: "1768066474851-d6ba7c6b15a2" },
+      { name: "Swirling sunset clouds", id: "1775813597055-fe49c507d56b" },
+      { name: "Quiet cafe at night", id: "1758405155772-ef0f0077375c" },
     ] },
     { cat: "Rainy cities", items: [
       { name: "Rainy street lights", id: "1761579340221-e50ba39c3e57", fx: "rain", level: 0.5 },
@@ -3028,6 +3032,10 @@
       { name: "Rainy window lights", id: "1702395709241-6914fdcca9f2", fx: "rain", level: 0.35 },
       { name: "Rainy cobblestone lane", id: "1729834998191-06806c5def31", fx: "rain", level: 0.45 },
       { name: "Street in the rain", id: "1728193866990-9be5d4bcd72c", fx: "rain", level: 0.5 },
+      { name: "Rainy corner, Toronto", id: "1649905752762-c5bbeb7a160a", fx: "rain", level: 0.45 },
+      { name: "London after the rain", id: "1709483070980-54dfb396c1ff", fx: "rain", level: 0.35 },
+      { name: "Cafe terrace, wet night", id: "1768608194953-25925bc0c642", fx: "rain", level: 0.45 },
+      { name: "Rain on the window", id: "1577189777960-799f0283d2c2", fx: "rain", level: 0.4 },
     ] },
     { cat: "Rain", items: [
       { name: "Rainy city window", id: "1644249360770-a0e104b04587", fx: "rain", level: 0.45 },
@@ -3161,10 +3169,37 @@
     };
     if (!mineCache) {
       const found = [];
+      // 1) any file name: ask GitHub what's in /images and /videos (works when the repo is public)
+      const pretty = (name) => name.replace(/\.\w+$/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "My background";
+      const repo = (settings.ghRepo || "MahmoudWhite/Focus-Space").trim();
+      const ghList = async (dir) => {
+        const key = "ghls_" + repo + "_" + dir, c = store.get(key, null);
+        if (c && Date.now() - c.t < 10 * 60000) return c.files;
+        const r = await fetch(`https://api.github.com/repos/${repo}/contents/${dir}`, { headers: { Accept: "application/vnd.github+json" } });
+        if (!r.ok) throw new Error("gh " + r.status);
+        const files = (await r.json()).filter((x) => x.type === "file").map((x) => x.name);
+        store.set(key, { t: Date.now(), files }); return files;
+      };
+      let viaGh = false;
+      try {
+        const [imgs, vids] = await Promise.all([ghList("images"), ghList("videos")]);
+        vids.filter((n) => /\.(mp4|webm|mov)$/i.test(n)).sort().forEach((n) => found.push([`videos/${n}`, pretty(n)]));
+        imgs.filter((n) => /\.(jpe?g|png|webp|gif|avif)$/i.test(n)).sort().forEach((n) => found.push([`images/${n}`, pretty(n)]));
+        viaGh = true;
+      } catch {}
+      // 2) fallback (private repo / offline): bg1, bg2, … names
+      // 1b) a list.json shipped with the site (works even when GitHub can't be reached)
+      if (!viaGh) {
+        for (const [dir, re] of [["videos", /\.(mp4|webm|mov)$/i], ["images", /\.(jpe?g|png|webp|gif|avif)$/i]]) {
+          try { const r = await fetch(`${dir}/list.json`, { cache: "no-cache" }); if (r.ok) { const arr = await r.json(); arr.filter((n) => re.test(n)).forEach((n) => found.push([`${dir}/${n}`, pretty(n)])); viaGh = arr.length > 0 || viaGh; } } catch {}
+        }
+      }
+      if (!viaGh) {
       if (!(await scan("videos", ["mp4", "webm", "mov"], "My video", found))) return;
       if (!(await scan("images", ["jpg", "png", "webp", "jpeg", "gif"], "My picture", found))) return;
       for (const f of localVideos) if (await probe(f)) found.push([f, f.replace(/^videos\//, "").replace(/\.\w+$/, "")]);
       for (const lp of localPhotos) if (await probe(lp.file)) found.push([lp.file, lp.name]);
+      }
       mineCache = found;
     }
     const g = $("#mineGrid"); if (!g) return;
@@ -3181,7 +3216,7 @@
     const cats = [...sceneLib.map((c) => c.cat), "Colors", "My backgrounds"];
     let html = `<div class="chips">` + cats.map((c) => `<button class="chip ${c === themeCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("") + `</div>`;
     if (themeCat === "My backgrounds") {
-      html += `<div class="theme-grid" id="mineGrid"><p class="muted small">Looking for your backgrounds…</p></div><p class="muted small mine-help"><b>Pictures &amp; GIFs:</b> put them in the <b>images</b> folder named <b>bg1.jpg</b>, <b>bg2.gif</b>… · <b>Videos:</b> put them in the <b>videos</b> folder named <b>bg1.mp4</b>, <b>bg2.mp4</b>… Upload to GitHub and they show up here.</p>`;
+      html += `<div class="theme-grid" id="mineGrid"><p class="muted small">Looking for your backgrounds…</p></div><p class="muted small mine-help"><b>Pictures &amp; GIFs</b> go in the <b>images</b> folder, <b>videos</b> in the <b>videos</b> folder, with any names. Upload them to GitHub and they show up here (give it a minute after uploading).</p>`;
       setTimeout(findMine, 0);
     } else if (themeCat === "Colors") {
       html += `<div class="theme-grid">` + Object.entries(themes).map(([k, t]) =>

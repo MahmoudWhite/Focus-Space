@@ -1,11 +1,9 @@
 # Your own backgrounds
 
-Put pictures in this folder named **bg1.jpg, bg2.jpg, bg3.jpg, …** (numbers in order, up to 200).
-`.png`, `.webp` and `.jpeg` work too. Upload them to GitHub with the rest of the site, and they show up in
-**Backgrounds → My pictures**.
+Drop pictures (.jpg .png .webp .gif) here with **any name** — they show up in
+**Backgrounds → My backgrounds**, labelled by their file name.
 
-Tips
-- Landscape pictures look best, about 1920–2560 px wide.
-- Keep each one under ~1–2 MB so the site loads fast (you can shrink them at squoosh.app).
-- Your site is public, so use pictures you're allowed to share (your own, free-licence ones like Unsplash/Pexels,
-  or art the artist said you can use — give them credit).
+- The site asks GitHub what's in this folder (repo must stay public). As a backup it also reads
+  `list.json` here, so if you add a picture you can add its file name to that list too.
+- Landscape pictures about 1920–2560 px wide look sharpest; keep each under ~2 MB.
+- Your site is public, so use pictures you're allowed to share.
