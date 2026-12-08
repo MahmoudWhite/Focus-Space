@@ -537,6 +537,7 @@
   function stopTimer() {
     if (timer.running) tick();
     timer.running = false;
+    try { if (document.body.classList.contains("calm-idle") && document.body.dataset.view === "focus") calmExit(); } catch {}   // focus calm only while the timer runs
     if (ttype() === "countup") store.set("cuElapsed", timer.elapsed);
     clearInterval(timer.handle);
     saveStats();
@@ -1543,6 +1544,7 @@
   // ----- mini player + history -----
   const kindNames = { youtube: "YouTube", spotify: "Spotify", apple: "Apple Music", soundcloud: "SoundCloud" };
   let musicResume = null;   // where to continue the music after a reload
+  let embedAutoplay = 0;    // a pasted Apple Music / Spotify link waiting to start
   let history = store.get("musicHistory", []);
   const saveHistory = () => store.set("musicHistory", history.slice(0, 60));
 
@@ -1957,6 +1959,11 @@
   // opening Apple Music / Spotify any other way opens the real app window as before.
   function loadMusic(url, autoplay = true, title = null, pasted = false) {
     const app = appForUrl(url);
+    embedAutoplay = pasted && autoplay && (app === "apple" || app === "spotify") ? Date.now() : 0;
+    if (embedAutoplay) {   // the music bar can only follow Apple Music / Spotify with the up-to-date helper
+      const hv = document.documentElement.dataset.focuspaceExtVersion;
+      if (!hv || verLess(hv, NEED_HELPER)) setTimeout(() => toast(hv ? `Update your focuspace helper (you have ${hv}, need ${NEED_HELPER}) so the music bar can follow and control this` : "Install the focuspace helper so the music bar can follow and control this"), 1200);
+    }
     if (app && !(pasted && (app === "apple" || app === "spotify")) && !isDesktop && detectHelper()) {
       const real = url.trim().replace("://embed.music.apple.com", "://music.apple.com").replace("open.spotify.com/embed/", "open.spotify.com/");
       const item = addToHistory(url, app);
@@ -2324,7 +2331,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.11.0";
+  const NEED_HELPER = "1.12.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -2379,7 +2386,8 @@
     const A = APPS[st.app] || APPS.youtube;
     pl.dataset.kind = "youtube"; pl.dataset.src = "ytw"; pl.dataset.app = st.app || "youtube";
     pl.style.setProperty("--app", A.color);
-    pl.classList.remove("hidden"); pl.classList.add("min");
+    const inSite = !!ytwWin && $("#musicEmbed iframe")?.contentWindow === ytwWin;
+    pl.classList.remove("hidden"); if (!inSite) pl.classList.add("min");
     pl.classList.toggle("is-playing", !st.paused && !st.ended);
     pl.classList.toggle("muted", !!st.muted || st.volume === 0);
     $("#playerTitle").textContent = st.title || A.name;
@@ -2416,6 +2424,11 @@
     const srcOrigin = relayed ? location.origin : e.origin;
     e = { data: e.data, source: src, origin: srcOrigin, relayed };
     const d = { ...e.data, app: key };
+    if (d.type === "focuspace-yt-hello" && embedAutoplay && Date.now() - embedAutoplay < 30000 && e.source === $("#musicEmbed iframe")?.contentWindow) {
+      const win = e.source, org = e.origin; embedAutoplay = 0;
+      if (settings.ytShuffle) setTimeout(() => sendToApp(win, org, { type: "focuspace-yt-cmd", cmd: "shuffle", value: true }), 500);
+      [900, 2000, 3500, 6000].forEach((ms) => setTimeout(() => { if (!(ytw && ytwWin === win && !ytw.paused)) sendToApp(win, org, { type: "focuspace-yt-cmd", cmd: "play" }); }, ms));
+    }
     if (d.type === "focuspace-yt-hello") { if (!e.relayed) e.source?.postMessage({ type: "focuspace-yt-cmd", cmd: "glass", value: settings.perfYtGlass !== false }, e.origin); appHello.add(key); if (key === curApp) $("#yaWarn")?.classList.add("hidden"); return; }
     if (d.type === "focuspace-yt-started") {
       // you started something from inside the window: tuck the window away, the bar takes over
@@ -3820,8 +3833,7 @@
     calmT = setTimeout(() => {
       const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open") || document.activeElement?.matches?.("input, textarea, select");
       const v = document.body.dataset.view;
-      // Focus: while a timer runs. Home & Ambient: whenever you're still for a moment.
-      const ok = v === "focus" ? (timer.running || sw.running) : (v === "home" || v === "ambient");
+      const ok = v === "focus" ? timer.running : (v === "home" || v === "ambient");   // focus: only while the timer runs · Home & Ambient: whenever the mouse is still   // calm focus: only in focus mode, only while the timer runs
       if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !inOwnAppWindow()) calmEnter();
     }, 4000);
   }
@@ -4159,7 +4171,7 @@
     calmT = setTimeout(() => {
       const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open");
       const v = document.body.dataset.view;
-      const ok = v === "focus" ? (timer.running || sw.running) : (v === "home" || v === "ambient");
+      const ok = v === "focus" ? timer.running : (v === "home" || v === "ambient");   // focus: only while the timer runs · Home & Ambient: whenever the mouse is still   // calm focus: only in focus mode, only while the timer runs
       if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !document.body.classList.contains("calm-idle") && !inOwnAppWindow()) calmEnter();
     }, 1000);
   };
@@ -4176,6 +4188,8 @@
       if (out) setTimeout(() => { if (!Object.values(popupWins).some((w) => w && !w.closed)) calmSoon(); }, 150); else { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }
     }
   });
+  new MutationObserver(() => { if (document.body.classList.contains("calm-idle")) calmExit(); wake(); })
+    .observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
   wake();
   // (the drifting ambient clock was removed)
   const startDrift = () => {};
