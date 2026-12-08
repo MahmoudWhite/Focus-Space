@@ -3666,3 +3666,5 @@ body.fp-tight[data-view="focus"] .fp-timer #taskCard { padding: 2px 8px 2px 4px 
 body.fp-tight[data-view="focus"] .fp-timer #taskCard .fg-bar { margin-bottom: 6px; height: 4px !important; }
 body.fp-tight[data-view="focus"] .fp-timer #taskCard #focusGoal button { width: 22px !important; height: 22px !important; font-size: 13px !important; }
 .fp-timer #taskCard #workingOn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* task progress bar runs the full width of the task box */
+.fp-timer #taskCard .fg-bar { margin-left: 12px !important; margin-right: 2px !important; }
