@@ -1076,7 +1076,7 @@ function renderPeople() {
   const today = dayKey();
   pane.innerHTML = togetherHTML() + `<div class="people">${list.map((m) => `
     <div class="person ${isOnline(m) ? "" : "away"} ${m.uid !== user.uid ? "tappable" : ""}" data-puid="${m.uid}" data-pname="${esc(m.name)}" data-pphoto="${esc(m.photo || "")}" ${m.uid !== user.uid ? `aria-label="Chat privately with ${esc(firstName(m.name))}"` : ""}>
-      ${avatar(m.photo, m.name)}<span class="dot-online"></span>
+      <span class="av-wrap">${avatar(m.photo, m.name)}<span class="dot-online"></span></span>
       <div class="p-main"><b>${esc(m.name)}${m.uid === user.uid ? " (you)" : ""}${m.uid === room.data.ownerUid ? ` <i class="host">Host</i>` : ""}</b>
         <small>${m.task ? esc(m.task) : isOnline(m) ? "No task set" : "Away"}</small>
         <small class="p-meta">${[left(m), m.day === today && m.todaySec >= 60 ? fmtM(m.todaySec) + " today" : ""].filter(Boolean).join(" · ")}</small>

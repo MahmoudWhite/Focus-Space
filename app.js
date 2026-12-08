@@ -3918,6 +3918,7 @@
       else if (tight && !tight2 && room < r.height) document.body.classList.add("fp-tight2");   // only on really short screens
       else if (tight2 && room > r.height + 50) document.body.classList.remove("fp-tight2");
       else if (tight && !tight2 && room > r.height + 80) document.body.classList.remove("fp-tight");
+      // last resort only (ring / bar styles, or a really short window): step down just enough that nothing collides
       {
         const root = document.documentElement.style, fz = +root.getPropertyValue("--fit-z") || 1;
         const need = r.height - room, tf = $(".timer-face"), tfH = tf ? tf.getBoundingClientRect().height : 0;
@@ -3945,6 +3946,10 @@
     document.addEventListener("pointerover", (e) => {
       if (e.pointerType && e.pointerType !== "mouse") return;
       const target = e.target.closest?.("[title]"); if (!target || target === el) return;
+      if (target.hasAttribute("data-tip")) {   // it already has its own tooltip: show just that one (no browser one either)
+        if (!target.hasAttribute("aria-label")) target.setAttribute("aria-label", target.getAttribute("title"));
+        target.removeAttribute("title"); return;
+      }
       hide(); const txt = target.getAttribute("title"); if (!txt) return;
       el = target; el.dataset.gtip = txt; el.removeAttribute("title");   // stops the browser's own tooltip
       t = setTimeout(() => {
