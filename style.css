@@ -3679,3 +3679,27 @@ body.fp-tight[data-view="focus"] .fp-timer #taskCard #focusGoal button { width: 
 /* music bar, song part only: no highlight box on hover, the song title gets underlined instead */
 .player.min .pb-center { height: 38px !important; min-height: 38px !important; max-height: 38px !important; box-sizing: border-box; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; align-self: center; }
 .player .pb-center:hover, .player .pb-center:focus-visible { background: rgba(255,255,255,.08) !important; }
+
+/* ===== the small badge on the music cover always shows the real platform (not YouTube's play sign) ===== */
+#player .pb-art { position: relative; overflow: visible; }
+#player[data-app="apple"] .pb-art::after, #player:not([data-src])[data-kind="apple"] .pb-art::after {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; border-radius: 4px;
+  background: linear-gradient(180deg, #fb5c74, #fa233b) !important; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+#player[data-app="apple"] .pb-art::before, #player:not([data-src])[data-kind="apple"] .pb-art::before {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.5 4.5v9.2a2.6 2.6 0 1 1-1.5-2.35V7.6l-6 1.3v6.8a2.6 2.6 0 1 1-1.5-2.35V7.4z' fill='white'/%3E%3C/svg%3E") center/11px no-repeat; }
+#player[data-app="spotify"] .pb-art::after, #player:not([data-src])[data-kind="spotify"] .pb-art::after {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  background: #1db954 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.2c4-1.2 8.6-.8 12 1.2M6.8 12.6c3.3-.9 6.8-.6 9.6 1M7.6 15.8c2.6-.6 5-.4 7.2.8' stroke='black' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/12px no-repeat !important; }
+#player[data-app="soundcloud"] .pb-art::after, #player:not([data-src])[data-kind="soundcloud"] .pb-art::after {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  background: #ff5500 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16h9a3 3 0 0 0 .2-6A5 5 0 0 0 9 8.5zM4 16V11M6.5 16V9.5' stroke='white' stroke-width='1.6' fill='white' stroke-linecap='round'/%3E%3C/svg%3E") center/11px no-repeat !important; }
+#player[data-app="ytmusic"] .pb-art::after {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  background: #ff0033 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6.5' stroke='white' stroke-width='1.6' fill='none'/%3E%3Cpath d='M10.5 9.5v5l4-2.5z' fill='white'/%3E%3C/svg%3E") center/12px no-repeat !important; }
+/* armed for reset (after a double-click): dots show and gently pulse; one more click resets */
+.fp-timer .sess-wrap { cursor: default; user-select: none; -webkit-user-select: none; }
+.fp-timer .sess-wrap.armed { cursor: pointer; }
+.fp-timer .sess-wrap.armed .session-dots { opacity: 1 !important; animation: sessArm 1s ease-in-out infinite; }
+.fp-timer .sess-wrap.armed .session-info { opacity: 0 !important; }
+@keyframes sessArm { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); } 50% { transform: scale(1.08); filter: drop-shadow(0 0 6px var(--ui-glow, rgba(255,255,255,.5))); } }

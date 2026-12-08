@@ -497,6 +497,8 @@
 
   function setMode(mode, autostart = false) {
     stopTimer();
+    // a full cycle is done (all your sessions + the long break, or you skipped/left the long break): start again at 0/N
+    if (mode === "focus" && timer.cycleDone >= (+settings.interval || 4)) { timer.cycleDone = 0; store.set("cycleDone", 0); }
     timer.mode = mode;
     timer.total = timer.remaining = durationFor(mode);
     renderTimer();
@@ -1951,9 +1953,11 @@
   setInterval(() => { if ($("#player").classList.contains("is-playing")) saveMusicPos(); }, 3000);
   addEventListener("pagehide", saveMusicPos); addEventListener("beforeunload", saveMusicPos);
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveMusicPos(); });
-  function loadMusic(url, autoplay = true, title = null) {
+  // pasted = you pasted / typed a link. Pasted Apple Music & Spotify links play right here in the music bar;
+  // opening Apple Music / Spotify any other way opens the real app window as before.
+  function loadMusic(url, autoplay = true, title = null, pasted = false) {
     const app = appForUrl(url);
-    if (app && !isDesktop && detectHelper()) {
+    if (app && !(pasted && (app === "apple" || app === "spotify")) && !isDesktop && detectHelper()) {
       const real = url.trim().replace("://embed.music.apple.com", "://music.apple.com").replace("open.spotify.com/embed/", "open.spotify.com/");
       const item = addToHistory(url, app);
       if (title) { item.title = title; saveHistory(); }
@@ -2450,7 +2454,7 @@
     const em = embedUrl(text);
     if (em.error) return;
     e.preventDefault();
-    loadMusic(text);
+    loadMusic(text, true, null, true);
     toast("🎵 Playing the link you pasted");
   });
 
@@ -2544,13 +2548,13 @@
     pwSideTab = "results"; renderSide();
     await ytSearch(q); renderSide();
   });
-  $("#musicForm").addEventListener("submit", (e) => { e.preventDefault(); loadMusic($("#musicInput").value); $("#musicInput").value = ""; });
+  $("#musicForm").addEventListener("submit", (e) => { e.preventDefault(); loadMusic($("#musicInput").value, true, null, true); $("#musicInput").value = ""; });
   const presets = [["Lofi beats (live)", "https://www.youtube.com/watch?v=jfKfPfyJRdk"]];
   $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("");
   $("#musicPresets").addEventListener("click", (e) => { if (e.target.dataset.url) loadMusic(e.target.dataset.url); });
   const savedMusic = store.get("music", null);
   { const rp = store.get("musicPos", null); if (rp && rp.url === savedMusic) musicResume = rp; }
-  if (savedMusic && !appForUrl(savedMusic)) {
+  if (savedMusic && (!appForUrl(savedMusic) || appForUrl(savedMusic) === "apple" || appForUrl(savedMusic) === "spotify")) {
     const e = embedUrl(savedMusic);
     if (!e.error) showPlayer(e, savedMusic, false); // ready, waiting for you to press play
   } else if (savedMusic) store.set("music", null); // Spotify / Apple Music / SoundCloud live in the big window, not the small player
@@ -3661,7 +3665,7 @@
     });
   };
   function onSettingChange(key) {
-    if (key === "interval") renderTimer();
+    if (key === "interval") { if (timer.cycleDone >= (+settings.interval || 4) && timer.mode === "focus") { timer.cycleDone = 0; saveCycle(); } renderTimer(); }
     if (key === "name" || key === "h24") updateClock();
     if (key === "showQuote") renderQuote();
     if (key === "sceneColors") updateSceneColors();
@@ -3945,6 +3949,11 @@
   (function sessWrap() {
     const d = $("#sessionDots"), i = $("#sessionInfo"); if (!d || !i || d.parentElement.classList.contains("sess-wrap")) return;
     const w = document.createElement("div"); w.className = "sess-wrap"; d.before(w); w.append(d, i); d.removeAttribute("title");
+    // double-click the "Session 2 of 4" label → the dots come back (pulsing); one more click resets to 0 / N
+    let armT = 0;
+    const disarm = () => { clearTimeout(armT); w.classList.remove("armed"); };
+    w.addEventListener("dblclick", (e) => { e.preventDefault(); w.classList.add("armed"); clearTimeout(armT); armT = setTimeout(disarm, 4000); });
+    w.addEventListener("click", (e) => { if (e.detail > 1 || !w.classList.contains("armed")) return; disarm(); resetSessions(); });
   })();
   (function fitRingStyles() {
     const root = document.documentElement.style;
@@ -4095,8 +4104,30 @@
   }, { passive: false });
   // if the mouse is over an embedded frame (YouTube, an app window…) the page never hears it move:
   // treat the page losing focus or the pointer leaving it as "awake", so buttons never get stuck hidden
-  addEventListener("blur", () => { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); });
-  document.addEventListener("mouseout", (e) => { if (!e.relatedTarget || e.relatedTarget.tagName === "IFRAME") { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); } });
+  // …but the mouse leaving the whole window (e.g. onto your laptop screen while focuspace is on the TV),
+  // or you switching to another app, goes calm right away (after ~1 s) instead of waiting for a still mouse
+  const calmSoon = () => {
+    clearTimeout(calmT);
+    calmT = setTimeout(() => {
+      const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open");
+      const v = document.body.dataset.view;
+      const ok = v === "focus" ? (timer.running || sw.running) : (v === "home" || v === "ambient");
+      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !document.body.classList.contains("calm-idle")) calmEnter();
+    }, 1000);
+  };
+  addEventListener("blur", () => {
+    setTimeout(() => {
+      if (document.activeElement?.tagName === "IFRAME") { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }   // clicked into a video / app frame
+      else calmSoon();                                                                                                                       // switched to another app or screen
+    }, 0);
+  });
+  document.addEventListener("mouseout", (e) => {
+    if (e.relatedTarget && e.relatedTarget.tagName === "IFRAME") { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); return; }
+    if (!e.relatedTarget) {
+      const out = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth - 1 || e.clientY >= innerHeight - 1;
+      if (out) calmSoon(); else { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }
+    }
+  });
   wake();
   // (the drifting ambient clock was removed)
   const startDrift = () => {};
