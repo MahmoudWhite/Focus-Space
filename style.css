@@ -3676,3 +3676,6 @@ body.fp-tight[data-view="focus"] .fp-timer #taskCard #focusGoal button { width: 
 .fp-timer #taskCard:not(.has-goal) { padding-top: 4px !important; padding-bottom: 4px !important; }
 /* music bar: the song's hover highlight is a rounded rectangle (not a pill) */
 .player .pb-center, .player .pb-center:hover, .player .pb-center:focus-visible { border-radius: 12px !important; }
+/* music bar, song part only: no highlight box on hover, the song title gets underlined instead */
+.player.min .pb-center { height: 38px !important; min-height: 38px !important; max-height: 38px !important; box-sizing: border-box; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; align-self: center; }
+.player .pb-center:hover, .player .pb-center:focus-visible { background: rgba(255,255,255,.08) !important; }
