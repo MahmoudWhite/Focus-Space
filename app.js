@@ -3908,6 +3908,10 @@
   // (no auto-shrinking of the focus page: the timer always stays the size you picked)
   // focus page: pin its top so it sits centred while the extra buttons are hidden, and only grows downwards when they show
   // Only the Gauge (ring) and Dot matrix styles may get smaller, just enough to fit above the music bar. Every other style keeps its size.
+  (function sessWrap() {
+    const d = $("#sessionDots"), i = $("#sessionInfo"); if (!d || !i || d.parentElement.classList.contains("sess-wrap")) return;
+    const w = document.createElement("div"); w.className = "sess-wrap"; d.before(w); w.append(d, i); d.removeAttribute("title");
+  })();
   (function fitRingStyles() {
     const root = document.documentElement.style;
     const fit = () => {
