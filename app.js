@@ -3961,24 +3961,29 @@
     addEventListener("resize", fit); setInterval(fit, 500); setTimeout(fit, 300);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
-  // glass tooltips instead of the browser's plain grey box (mouse only, never on touch)
+  // glass tooltips instead of the browser's own grey labels. Every title="" on the page is turned into a glass tip
+  // (also ones the app adds or changes later), so the browser never shows its own label anywhere.
   (function glassTips() {
     const tip = document.createElement("div"); tip.className = "gtip glass"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
+    const strip = (e) => {
+      const t = e.getAttribute("title"); e.removeAttribute("title"); if (!t) return;
+      if (!e.hasAttribute("aria-label") && !e.textContent.trim()) e.setAttribute("aria-label", t);
+      if (e.hasAttribute("data-tip")) return;          // it already has its own tooltip: just one
+      e.dataset.gtip = t; if (e === el && tip.classList.contains("on")) tip.textContent = t;
+    };
+    const sweep = (root) => { if (root.nodeType !== 1) return; if (root.hasAttribute("title")) strip(root); root.querySelectorAll("[title]").forEach(strip); root.querySelectorAll("svg title").forEach((x) => x.remove()); };
     let el = null, t = 0;
-    const hide = () => { clearTimeout(t); tip.classList.remove("on"); if (el && el.dataset.gtip != null && !el.title) { el.title = el.dataset.gtip; } el = null; };
+    const hide = () => { clearTimeout(t); tip.classList.remove("on"); el = null; };
+    new MutationObserver((ms) => ms.forEach((m) => { if (m.type === "attributes") { if (m.target.hasAttribute("title")) strip(m.target); } else m.addedNodes.forEach(sweep); }))
+      .observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
+    sweep(document.body);
     document.addEventListener("pointerover", (e) => {
       if (e.pointerType && e.pointerType !== "mouse") return;
-      const target = e.target.closest?.("[title]"); if (!target) return;
-      if (target === el) { const t2 = target.getAttribute("title"); target.removeAttribute("title"); if (t2) { el.dataset.gtip = t2; if (tip.classList.contains("on")) tip.textContent = t2; } return; }
-      if (target.hasAttribute("data-tip")) {   // it already has its own tooltip: show just that one (no browser one either)
-        if (!target.hasAttribute("aria-label")) target.setAttribute("aria-label", target.getAttribute("title"));
-        target.removeAttribute("title"); return;
-      }
-      hide(); const txt = target.getAttribute("title"); if (!txt) return;
-      el = target; el.dataset.gtip = txt; el.removeAttribute("title");   // stops the browser's own tooltip
+      const target = e.target.closest?.("[data-gtip]"); if (!target || target === el) return;
+      hide(); el = target;
       t = setTimeout(() => {
-        if (!el || !el.isConnected) return;
-        tip.textContent = txt; tip.classList.add("on");
+        if (!el || !el.isConnected || !el.dataset.gtip) return;
+        tip.textContent = el.dataset.gtip; tip.classList.add("on");
         const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
         let x = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)), y = r.top - th - 8;
         if (y < 8) y = r.bottom + 8;
@@ -3987,8 +3992,6 @@
     }, true);
     document.addEventListener("pointerout", (e) => { if (el && (!e.relatedTarget || !el.contains(e.relatedTarget))) hide(); }, true);
     addEventListener("pointerdown", hide, true); addEventListener("scroll", hide, true); addEventListener("blur", hide);
-    new MutationObserver((ms) => ms.forEach((m) => { if (m.target === el && el.hasAttribute("title")) { const t2 = el.getAttribute("title"); el.removeAttribute("title"); el.dataset.gtip = t2; if (tip.classList.contains("on")) tip.textContent = t2; } }))
-      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["title"] });
   })();
   // dropdowns: our own glass menu instead of the browser's plain list. The real <select> stays (hidden) so everything else keeps working.
   (function fancySelects() {

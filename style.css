@@ -3648,3 +3648,21 @@ body.fp-tight[data-view="focus"] .fp-timer .task-card { transition: opacity .25s
 body.fp-tight[data-view="focus"] .fp-timer:has(.timer-face .time:hover, .timer-face .tv:hover, .timer-controls:hover, .quick-add:hover, .quick-add:focus-within) .task-card { opacity: 0 !important; pointer-events: none !important; translate: 0 8px; }
 body[data-view="focus"] .fp-timer .sess-wrap .session-dots, body.fp-tight2[data-view="focus"] .fp-timer .sess-wrap .session-dots { display: flex !important; }
 body[data-view="focus"] .fp-timer .sess-wrap .session-info, body.fp-tight2[data-view="focus"] .fp-timer .sess-wrap .session-info { display: block !important; }
+
+/* ===== task box: one clean structure — [○ Task name ……… − 8 / 19 slides +] and a thin bar under it, all lined up ===== */
+.fp-timer #taskCard { display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; column-gap: 6px; row-gap: 0;
+  padding: 6px 10px 6px 6px !important; }
+.fp-timer #taskCard .tc-row, .fp-timer #taskCard #focusGoal:not(.hidden) { display: contents !important; }
+.fp-timer #taskCard #taskPick { grid-column: 1; grid-row: 1; min-width: 0; }
+.fp-timer #taskCard [data-fg="-1"] { grid-column: 2; grid-row: 1; }
+.fp-timer #taskCard #tcAmount { grid-column: 3; grid-row: 1; min-width: 0; text-align: center; padding: 0 2px; font-size: 13.5px; white-space: nowrap; }
+.fp-timer #taskCard [data-fg="1"] { grid-column: 4; grid-row: 1; }
+.fp-timer #taskCard #focusGoal button { width: 26px !important; height: 26px !important; font-size: 15px !important; transform: none; }
+.fp-timer #taskCard #focusGoal button:hover { transform: scale(1.08); }
+.fp-timer #taskCard .fg-bar { grid-column: 1 / -1; grid-row: 2; height: 5px !important; margin: 0 4px 8px 44px; }
+.fp-timer #taskCard:not(.has-goal) { padding-bottom: 6px !important; }
+/* short screens: same structure, just tighter */
+body.fp-tight[data-view="focus"] .fp-timer #taskCard { padding: 2px 8px 2px 4px !important; }
+body.fp-tight[data-view="focus"] .fp-timer #taskCard .fg-bar { margin-bottom: 6px; height: 4px !important; }
+body.fp-tight[data-view="focus"] .fp-timer #taskCard #focusGoal button { width: 22px !important; height: 22px !important; font-size: 13px !important; }
+.fp-timer #taskCard #workingOn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
