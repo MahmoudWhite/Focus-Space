@@ -2139,7 +2139,8 @@
     apple:      { name: "Apple Music",   home: "https://music.apple.com/",       origin: "https://music.apple.com",   color: "#fa2d48" },
     soundcloud: { name: "SoundCloud",    home: "https://soundcloud.com/",        origin: "https://soundcloud.com",    color: "#ff5500" },
   };
-  const appByOrigin = (o) => Object.keys(APPS).find((k) => APPS[k].origin === o);
+  // Apple's embedded player (a pasted Apple Music link) reports through the helper too, so the music bar stays in sync
+  const appByOrigin = (o) => (o === "https://embed.music.apple.com" ? "apple" : Object.keys(APPS).find((k) => APPS[k].origin === o));
   let curApp = store.get("curApp", "youtube");
   const frames = {}; // app → iframe
   function renderAppTabs() {
@@ -2198,6 +2199,7 @@
   // (linked to the mini player through the helper) instead of inside focuspace
   const POPUP_APPS = new Set(["apple", "spotify"]);
   const popupWins = {};
+  const inOwnAppWindow = () => !document.hasFocus() && Object.values(popupWins).some((w) => w && !w.closed);
   function openAppPopup(key, url) {
     const w = Math.min(1100, Math.round(screen.availWidth * 0.55)), h = Math.min(860, Math.round(screen.availHeight * 0.85));
     const left = Math.round((screen.availLeft || 0) + screen.availWidth - w - 24), top = Math.round((screen.availTop || 0) + 40);
@@ -2322,7 +2324,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.9.0";
+  const NEED_HELPER = "1.10.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -2449,6 +2451,20 @@
   // paste any YouTube / Spotify / Apple Music link anywhere (outside a text box) to play it
   document.addEventListener("paste", (e) => {
     if (e.target.closest?.("input, textarea, [contenteditable='true']")) return;
+    if ($("#themesPanel")?.classList.contains("open")) {   // Backgrounds is open: what you paste becomes the background
+      const file = [...(e.clipboardData?.files || [])].find((f) => /^image\//.test(f.type));
+      const txt = (e.clipboardData?.getData("text") || "").trim();
+      if (file) { e.preventDefault(); const r = new FileReader(); r.onload = () => { settings.videoBg = null; saveSettings(); applyVideo(); setCustomBg(r.result); toast("Background set"); }; r.readAsDataURL(file); return; }
+      if (/^https?:\/\//.test(txt)) {
+        e.preventDefault();
+        if (ytId(txt) || isFileVideo(txt)) { settings.videoBg = txt; store.set("videoFromLib", false); saveSettings(); applyVideo(); $("#videoInput").value = txt; toast("Video background set"); return; }
+        const img = new Image();
+        img.onload = () => { settings.videoBg = null; saveSettings(); applyVideo(); setCustomBg(txt); toast("Background set"); };
+        img.onerror = () => toast("That link isn't a picture or a video");
+        img.src = txt; return;
+      }
+      return;
+    }
     const text = (e.clipboardData?.getData("text") || "").trim();
     if (!/^https?:\/\//.test(text)) return;
     const em = embedUrl(text);
@@ -3617,6 +3633,7 @@
       if (document.hidden) cur.pause(); else if (!document.body.classList.contains("app-open") && settings.perfVideo !== false) cur.play().catch(() => {});
     });
   }
+  let bgYt = null, bgYtLoop = 0;
   function applyVideo() {
     const v = settings.videoBg;
     const box = $("#bgVideo");
@@ -3630,10 +3647,33 @@
       }
     } else {
       const id = v && ytId(v);
-      box.innerHTML = id
-        ? `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&modestbranding=1&playsinline=1&rel=0" allow="autoplay; encrypted-media"></iframe>`
-        : "";
-      box.dataset.v = v || "";
+      if (box.dataset.v === (v || "") && box.querySelector("iframe, #bgYt")) { /* already showing this one */ }
+      else {
+        try { bgYt?.destroy?.(); } catch {} bgYt = null; clearInterval(bgYtLoop);
+        box.innerHTML = id ? `<div id="bgYt"></div>` : "";
+        box.classList.remove("yt-on");
+        box.dataset.v = v || "";
+        if (id) loadYtApi().then(() => {
+          if (box.dataset.v !== v) return;
+          // a silent YouTube background: no buttons, no titles, no end screen, never stays paused
+          bgYt = new YT.Player("bgYt", {
+            videoId: id, host: "https://www.youtube-nocookie.com",
+            playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, modestbranding: 1, playsinline: 1, rel: 0, cc_load_policy: 0 },
+            events: {
+              onReady: (ev) => { ev.target.mute(); ev.target.playVideo(); },
+              onStateChange: (ev) => {
+                const S = YT.PlayerState;
+                if (ev.data === S.PLAYING) box.classList.add("yt-on");
+                if (ev.data === S.ENDED) { bgYt.seekTo(0, true); bgYt.playVideo(); }
+                if ((ev.data === S.PAUSED || ev.data === S.CUED) && !document.hidden) setTimeout(() => { try { bgYt?.playVideo(); } catch {} }, 250);
+              },
+            },
+          });
+          bgYtLoop = setInterval(() => {   // loop a moment before the end, so YouTube's end screen never shows
+            try { const d = bgYt.getDuration(), t = bgYt.getCurrentTime(); if (d > 4 && t > d - 1.2) bgYt.seekTo(0, true); } catch {}
+          }, 500);
+        });
+      }
     }
     document.body.classList.toggle("has-bgvideo", !!v);
     $("#videoOff").classList.toggle("hidden", !v);
@@ -3779,7 +3819,7 @@
       const v = document.body.dataset.view;
       // Focus: while a timer runs. Home & Ambient: whenever you're still for a moment.
       const ok = v === "focus" ? (timer.running || sw.running) : (v === "home" || v === "ambient");
-      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open")) calmEnter();
+      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !inOwnAppWindow()) calmEnter();
     }, 4000);
   }
   // the calm stage: the time (and the one thing you chose to keep) glide to the middle,
@@ -3953,7 +3993,12 @@
     let armT = 0;
     const disarm = () => { clearTimeout(armT); w.classList.remove("armed"); };
     w.addEventListener("dblclick", (e) => { e.preventDefault(); w.classList.add("armed"); clearTimeout(armT); armT = setTimeout(disarm, 4000); });
-    w.addEventListener("click", (e) => { if (e.detail > 1 || !w.classList.contains("armed")) return; disarm(); resetSessions(); });
+    w.addEventListener("click", (e) => {
+      if (e.detail > 1 || !w.classList.contains("armed")) return;
+      disarm(); resetSessions();
+      setMode("focus");                       // the time goes back to the start too (e.g. 25:00), paused
+      try { pushTimer("mode"); } catch {}
+    });
   })();
   (function fitRingStyles() {
     const root = document.documentElement.style;
@@ -4112,12 +4157,12 @@
       const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open");
       const v = document.body.dataset.view;
       const ok = v === "focus" ? (timer.running || sw.running) : (v === "home" || v === "ambient");
-      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !document.body.classList.contains("calm-idle")) calmEnter();
+      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !document.body.classList.contains("calm-idle") && !inOwnAppWindow()) calmEnter();
     }, 1000);
   };
   addEventListener("blur", () => {
     setTimeout(() => {
-      if (document.activeElement?.tagName === "IFRAME") { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }   // clicked into a video / app frame
+      if (document.activeElement?.tagName === "IFRAME" || inOwnAppWindow()) { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }   // clicked into a video / app frame, or the Apple Music / Spotify window
       else calmSoon();                                                                                                                       // switched to another app or screen
     }, 0);
   });
@@ -4125,7 +4170,7 @@
     if (e.relatedTarget && e.relatedTarget.tagName === "IFRAME") { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); return; }
     if (!e.relatedTarget) {
       const out = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth - 1 || e.clientY >= innerHeight - 1;
-      if (out) calmSoon(); else { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }
+      if (out) setTimeout(() => { if (!Object.values(popupWins).some((w) => w && !w.closed)) calmSoon(); }, 150); else { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }
     }
   });
   wake();

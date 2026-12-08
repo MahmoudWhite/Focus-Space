@@ -3703,3 +3703,9 @@ body.fp-tight[data-view="focus"] .fp-timer #taskCard #focusGoal button { width: 
 .fp-timer .sess-wrap.armed .session-dots { opacity: 1 !important; animation: sessArm 1s ease-in-out infinite; }
 .fp-timer .sess-wrap.armed .session-info { opacity: 0 !important; }
 @keyframes sessArm { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); } 50% { transform: scale(1.08); filter: drop-shadow(0 0 6px var(--ui-glow, rgba(255,255,255,.5))); } }
+/* YouTube video background: hidden until it is really playing (no play button / title ever shows), and a bit bigger so no edges show */
+.bg-video #bgYt, .bg-video > iframe#bgYt { position: absolute; top: 50%; left: 50%; border: 0; width: 100vw; height: 56.25vw; min-height: 100vh; min-width: 177.78vh; transform: translate(-50%, -50%) scale(1.22); pointer-events: none; opacity: 0; transition: opacity .8s ease; }
+.bg-video.yt-on #bgYt { opacity: 1; }
+/* armed (after a double-click): only the dots show; the "Session 2 of 4" words go away completely */
+body .fp-timer .sess-wrap.armed .session-info, body .fp-timer .sess-wrap.armed:hover .session-info, body .fp-timer:has(.prog-hit:hover) .sess-wrap.armed .session-info { opacity: 0 !important; visibility: hidden !important; }
+body .fp-timer .sess-wrap.armed .session-dots, body .fp-timer .sess-wrap.armed:hover .session-dots, body .fp-timer:has(.prog-hit:hover) .sess-wrap.armed .session-dots { opacity: 1 !important; }

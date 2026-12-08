@@ -284,12 +284,14 @@ FS.onTimerComplete = (mode, skipped) => {
     const d = snap.data(), t = d.timer || {};
     if (t.mode !== mode) return; // someone already moved the room on
     if (!skipped && t.running && t.endAt > Date.now() + 4000) return; // not actually finished yet
-    let cycle = t.cycleDone || 0, next;
-    if (mode === "focus") { cycle += 1; next = cycle >= (d.interval || 4) ? "long" : "short"; }
+    // the number of focus sessions before a long break = your own setting (kept in sync with the room)
+    const N = +FS.settings?.interval || d.interval || 4;
+    let cycle = Math.min(t.cycleDone || 0, N), next;
+    if (mode === "focus") { cycle += 1; next = cycle >= N ? "long" : "short"; }
     else { if (mode === "long") cycle = 0; next = "focus"; }
     const total = (d.durations?.[next] || 25) * 60;
     const run = d.autoContinue !== false;
-    tx.update(ref, { timer: { mode: next, running: run, endAt: run ? Date.now() + total * 1000 : 0, remaining: total, total, seq: (t.seq || 0) + 1, cycleDone: cycle, by: me, action: skipped ? "skip" : "next" } });
+    tx.update(ref, { interval: N, timer: { mode: next, running: run, endAt: run ? Date.now() + total * 1000 : 0, remaining: total, total, seq: (t.seq || 0) + 1, cycleDone: cycle, by: me, action: skipped ? "skip" : "next" } });
   }).catch((err) => fail(err, "Timer"));
 };
 function onRoomTimer(t, mine) {
