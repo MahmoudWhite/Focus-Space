@@ -2324,7 +2324,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.10.0";
+  const NEED_HELPER = "1.11.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -2361,6 +2361,7 @@
     }
   });
   const popupStandIns = new WeakSet();
+  const shuffleSynced = new WeakSet();
   const sendToApp = (win, origin, msg) => {
     if (win && popupStandIns.has(win)) window.postMessage({ ...msg, type: "focuspace-relay-cmd", app: win.popup }, location.origin);
     else win?.postMessage(msg, origin);
@@ -2427,6 +2428,7 @@
         if (!fromBarApp && !d.paused && ytwWin && ytwWin !== e.source) sendToApp(ytwWin, ytwOrigin, { type: "focuspace-yt-cmd", cmd: "pause" });
         ytwWin = e.source; ytwOrigin = e.origin;
         ytwDismissed = null; ytw = d; barShowYtw(d);
+        if (d.app && d.app !== "youtube" && !d.paused && !shuffleSynced.has(e.source)) { shuffleSynced.add(e.source); setTimeout(() => sendToApp(e.source, e.origin, { type: "focuspace-yt-cmd", cmd: "shuffle", value: !!settings.ytShuffle }), 600); }
       } else if (!d.has && fromBarApp && barSrc === "ytw") { ytw = null; barBackToOwn(); }
     }
   });
@@ -2439,6 +2441,7 @@
     else if (b.id === "pbPrev") ytwCmd("prev");
     else if (b.id === "pbNext") ytwCmd("next");
     else if (b.id === "playerClose") { ytwDismissed = ytw?.v || ytw?.title || null; ytwCmd("pause"); barBackToOwn(); }
+    else if (b.id === "pbCenter" && ytwWin && $("#musicEmbed iframe")?.contentWindow === ytwWin) { $("#player").classList.toggle("min"); } // a pasted link playing in the site: open / close it right here
     else if (ytw && POPUP_APPS.has(ytw.app)) openAppPopup(ytw.app); // its own window: bring it to the front
     else if (appWindowOpen() && curApp === (ytw?.app || curApp)) minimiseYtApp(); // click again: tuck it away
     else openYtApp(undefined, ytw?.app); // title / queue: bring that app's window back
@@ -4246,6 +4249,7 @@
     el.addEventListener("change", () => {
       settings.ytShuffle = el.checked; saveSettings();
       try { if (ytPlayer?.getPlaylist?.()?.length > 1) { ytPlayer.setShuffle(el.checked); if (el.checked) ytPlayer.nextVideo?.(); } } catch {}
+      try { if (barSrc === "ytw" && ytw?.app && ytw.app !== "youtube") ytwCmd("shuffle", el.checked); } catch {}   // Apple Music / Spotify / YT Music window
       toast(el.checked ? "Shuffle on" : "Shuffle off");
     });
   })();
@@ -5033,7 +5037,7 @@
       { g: "Open", ic: "⚙", t: "Settings", k: "settings preferences options", run: panel("settingsPanel") },
       { g: "Music", ic: "⏯", t: "Play / pause music", k: "music play pause song", run: () => $("#pbPlay")?.click() },
       { g: "Music", ic: "⏭", t: "Next song", k: "music next song skip track", run: () => $("#pbNext")?.click() },
-      { g: "Music", ic: "🔀", t: settings.ytShuffle ? "Turn shuffle off" : "Shuffle YouTube playlists", k: "shuffle random playlist", run: () => { const c = $("#ytShuffle"); if (c) { c.checked = !c.checked; c.dispatchEvent(new Event("change")); } } },
+      { g: "Music", ic: "🔀", t: settings.ytShuffle ? "Turn shuffle off" : "Shuffle playlists", k: "shuffle random playlist", run: () => { const c = $("#ytShuffle"); if (c) { c.checked = !c.checked; c.dispatchEvent(new Event("change")); } } },
       ...(typeof lofiList === "function" ? lofiList().slice(0, 6).map((s) => ({ g: "Lofi", ic: "📻", t: s.name.split(/ [-–] /)[0].slice(0, 60), k: "lofi radio stream " + s.name, run: () => { try { chooseLofi(s.id); } catch {} } })) : []),
       { g: "Look", ic: "🎲", t: "Random background", k: "random background shuffle scene", run: () => { const all = allScenes.filter((x) => x.id || x.art || x.mk); applyScene(all[Math.floor(Math.random() * all.length)]); } },
       { g: "Look", ic: "🌙", t: "Calm mode " + (settings.calm ? "off" : "on"), k: "calm mode fade", run: () => { settings.calm = !settings.calm; saveSettings(); const c = $("#setCalm"); if (c) c.checked = settings.calm; toast(settings.calm ? "Calm mode on" : "Calm mode off"); } },
