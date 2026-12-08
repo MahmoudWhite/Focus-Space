@@ -3352,7 +3352,14 @@
     g.innerHTML = mineCache.length ? mineCache.map(([f, n]) => tileFor(f, n)).join("") : `<p class="muted small" style="grid-column:1/-1">Nothing yet. Add some with the steps below.</p>`;
     markPicks();
   }
+  // re-drawing the backgrounds list keeps your scroll position (picking one no longer jumps back to the start)
   function renderThemes() {
+    const keep = [...document.querySelectorAll("#themesPanel, #themesPanel *")].filter((e) => e.scrollTop || e.scrollLeft).map((e) => [e, e.scrollTop, e.scrollLeft, e.id || e.className]);
+    renderThemesRaw();
+    const back = () => keep.forEach(([e, t, l, k]) => { const el = e.isConnected ? e : [...document.querySelectorAll("#themesPanel *")].find((x) => (x.id || x.className) === k); if (el) { el.scrollTop = t; el.scrollLeft = l; } });
+    back(); setTimeout(back, 20); setTimeout(back, 120);   // again once "My backgrounds" has filled in
+  }
+  function renderThemesRaw() {
     const tile = (t) => t.art && window.FS_ART?.[t.art]
       ? `<button class="theme photo art-tile ${settings.theme === "art:" + t.art && !settings.videoBg ? "active" : ""}" data-theme="art:${t.art}" data-fx="none" style="background:${FS_ART[t.art].base}">${FS_ART[t.art].svg("t" + t.art + Math.random().toString(36).slice(2, 6))}<i class="live-badge anim">▶ DRAWN</i><small>${t.name}</small></button>`
       : t.mk
@@ -3900,6 +3907,32 @@
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, wake, { passive: true }));
   // (no auto-shrinking of the focus page: the timer always stays the size you picked)
   // focus page: pin its top so it sits centred while the extra buttons are hidden, and only grows downwards when they show
+  // Only the Gauge (ring) and Dot matrix styles may get smaller, just enough to fit above the music bar. Every other style keeps its size.
+  (function fitRingStyles() {
+    const root = document.documentElement.style;
+    const fit = () => {
+      const B = document.body, st = B.dataset.tstyle;
+      if (st !== "gauge" && st !== "dots") { root.removeProperty("--fit-z"); return; }
+      if (B.dataset.view !== "focus" || document.hidden) return;
+      const ft = $(".fp-timer"), tf = $(".fp-timer .timer-face"), tc = $("#taskCard"); if (!ft || !tf) return;
+      const pl = $("#player"), pr = pl && !pl.classList.contains("hidden") && pl.getClientRects().length ? pl.getBoundingClientRect() : null, nav = $(".fp-nav");
+      for (let i = 0; i < 6; i++) {
+        let lim = innerHeight - 6;
+        if (pr && pr.top < innerHeight - 4) lim = Math.min(lim, pr.top);
+        if (nav && nav.getClientRects().length) lim = Math.min(lim, nav.getBoundingClientRect().top);
+        const r = ft.getBoundingClientRect(), tb = tc && tc.getClientRects().length ? tc.getBoundingClientRect().bottom : r.bottom;
+        const topMin = innerWidth <= 720 ? 58 : 64, allow = matchMedia("(hover: hover)").matches ? 46 : 0;
+        const over = (tb - r.top) - (lim - 22 - allow - topMin), fz = +root.getPropertyValue("--fit-z") || 1, h = tf.getBoundingClientRect().height;
+        if (!h) return;
+        if (over > 0) root.setProperty("--fit-z", Math.max(.2, fz * (h - over - 6) / h).toFixed(3));
+        else if (fz < 1 && over < -40) { const z = Math.min(1, fz * (h - over - 30) / h); z >= .999 ? root.removeProperty("--fit-z") : root.setProperty("--fit-z", z.toFixed(3)); }
+        else return;
+      }
+    };
+    let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fit(); }); };
+    addEventListener("resize", soon); setTimeout(fit, 400); setTimeout(fit, 1500); setInterval(fit, 2000);
+    new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ["data-view", "data-tstyle"] });
+  })();
   (function pinFocus() {
     const fit = () => {
       const v = $(".view-focus"), ft = $(".fp-timer"); if (!v || !ft || document.body.dataset.view !== "focus") return;
@@ -3931,7 +3964,8 @@
     const hide = () => { clearTimeout(t); tip.classList.remove("on"); if (el && el.dataset.gtip != null && !el.title) { el.title = el.dataset.gtip; } el = null; };
     document.addEventListener("pointerover", (e) => {
       if (e.pointerType && e.pointerType !== "mouse") return;
-      const target = e.target.closest?.("[title]"); if (!target || target === el) return;
+      const target = e.target.closest?.("[title]"); if (!target) return;
+      if (target === el) { const t2 = target.getAttribute("title"); target.removeAttribute("title"); if (t2) { el.dataset.gtip = t2; if (tip.classList.contains("on")) tip.textContent = t2; } return; }
       if (target.hasAttribute("data-tip")) {   // it already has its own tooltip: show just that one (no browser one either)
         if (!target.hasAttribute("aria-label")) target.setAttribute("aria-label", target.getAttribute("title"));
         target.removeAttribute("title"); return;
@@ -3949,6 +3983,8 @@
     }, true);
     document.addEventListener("pointerout", (e) => { if (el && (!e.relatedTarget || !el.contains(e.relatedTarget))) hide(); }, true);
     addEventListener("pointerdown", hide, true); addEventListener("scroll", hide, true); addEventListener("blur", hide);
+    new MutationObserver((ms) => ms.forEach((m) => { if (m.target === el && el.hasAttribute("title")) { const t2 = el.getAttribute("title"); el.removeAttribute("title"); el.dataset.gtip = t2; if (tip.classList.contains("on")) tip.textContent = t2; } }))
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["title"] });
   })();
   // dropdowns: our own glass menu instead of the browser's plain list. The real <select> stays (hidden) so everything else keeps working.
   (function fancySelects() {

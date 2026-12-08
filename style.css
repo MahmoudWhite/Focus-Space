@@ -3620,3 +3620,12 @@ body:has(#player.is-playing:not(.hidden)) .cbtn[data-panel="musicPanel"].playing
 /* online / away dot sits on the bottom-right corner of the photo, on every row */
 .person .av-wrap { position: relative; display: inline-flex; flex: 0 0 auto; align-self: center; }
 .person .av-wrap .dot-online { left: auto !important; top: auto !important; right: -1px; bottom: -1px; width: 13px; height: 13px; border: 2.5px solid #1c1c22; z-index: 1; }
+
+/* Short screens: the tag and the session dots always stay; the task box gets smaller instead */
+body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .focus-head { display: inline-flex !important; }
+body.fp-tight2[data-view="focus"] .fp-timer .session-dots { display: flex !important; margin: 8px 0 !important; }
+body.fp-tight[data-view="focus"] .fp-timer .task-card { margin-top: 10px !important; padding: 2px 6px !important; width: min(380px, 88vw) !important; }
+body.fp-tight[data-view="focus"] .fp-timer .task-card.has-goal { padding-bottom: 4px !important; }
+body.fp-tight[data-view="focus"] .fp-timer .task-card .task-pick { font-size: 14px; min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+body.fp-tight[data-view="focus"] .fp-timer #focusGoal { margin-top: 0 !important; transform: scale(.85); transform-origin: 50% 0; margin-bottom: -6px; }
+body[data-tstyle="gauge"] .fp-timer .timer-face, body[data-tstyle="dots"] .fp-timer .timer-face { zoom: calc(var(--csize, 1) * var(--fit-z, 1)) !important; }
