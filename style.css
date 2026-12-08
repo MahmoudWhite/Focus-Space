@@ -3668,3 +3668,11 @@ body.fp-tight[data-view="focus"] .fp-timer #taskCard #focusGoal button { width: 
 .fp-timer #taskCard #workingOn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* task progress bar runs the full width of the task box */
 .fp-timer #taskCard .fg-bar { margin-left: 12px !important; margin-right: 2px !important; }
+.gtip { display: none !important; }
+/* task box: tighter and evenly centred (same space above the name as below the bar) */
+.fp-timer #taskCard { padding: 4px 10px 4px 6px !important; }
+.fp-timer #taskCard #taskPick, .fp-timer #taskCard #workingOn { min-height: 0 !important; height: auto !important; padding-top: 3px !important; padding-bottom: 5px !important; }
+.fp-timer #taskCard .fg-bar { margin-top: 1px !important; margin-bottom: 11px !important; }
+.fp-timer #taskCard:not(.has-goal) { padding-top: 4px !important; padding-bottom: 4px !important; }
+/* music bar: the song's hover highlight is a rounded rectangle (not a pill) */
+.player .pb-center, .player .pb-center:hover, .player .pb-center:focus-visible { border-radius: 12px !important; }

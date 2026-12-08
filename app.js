@@ -3964,7 +3964,7 @@
   // glass tooltips instead of the browser's own grey labels. Every title="" on the page is turned into a glass tip
   // (also ones the app adds or changes later), so the browser never shows its own label anywhere.
   (function glassTips() {
-    const tip = document.createElement("div"); tip.className = "gtip glass"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
+    const tip = document.createElement("div");   // never added to the page: no pop-up labels at all
     const strip = (e) => {
       const t = e.getAttribute("title"); e.removeAttribute("title"); if (!t) return;
       if (!e.hasAttribute("aria-label") && !e.textContent.trim()) e.setAttribute("aria-label", t);
@@ -3977,6 +3977,7 @@
     new MutationObserver((ms) => ms.forEach((m) => { if (m.type === "attributes") { if (m.target.hasAttribute("title")) strip(m.target); } else m.addedNodes.forEach(sweep); }))
       .observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
     sweep(document.body);
+    if (true) return;   // labels switched off on purpose (the browser's own grey ones stay off too)
     document.addEventListener("pointerover", (e) => {
       if (e.pointerType && e.pointerType !== "mouse") return;
       const target = e.target.closest?.("[data-gtip]"); if (!target || target === el) return;
