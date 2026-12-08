@@ -1920,7 +1920,7 @@
     const pl = $("#player");
     pl.dataset.kind = e.kind;
     pl.classList.remove("hidden", "is-playing");
-    pl.classList.toggle("min", e.kind === "youtube" ? !store.get("videoOpen", false) : false);
+    pl.classList.toggle("min", e.kind === "youtube" ? !store.get("videoOpen", false) : e.kind === "spotify");
     setArt(e.kind === "youtube" && e.vid ? `https://i.ytimg.com/vi/${e.vid}/mqdefault.jpg` : null, e.kind);
     $("#pbSub").textContent = kindNames[e.kind];
     if (e.kind === "youtube") showYouTube(e, autoplay);
@@ -2009,6 +2009,7 @@
   $("#pbCenter").addEventListener("click", () => {
     const pl = $("#player");
     if (document.body.dataset.view === "ambient" && pl.dataset.kind !== "youtube") return;
+    if (pl.dataset.kind === "spotify") return;   // pasted Spotify link: no card, just the slim bar
     pl.classList.toggle("min");
     if (pl.dataset.kind === "youtube") store.set("videoOpen", !pl.classList.contains("min"));
   });
@@ -2331,7 +2332,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.12.0";
+  const NEED_HELPER = "1.13.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -2454,7 +2455,7 @@
     else if (b.id === "pbPrev") ytwCmd("prev");
     else if (b.id === "pbNext") ytwCmd("next");
     else if (b.id === "playerClose") { ytwDismissed = ytw?.v || ytw?.title || null; ytwCmd("pause"); barBackToOwn(); }
-    else if (b.id === "pbCenter" && ytwWin && $("#musicEmbed iframe")?.contentWindow === ytwWin) { $("#player").classList.toggle("min"); } // a pasted link playing in the site: open / close it right here
+    else if (b.id === "pbCenter" && ytwWin && $("#musicEmbed iframe")?.contentWindow === ytwWin) { if (ytw?.app === "apple") $("#player").classList.toggle("min"); } // pasted Apple Music link: open / close its card right here (Spotify: stays a slim bar)
     else if (ytw && POPUP_APPS.has(ytw.app)) openAppPopup(ytw.app); // its own window: bring it to the front
     else if (appWindowOpen() && curApp === (ytw?.app || curApp)) minimiseYtApp(); // click again: tuck it away
     else openYtApp(undefined, ytw?.app); // title / queue: bring that app's window back
@@ -3826,7 +3827,9 @@
   }
   window.fsCelebrate = celebrate;
   // 2) calm focus: everything but the time fades away after a few still seconds while the timer runs
-  let calmT = null;
+  let calmT = null, overFrame = false;
+  document.addEventListener("mouseover", (e) => { overFrame = e.target?.tagName === "IFRAME"; }, true);
+  document.addEventListener("mousemove", (e) => { if (e.target?.tagName !== "IFRAME") overFrame = false; }, { passive: true, capture: true });
   function wake() {
     if (document.body.classList.contains("calm-idle")) calmExit();
     clearTimeout(calmT);
@@ -3834,7 +3837,7 @@
       const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open") || document.activeElement?.matches?.("input, textarea, select");
       const v = document.body.dataset.view;
       const ok = v === "focus" ? timer.running : (v === "home" || v === "ambient");   // focus: only while the timer runs · Home & Ambient: whenever the mouse is still   // calm focus: only in focus mode, only while the timer runs
-      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !inOwnAppWindow()) calmEnter();
+      if (settings.calm && ok && !busy && !overFrame && !document.body.classList.contains("app-open") && !inOwnAppWindow()) calmEnter();
     }, 4000);
   }
   // the calm stage: the time (and the one thing you chose to keep) glide to the middle,
@@ -4172,7 +4175,7 @@
       const busy = document.querySelector(".panel.open, .brand-menu:not(.hidden), .tp-menu:not(.hidden), .pb-vol.open");
       const v = document.body.dataset.view;
       const ok = v === "focus" ? timer.running : (v === "home" || v === "ambient");   // focus: only while the timer runs · Home & Ambient: whenever the mouse is still   // calm focus: only in focus mode, only while the timer runs
-      if (settings.calm && ok && !busy && !document.body.classList.contains("app-open") && !document.body.classList.contains("calm-idle") && !inOwnAppWindow()) calmEnter();
+      if (settings.calm && ok && !busy && !overFrame && !document.body.classList.contains("app-open") && !document.body.classList.contains("calm-idle") && !inOwnAppWindow()) calmEnter();
     }, 1000);
   };
   addEventListener("blur", () => {
@@ -4182,7 +4185,7 @@
     }, 0);
   });
   document.addEventListener("mouseout", (e) => {
-    if (e.relatedTarget && e.relatedTarget.tagName === "IFRAME") { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); return; }
+    if (e.relatedTarget && e.relatedTarget.tagName === "IFRAME") { overFrame = true; if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); return; }
     if (!e.relatedTarget) {
       const out = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth - 1 || e.clientY >= innerHeight - 1;
       if (out) setTimeout(() => { if (!Object.values(popupWins).some((w) => w && !w.closed)) calmSoon(); }, 150); else { if (document.body.classList.contains("calm-idle")) calmExit(); clearTimeout(calmT); }
