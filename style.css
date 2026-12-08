@@ -3709,3 +3709,15 @@ body.fp-tight[data-view="focus"] .fp-timer #taskCard #focusGoal button { width: 
 /* armed (after a double-click): only the dots show; the "Session 2 of 4" words go away completely */
 body .fp-timer .sess-wrap.armed .session-info, body .fp-timer .sess-wrap.armed:hover .session-info, body .fp-timer:has(.prog-hit:hover) .sess-wrap.armed .session-info { opacity: 0 !important; visibility: hidden !important; }
 body .fp-timer .sess-wrap.armed .session-dots, body .fp-timer .sess-wrap.armed:hover .session-dots, body .fp-timer:has(.prog-hit:hover) .sess-wrap.armed .session-dots { opacity: 1 !important; }
+
+/* pasted Apple Music link: the open card is big, like Apple's full player */
+#player:not(.min)[data-app="apple"] #musicEmbed iframe, #player:not(.min)[data-kind="apple"] #musicEmbed iframe {
+  height: min(660px, calc(100vh - 230px)) !important; min-height: 420px; width: 100% !important; border-radius: 16px; }
+
+/* the Apple Music badge: one clean pink square with a white note, sitting on the cover's corner */
+#player[data-app="apple"] .pb-art::before, #player:not([data-src])[data-kind="apple"] .pb-art::before { content: none !important; display: none !important; }
+#player[data-app="apple"] .pb-art::after, #player:not([data-src])[data-kind="apple"] .pb-art::after {
+  content: "" !important; position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: 5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.5 4.5v9.2a2.6 2.6 0 1 1-1.5-2.35V7.6l-6 1.3v6.8a2.6 2.6 0 1 1-1.5-2.35V7.4z' fill='white'/%3E%3C/svg%3E") center/11px no-repeat,
+              linear-gradient(180deg, #fb5c74, #fa233b) !important;
+  box-shadow: 0 0 0 1.5px rgba(20,20,26,.9), 0 1px 4px rgba(0,0,0,.4) !important; }

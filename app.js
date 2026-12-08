@@ -1545,6 +1545,7 @@
   const kindNames = { youtube: "YouTube", spotify: "Spotify", apple: "Apple Music", soundcloud: "SoundCloud" };
   let musicResume = null;   // where to continue the music after a reload
   let embedAutoplay = 0;    // a pasted Apple Music / Spotify link waiting to start
+  let appAutoplay = null;   // an app window (Apple Music / Spotify…) opened from focuspace, waiting to start
   let history = store.get("musicHistory", []);
   const saveHistory = () => store.set("musicHistory", history.slice(0, 60));
 
@@ -1610,7 +1611,7 @@
   $("#musicHistory").addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return;
     const url = b.closest(".mh").dataset.url; const h = history.find((x) => x.url === url);
-    if (b.dataset.act === "play") loadMusic(url);
+    if (b.dataset.act === "play") loadMusic(url, true, null, h?.via === "site");   // plays the same way as last time: in the site, or in its app window
     else if (b.dataset.act === "fav") { h.fav = !h.fav; saveHistory(); renderHistory(); }
     else if (b.dataset.act === "del") { history = history.filter((x) => x !== h); saveHistory(); renderHistory(); }
   });
@@ -1967,8 +1968,9 @@
     if (app && !(pasted && (app === "apple" || app === "spotify")) && !isDesktop && detectHelper()) {
       const real = url.trim().replace("://embed.music.apple.com", "://music.apple.com").replace("open.spotify.com/embed/", "open.spotify.com/");
       const item = addToHistory(url, app);
-      if (title) { item.title = title; saveHistory(); }
+      item.via = "app"; if (title) item.title = title; saveHistory();
       renderHistory();
+      appAutoplay = { app, at: Date.now() };   // start it playing as soon as the window is ready
       if (POPUP_APPS.has(app)) openAppPopup(app, real); else openYtApp(real, app);
       return;
     }
@@ -1976,7 +1978,7 @@
     const e = embedUrl(url);
     if (e.error) { toast(e.error); return; }
     const item = addToHistory(url, e.kind);
-    if (title) { item.title = title; saveHistory(); }
+    item.via = "site"; if (title) item.title = title; saveHistory();
     store.set("music", url);
     showPlayer(e, url, autoplay);
     renderHistory();
@@ -2332,7 +2334,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.13.0";
+  const NEED_HELPER = "1.14.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -2428,7 +2430,12 @@
     if (d.type === "focuspace-yt-hello" && embedAutoplay && Date.now() - embedAutoplay < 30000 && e.source === $("#musicEmbed iframe")?.contentWindow) {
       const win = e.source, org = e.origin; embedAutoplay = 0;
       if (settings.ytShuffle) setTimeout(() => sendToApp(win, org, { type: "focuspace-yt-cmd", cmd: "shuffle", value: true }), 500);
-      [900, 2000, 3500, 6000].forEach((ms) => setTimeout(() => { if (!(ytw && ytwWin === win && !ytw.paused)) sendToApp(win, org, { type: "focuspace-yt-cmd", cmd: "play" }); }, ms));
+      [900, 2000, 3500, 6000, 9000, 13000].forEach((ms) => setTimeout(() => { if (!(ytw && ytwWin === win && !ytw.paused)) sendToApp(win, org, { type: "focuspace-yt-cmd", cmd: "play" }); }, ms));
+    }
+    if (d.type === "focuspace-yt-hello" && appAutoplay && appAutoplay.app === key && Date.now() - appAutoplay.at < 30000) {
+      const win = e.source, org = e.origin; appAutoplay = null;
+      if (settings.ytShuffle) setTimeout(() => sendToApp(win, org, { type: "focuspace-yt-cmd", cmd: "shuffle", value: true }), 1500);
+      [2500, 4500, 7000, 10000].forEach((ms) => setTimeout(() => { if (!(ytw && ytwWin === win && !ytw.paused)) sendToApp(win, org, { type: "focuspace-yt-cmd", cmd: "play" }); }, ms));
     }
     if (d.type === "focuspace-yt-hello") { if (!e.relayed) e.source?.postMessage({ type: "focuspace-yt-cmd", cmd: "glass", value: settings.perfYtGlass !== false }, e.origin); appHello.add(key); if (key === curApp) $("#yaWarn")?.classList.add("hidden"); return; }
     if (d.type === "focuspace-yt-started") {
