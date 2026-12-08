@@ -3928,8 +3928,13 @@
       const next = Math.round(cur + (want - r.top));
       if (Math.abs(next - cur) > 2) v.style.setProperty("--fp-top", next + "px");
     };
-    const settle = () => { for (let i = 0; i < 8; i++) fit(); };
-    addEventListener("resize", settle); setInterval(settle, 500); setTimeout(settle, 300);
+    // only re-check when something actually changed; stop as soon as the layout is stable
+    const stateOf = () => { const v = $(".view-focus"); return (v ? v.style.getPropertyValue("--fp-top") : "") + "|" + document.documentElement.style.getPropertyValue("--fit-z") + "|" + document.body.classList.contains("fp-tight") + document.body.classList.contains("fp-tight2"); };
+    const settle = () => { if (document.body.dataset.view !== "focus" || document.hidden) return; for (let i = 0; i < 8; i++) { const a = stateOf(); fit(); if (stateOf() === a) break; } };
+    let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; settle(); }); };
+    addEventListener("resize", soon); setInterval(settle, 2000); setTimeout(settle, 300); setTimeout(settle, 1200);
+    if (window.ResizeObserver) { const ro = new ResizeObserver(soon); const watch = () => ["#player", "#taskCard", ".fp-nav"].forEach((k) => { const e = $(k); if (e && !e._ro) { e._ro = 1; ro.observe(e); } }); watch(); setTimeout(watch, 1500); }
+    new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // glass tooltips instead of the browser's plain grey box (mouse only, never on touch)

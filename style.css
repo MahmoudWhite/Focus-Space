@@ -3672,3 +3672,13 @@ body[data-view="focus"] .fp-timer .tag-pill, body[data-view="focus"] .fp-timer .
 
 /* the tag always stays at the top */
 body.fp-tight[data-view="focus"] .fp-timer .focus-head, body.fp-tight[data-view="focus"] .fp-timer .tag-pill { display: inline-flex !important; opacity: 1 !important; max-height: none !important; }
+
+/* People: everyone looks like your own row again (no fading, no arrow); "Away" is shown by the grey dot + label only */
+#roomsPanel .person.away { opacity: 1 !important; }
+#roomsPanel .person.tappable .p-main b::after { content: none !important; }
+#roomsPanel .person.tappable { padding-left: 0 !important; padding-right: 0 !important; }
+
+/* focus mode: lighter glass blur (looks almost the same, far less work for the graphics card); panels keep the full blur */
+:root { --gblur-full: var(--gblur); }
+body[data-view="focus"] { --gblur: 12px; }
+body[data-view="focus"] .panel { --gblur: var(--gblur-full); }
