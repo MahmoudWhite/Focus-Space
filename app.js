@@ -1670,7 +1670,7 @@
     Promise.all([loadYtApi(), firstVideo, idsPromise]).then(([, vid, ids]) => {
       if (ids?.length) e = { ...e, ids, index: Math.min(e.index || 0, ids.length - 1) };
       // coming back after closing / reloading: same order, same song, same second (paused)
-      const rs = !autoplay && musicResume && musicResume.url === url ? musicResume : null; musicResume = null;
+      const rs = !autoplay && musicResume && musicResume.url === store.get("music", null) ? musicResume : null; musicResume = null;
       if (rs) {
         if (rs.ids?.length) { const at = rs.vid ? rs.ids.indexOf(rs.vid) : rs.idx; e = { ...e, ids: rs.ids, index: Math.max(0, at >= 0 ? at : (rs.idx || 0)) }; }
         else if (rs.vid && !e.ids && !e.list) e = { ...e, vid: rs.vid };
@@ -1705,6 +1705,12 @@
           },
           onStateChange: (ev) => {
             $("#player").classList.toggle("is-playing", ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.BUFFERING);
+            if (ev.data === YT.PlayerState.CUED) {   // ready & paused (e.g. after a reload): show that song's title + cover
+              const d = ytPlayer.getVideoData?.() || {};
+              if (d.title) $("#playerTitle").textContent = d.title;
+              if (d.video_id) setArt(`https://i.ytimg.com/vi/${d.video_id}/mqdefault.jpg`);
+              if (d.author) $("#pbSub").textContent = d.author;
+            }
             if (ev.data === YT.PlayerState.PLAYING) {
               ytSkips = 0;
               // a playlist YouTube loaded itself: turn on its shuffle and jump to a random song, once
