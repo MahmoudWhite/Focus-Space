@@ -3284,7 +3284,7 @@ body:has(#player.is-playing) .cm-arm { transform: rotate(calc(var(--arm-a0, -2de
 #recStyles { padding-top: 16px !important; padding-bottom: 34px !important; overflow-y: visible; }
 #recStyles button.active { transform: translateY(-2px) scale(1.04); }
 /* very short screens only: hide the tag pill and session dots so the task box never meets the music bar */
-
+body.fp-tight[data-view="focus"] .fp-timer .tag-pill, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
 body.fp-tight[data-view="focus"] .fp-timer .seg.modes { margin-bottom: 4px !important; }
 
 /* ===================== Sign-ins ===================== */
@@ -3421,8 +3421,7 @@ body .fp-nav .fp-dot.active { width: 20px !important; }
 /* the "Session 2 of 3" line only shows where the dots are, never over the progress bar */
 .fp-timer:not(:has(#sessionDots)) .session-info { display: none; }
 @media (min-width: 721px) { body[data-view="focus"] .player { bottom: 46px !important; } }
-/* the session dots always stay; on short screens they just sit closer to the buttons */
-body.fp-tight2[data-view="focus"] .fp-timer .session-dots { margin-top: 6px !important; margin-bottom: 6px !important; }
+body.fp-tight2[data-view="focus"] .fp-timer .session-dots, body.fp-tight2[data-view="focus"] .fp-timer .session-info { display: none !important; }
 
 /* rooms: Room · Chats · People · Timer & music */
 #rTabs button { white-space: nowrap; }
@@ -3512,15 +3511,6 @@ body.calm-idle { cursor: auto; }
 .bubble .tick.seen { opacity: .95 !important; color: #9fe0ff; }
 .msg:not(.me) .tick { display: none; }
 
-/* ===== v57: ring timer halo never gets cut off (no square box around it) ===== */
-body[data-tstyle="gauge"] .tv-gauge { overflow: visible !important; filter: none !important; }
-.tv-gauge .arc { filter: drop-shadow(0 0 7px var(--ui-glow)) !important; }
-.tv-gauge .track { filter: none !important; }
-body[data-tstyle="gauge"] .timer-face { overflow: visible !important; }
-/* the ring never runs into the task box on shorter screens */
-/* only if the window is too short for everything: the timer steps down a little instead of overlapping */
-.timer-face { zoom: calc(var(--csize, 1) * var(--fit-z, 1)) !important; }
-
 /* ===== v57: tab bars never get squashed (Settings showed an empty strip) ===== */
 #settingsPanel .set-tabs, #rTabs { flex: 0 0 auto !important; min-height: 44px; height: auto !important; align-items: stretch; }
 #settingsPanel .set-tabs button, #rTabs button { height: 34px !important; min-height: 34px; }
@@ -3545,29 +3535,9 @@ body[data-tstyle="gauge"] .timer-face { overflow: visible !important; }
 #dmsBox .fr-row .av { width: 44px; height: 44px; }
 
 
-body.fp-tight[data-tstyle="bar"] .timer-face .progress { margin-top: 10px !important; height: 12px !important; }
 #settingsPanel .set-tabs { gap: 0 !important; }
 #settingsPanel .set-tabs button { padding: 0 6px !important; text-overflow: clip !important; letter-spacing: -.005em; }
 @media (max-width: 420px) { #settingsPanel .set-tabs button { padding: 0 3px !important; font-size: 11.5px !important; } }
-/* very short phones: the +min row steps aside before the timer gets any smaller */
-
-
-/* ===== v58: session dots / label swap in place (no jumping, always right where the dots are) ===== */
-.fp-timer .sess-wrap { position: relative; display: flex; justify-content: center; align-items: center; margin: 14px 0 14px; min-height: 22px; }
-.fp-timer .sess-wrap .session-dots { margin: 0 !important; transition: opacity .25s var(--ease) !important; }
-.fp-timer .sess-wrap .session-info { position: absolute !important; left: 50%; top: 50%; translate: -50% -50% !important; margin: 0 !important; white-space: nowrap; pointer-events: none;
-  opacity: 0; transition: opacity .25s var(--ease) !important; height: auto; line-height: 1.3; }
-.fp-timer .sess-wrap:hover .session-dots, .fp-timer:has(.prog-hit:hover) .sess-wrap .session-dots { opacity: 0 !important; }
-.fp-timer .sess-wrap:hover .session-info, .fp-timer:has(.prog-hit:hover) .sess-wrap .session-info { opacity: 1 !important; }
-body.fp-tight2[data-view="focus"] .fp-timer .sess-wrap { margin: 6px 0 6px; }
-body[data-ttype="countup"] .fp-timer .sess-wrap .session-info, body[data-ttype="countdown"] .fp-timer .sess-wrap .session-info { position: static !important; translate: none !important; opacity: 1; }
-.gtip { position: fixed; z-index: 99999; left: 0; top: 0; pointer-events: none; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis;
-  background: rgba(30,28,36,.55) !important; border: 1px solid rgba(255,255,255,.14); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
-  box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 8px 22px -10px rgba(0,0,0,.6); opacity: 0; scale: .96; transition: opacity .16s ease, scale .16s ease; }
-.gtip.on { opacity: 1; scale: 1; }
-/* timer progress bar: the same soft glass bar on every device (laptop look) */
-body[data-tstyle="default"] .timer-face .progress {
-  height: 7px !important; background: rgba(255,255,255,.18) !important; border: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,.25), 0 0 0 1px rgba(255,255,255,.06) !important; }
 /* no tab bar in any panel may ever be squashed flat */
 .panel .seg, .panel .tabs, #musicTabs { flex-shrink: 0 !important; }
 #musicTabs { min-height: 44px; }
@@ -3598,9 +3568,6 @@ body[data-tstyle="default"] .timer-face .progress {
 .sub > .goal-form.v2 { flex-basis: 100%; margin: 6px 0 4px; max-width: none; }
 .task > .goal-form.v2, .sub > .goal-form.v2 { box-sizing: border-box; width: auto !important; max-width: calc(100% - 24px) !important; min-width: 0; }
 .goal-form.v2 .gf-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-/* while the window is being resized nothing animates, so every part moves together in sync */
-body.fp-resizing .view-focus, body.fp-resizing .view-focus *, body.fp-resizing #player, body.fp-resizing .fp-nav { transition: none !important; }
-
 /* ===== v59: music button — no outline; while music plays the note becomes live sound bars ===== */
 .cbtn[data-panel="musicPanel"].playing { box-shadow: inset 1px 1px 0 -.5px rgba(255,255,255,.3), 0 10px 26px -12px rgba(0,0,0,.55) !important; color: inherit; }
 .cbtn[data-panel="musicPanel"] .m-eq { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; gap: 2.5px; pointer-events: none; }
@@ -3614,18 +3581,6 @@ body:has(#player.is-playing:not(.hidden)) .cbtn[data-panel="musicPanel"].playing
 .cbtn[data-panel="musicPanel"] .m-eq i:nth-child(4) { animation-delay: -.15s !important; animation-duration: .9s !important; }
 @keyframes mEq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .cbtn[data-panel="musicPanel"] .m-eq i { animation-duration: 2.4s !important; } }
-
-/* not enough room: tag + Focus/Short/Long step aside together (they come back as soon as it fits) */
-
-
-/* ===== v59 performance: the running timer "breathes" with a GPU-only scale; the glow stays still (no per-frame blur repaint) ===== */
-body.timer-running .fp-timer .time { animation: none !important; filter: drop-shadow(0 6px 34px rgba(0,0,0,.22)) drop-shadow(0 0 18px rgba(255,255,255,.14)) !important; }
-#bg { will-change: transform; }
-@keyframes artPulse { 0%, 100% { opacity: 1; } 50% { opacity: .82; } }
-
-
-
-
 
 /* ===== v60: Google Calendar card + events in Google's own colours ===== */
 .sync-card .g-head { justify-content: flex-start; gap: 12px; }
@@ -3656,34 +3611,9 @@ body.timer-running .fp-timer .time { animation: none !important; filter: drop-sh
 .ev .ev-cal { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ec); margin-right: 6px; vertical-align: 1px; }
 .ev { background: color-mix(in srgb, var(--ec) 10%, rgba(255,255,255,.05)); }
 .ev.past { opacity: .5; }
-/* focus mode: the background holds still, so the glass doesn't have to re-blur it every frame (big smoothness win) */
-body[data-view="focus"] .bg.kenburns, body.calm-idle .bg.kenburns { animation-play-state: paused !important; }
-
-
-
-/* while the page works out its next layout (one invisible frame) nothing animates */
-body.fp-measure .view-focus, body.fp-measure .view-focus *, body.fp-measure .timer-face { transition: none !important; }
-body.fp-resizing #taskCard, body.fp-measure #taskCard, body.fp-resizing #timerFace, body.fp-measure #timerFace, body.fp-resizing .fp-timer .sess-wrap, body.fp-measure .fp-timer .sess-wrap, body.fp-resizing .fp-timer .quick-add, body.fp-measure .fp-timer .quick-add { transition: none !important; }
-body.fp-ready.fp-resizing[data-view="focus"] .view-focus, body.fp-ready.fp-measure[data-view="focus"] .view-focus, body.fp-ready.fp-resizing .timer-face, body.fp-ready.fp-measure .timer-face { transition: none !important; }
-
-
-/* tag + Focus/Short/Long grow with the clock size, so they never look tiny next to big digits */
-body[data-view="focus"] .fp-timer .tag-pill, body[data-view="focus"] .fp-timer .seg.modes, body[data-view="focus"] .fp-timer .type-pill { zoom: clamp(1, calc(.55 + var(--csize, 1) * .45), 1.3); }
-
-
 /* People: everyone looks like your own row again (no fading, no arrow); "Away" is shown by the grey dot + label only */
 #roomsPanel .person.away { opacity: 1 !important; }
 #roomsPanel .person.tappable .p-main b::after { content: none !important; }
-
-/* focus mode: lighter glass blur (looks almost the same, far less work for the graphics card); panels keep the full blur */
-:root { --gblur-full: var(--gblur); }
-body[data-view="focus"] { --gblur: 12px; }
-body[data-view="focus"] .panel { --gblur: var(--gblur-full); }
-
-/* short screens (old behaviour): the tag steps aside so the clock keeps its full size */
-body.fp-tight[data-view="focus"] .fp-timer .focus-head, body.fp-tight[data-view="focus"] .fp-timer .type-pill { display: none !important; }
-/* calm focus: the tag fades away with the other controls */
-body.calm-idle .fp-timer .focus-head { opacity: 0 !important; pointer-events: none !important; transition: opacity .9s ease !important; }
 
 /* People: every row is the same rounded rectangle as your own row (same corners, same padding) */
 #roomsPanel .person, #roomsPanel .person.tappable { border-radius: 18px !important; padding: 14px 16px 14px 14px !important; }

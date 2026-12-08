@@ -438,50 +438,49 @@
     renderTimer();
   }
 
-  const setTxt = (q, v) => { const e = typeof q === "string" ? $(q) : q; if (e && e.textContent !== v) e.textContent = v; };
   function renderSessionDots() {
     const n = settings.interval, done = Math.min(timer.cycleDone, n);
-    const sig = n + ":" + done + ":" + timer.mode; const el = $("#sessionDots"); if (el._sig === sig) return; el._sig = sig;
-    el.innerHTML = Array.from({ length: n }, (_, i) =>
+    $("#sessionDots").innerHTML = Array.from({ length: n }, (_, i) =>
       `<i class="${i < done ? "done" : ""} ${i === done && timer.mode === "focus" ? "current" : ""}"></i>`).join("") +
       `<span>${done}/${n}</span>`;
   }
 
   function renderTimer() {
-    if (document.body.dataset.ttype !== ttype()) document.body.dataset.ttype = ttype();
-    setTxt("#typePill", { countdown: "Countdown", countup: "Count-up" }[ttype()] || "");
+    document.body.dataset.ttype = ttype();
+    $("#typePill").textContent = { countdown: "Countdown", countup: "Count-up" }[ttype()] || "";
     if (ttype() === "countup") {
       const r = Math.floor(timer.elapsed), text = fmtDur(r);
-      setTxt("#time", text);
+      $("#time").textContent = text;
       $("#progressBar").style.width = "0%";
       renderVisual(text, 1 - (timer.elapsed % 60) / 60);
-      setTxt("#startBtn .lbl", timer.running ? "Pause" : timer.elapsed > 0 ? "Resume" : "Start");
+      $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.elapsed > 0 ? "Resume" : "Start";
       $("#startBtn").classList.toggle("is-running", timer.running);
-      if (document.body.dataset.mode !== "focus") document.body.dataset.mode = "focus";
+      document.body.dataset.mode = "focus";
       updateIsland(text);
-      setTxt("#sessionInfo", marks.length ? `${marks.length} mark${marks.length > 1 ? "s" : ""} · ${modeMsgs.focus}` : `Counting up · ${modeMsgs.focus}`);
-      { const _t = timer.running || timer.elapsed > 0 ? `${text} · Count-up` : "focuspace"; if (document.title !== _t) document.title = _t; }
+      $("#sessionInfo").textContent = marks.length ? `${marks.length} mark${marks.length > 1 ? "s" : ""} · ${modeMsgs.focus}` : `Counting up · ${modeMsgs.focus}`;
+      document.title = timer.running || timer.elapsed > 0 ? `${text} · Count-up` : "focuspace";
       return;
     }
     const up = settings.countDir === "up";
     const r = up ? Math.max(0, Math.min(timer.total, Math.floor(timer.total - timer.remaining))) : Math.max(0, Math.ceil(timer.remaining));
     const text = r >= 3600 ? `${Math.floor(r / 3600)}:${pad(Math.floor(r / 60) % 60)}:${pad(r % 60)}` : `${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
     const frac = timer.total ? Math.max(0, timer.remaining) / timer.total : 1;
-    setTxt("#time", text);
+    $("#time").textContent = text;
     $("#progressBar").style.width = `${(1 - frac) * 100}%`;
     renderVisual(text, frac);
-    setTxt("#startBtn .lbl", timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start");
+    $("#startBtn .lbl").textContent = timer.running ? "Pause" : timer.remaining < timer.total ? "Resume" : "Start";
     $("#startBtn").classList.toggle("is-running", timer.running);
     document.body.classList.toggle("timer-running", timer.running);
     $$(".modes .mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === timer.mode));
-    if (document.body.dataset.mode !== timer.mode || !renderTimer._thumbed) { document.body.dataset.mode = timer.mode; renderTimer._thumbed = 1; placeThumb($(".modes")); }
+    document.body.dataset.mode = timer.mode;
+    placeThumb($(".modes"));
     updateIsland(text);
     renderSessionDots();
     const n = settings.interval;
-    setTxt("#sessionInfo", ttype() === "countdown" ? `Countdown · ${modeMsgs.focus}` : timer.mode === "focus"
+    $("#sessionInfo").textContent = ttype() === "countdown" ? `Countdown · ${modeMsgs.focus}` : timer.mode === "focus"
       ? `Session ${Math.min(timer.cycleDone + 1, n)} of ${n} · ${modeMsgs.focus}`
-      : modeMsgs[timer.mode]);
-    { const _t = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "focuspace"; if (document.title !== _t) document.title = _t; }
+      : modeMsgs[timer.mode];
+    document.title = timer.running || timer.remaining < timer.total ? `${text} · ${modeLabels[timer.mode]}` : "focuspace";
   }
 
   function updateIsland(text) {
@@ -3918,24 +3917,11 @@
       else if (tight && !tight2 && room < r.height) document.body.classList.add("fp-tight2");   // only on really short screens
       else if (tight2 && room > r.height + 50) document.body.classList.remove("fp-tight2");
       else if (tight && !tight2 && room > r.height + 80) document.body.classList.remove("fp-tight");
-      // last resort only (ring / bar styles, or a really short window): step down just enough that nothing collides
-      {
-        const root = document.documentElement.style, fz = +root.getPropertyValue("--fit-z") || 1;
-        const need = r.height - room, tf = $(".timer-face"), tfH = tf ? tf.getBoundingClientRect().height : 0;
-        if (tight2 && need > 0 && tfH) root.setProperty("--fit-z", Math.max(.15, fz * (tfH - need - 10) / tfH).toFixed(3));
-        else if (fz < 1 && need < -40 && tfH) { const z = Math.min(1, fz * (tfH - need - 30) / tfH); z >= .999 ? root.removeProperty("--fit-z") : root.setProperty("--fit-z", z.toFixed(3)); }
-      }
       const cur = parseFloat(v.style.getPropertyValue("--fp-top")) || parseFloat(getComputedStyle(v).marginTop) || 0;
       const next = Math.round(cur + (want - r.top));
       if (Math.abs(next - cur) > 2) v.style.setProperty("--fp-top", next + "px");
     };
-    // only re-check when something actually changed; stop as soon as the layout is stable
-    const stateOf = () => { const v = $(".view-focus"); return (v ? v.style.getPropertyValue("--fp-top") : "") + "|" + document.documentElement.style.getPropertyValue("--fit-z") + "|" + document.body.classList.contains("fp-tight") + document.body.classList.contains("fp-tight2"); };
-    const settle = () => { if (document.body.dataset.view !== "focus" || document.hidden) return; for (let i = 0; i < 8; i++) { const a = stateOf(); fit(); if (stateOf() === a) break; } };
-    let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; settle(); }); };
-    addEventListener("resize", soon); setInterval(settle, 2000); setTimeout(settle, 300); setTimeout(settle, 1200);
-    if (window.ResizeObserver) { const ro = new ResizeObserver(soon); const watch = () => ["#player", "#taskCard", ".fp-nav"].forEach((k) => { const e = $(k); if (e && !e._ro) { e._ro = 1; ro.observe(e); } }); watch(); setTimeout(watch, 1500); }
-    new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
+    addEventListener("resize", fit); setInterval(fit, 500); setTimeout(fit, 300);
   })();
   $$('.fp-timer').forEach((ft) => { ft.style.scale = ''; });
   // glass tooltips instead of the browser's plain grey box (mouse only, never on touch)
@@ -3963,11 +3949,6 @@
     }, true);
     document.addEventListener("pointerout", (e) => { if (el && (!e.relatedTarget || !el.contains(e.relatedTarget))) hide(); }, true);
     addEventListener("pointerdown", hide, true); addEventListener("scroll", hide, true); addEventListener("blur", hide);
-  })();
-  // session dots + their "Session 2 of 4" label share one fixed box: hovering swaps them in place, nothing moves
-  (function sessWrap() {
-    const d = $("#sessionDots"), i = $("#sessionInfo"); if (!d || !i || d.parentElement.classList.contains("sess-wrap")) return;
-    const w = document.createElement("div"); w.className = "sess-wrap"; d.before(w); w.append(d, i); d.removeAttribute("title");
   })();
   // dropdowns: our own glass menu instead of the browser's plain list. The real <select> stays (hidden) so everything else keeps working.
   (function fancySelects() {
