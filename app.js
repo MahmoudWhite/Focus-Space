@@ -1540,6 +1540,7 @@
   }
   // ----- mini player + history -----
   const kindNames = { youtube: "YouTube", spotify: "Spotify", apple: "Apple Music", soundcloud: "SoundCloud" };
+  let musicResume = null;   // where to continue the music after a reload
   let history = store.get("musicHistory", []);
   const saveHistory = () => store.set("musicHistory", history.slice(0, 60));
 
@@ -1668,8 +1669,15 @@
           .catch(() => null));
     Promise.all([loadYtApi(), firstVideo, idsPromise]).then(([, vid, ids]) => {
       if (ids?.length) e = { ...e, ids, index: Math.min(e.index || 0, ids.length - 1) };
+      // coming back after closing / reloading: same order, same song, same second (paused)
+      const rs = !autoplay && musicResume && musicResume.url === url ? musicResume : null; musicResume = null;
+      if (rs) {
+        if (rs.ids?.length) { const at = rs.vid ? rs.ids.indexOf(rs.vid) : rs.idx; e = { ...e, ids: rs.ids, index: Math.max(0, at >= 0 ? at : (rs.idx || 0)) }; }
+        else if (rs.vid && !e.ids && !e.list) e = { ...e, vid: rs.vid };
+        e._resumeT = Math.max(0, (rs.t || 0) - 2); e._resumeIdx = rs.idx || 0; e._resumeVid = rs.vid;
+      }
       // shuffle: random order, but a song you picked from the list still plays first
-      if (settings.ytShuffle && e.ids?.length > 1) {
+      if (settings.ytShuffle && e.ids?.length > 1 && !rs) {
         const first = (e.index || 0) > 0 ? e.ids[e.index] : null, rest = e.ids.filter((x, k) => !(first && k === e.index));
         for (let k = rest.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [rest[k], rest[r]] = [rest[r], rest[k]]; }
         e = { ...e, ids: first ? [first, ...rest] : rest, index: 0, vid: undefined };
@@ -1682,6 +1690,14 @@
         width: "100%", videoId: e.vid || undefined, playerVars: vars,
         events: {
           onReady: () => {
+            const T = e._resumeT || 0;
+            if (T || e._resumeIdx || e._resumeVid) {
+              // resume paused at the saved song + second
+              if (e.ids?.length > 1) ytPlayer.cuePlaylist?.(e.ids, e.index || 0, T);
+              else if (e.list) ytPlayer.cuePlaylist?.({ listType: "playlist", list: e.list, index: e._resumeIdx || 0, startSeconds: T });
+              else ytPlayer.cueVideoById?.({ videoId: e._resumeVid || e.vid, startSeconds: T });
+              return;
+            }
             // no first video found: ask the player to load the playlist directly
             if (e.ids?.length > 1) (autoplay ? ytPlayer.loadPlaylist : ytPlayer.cuePlaylist)?.call(ytPlayer, e.ids, e.index || 0);
             else if (!e.vid && e.list) (autoplay ? ytPlayer.loadPlaylist : ytPlayer.cuePlaylist)?.call(ytPlayer, { listType: "playlist", list: e.list, index: 0 });
@@ -1918,6 +1934,17 @@
     if (h === "soundcloud.com" || h === "on.soundcloud.com") return "soundcloud";
     return null;
   }
+  function saveMusicPos() {
+    try {
+      const url = store.get("music", null); if (!url || !ytPlayer?.getCurrentTime || $("#player").classList.contains("hidden")) return;
+      const t = ytPlayer.getCurrentTime(); if (!(t >= 0)) return;
+      const d = ytPlayer.getVideoData?.() || {}, pl = ytPlayer.getPlaylist?.() || null;
+      store.set("musicPos", { url, vid: d.video_id || null, idx: ytPlayer.getPlaylistIndex?.() ?? 0, t: Math.floor(t), ids: pl && pl.length > 1 && pl.length <= 500 ? pl : null });
+    } catch {}
+  }
+  setInterval(() => { if ($("#player").classList.contains("is-playing")) saveMusicPos(); }, 3000);
+  addEventListener("pagehide", saveMusicPos); addEventListener("beforeunload", saveMusicPos);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveMusicPos(); });
   function loadMusic(url, autoplay = true, title = null) {
     const app = appForUrl(url);
     if (app && !isDesktop && detectHelper()) {
@@ -2516,6 +2543,7 @@
   $("#musicPresets").innerHTML = presets.map(([n, u]) => `<button data-url="${u}">${n}</button>`).join("");
   $("#musicPresets").addEventListener("click", (e) => { if (e.target.dataset.url) loadMusic(e.target.dataset.url); });
   const savedMusic = store.get("music", null);
+  { const rp = store.get("musicPos", null); if (rp && rp.url === savedMusic) musicResume = rp; }
   if (savedMusic && !appForUrl(savedMusic)) {
     const e = embedUrl(savedMusic);
     if (!e.error) showPlayer(e, savedMusic, false); // ready, waiting for you to press play
