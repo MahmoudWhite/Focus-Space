@@ -1611,7 +1611,7 @@
   $("#musicHistory").addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return;
     const url = b.closest(".mh").dataset.url; const h = history.find((x) => x.url === url);
-    if (b.dataset.act === "play") loadMusic(url, true, null, h?.via === "site");   // plays the same way as last time: in the site, or in its app window
+    if (b.dataset.act === "play") loadMusic(url);   // plays the same way as last time (decided inside loadMusic)
     else if (b.dataset.act === "fav") { h.fav = !h.fav; saveHistory(); renderHistory(); }
     else if (b.dataset.act === "del") { history = history.filter((x) => x !== h); saveHistory(); renderHistory(); }
   });
@@ -1960,6 +1960,12 @@
   // opening Apple Music / Spotify any other way opens the real app window as before.
   function loadMusic(url, autoplay = true, title = null, pasted = false) {
     const app = appForUrl(url);
+    // replaying something (History, Recently played, queue…): play it the same way as last time —
+    // in the site if it played in the site, in the app window if it played there
+    if (!pasted && (app === "apple" || app === "spotify")) {
+      const h = history.find((x) => x.url === url);
+      if (h?.via === "site" || (!h?.via && h?.kind === app && store.get("music", null) === url)) pasted = true;
+    }
     embedAutoplay = pasted && autoplay && (app === "apple" || app === "spotify") ? Date.now() : 0;
     if (embedAutoplay) {   // the music bar can only follow Apple Music / Spotify with the up-to-date helper
       const hv = document.documentElement.dataset.focuspaceExtVersion;
