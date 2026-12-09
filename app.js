@@ -1918,6 +1918,7 @@
   }
 
   function showPlayer(e, url, autoplay) {
+    try { if (barSrc !== "ytw") delete $("#player").dataset.app; } catch {}   // the badge always follows what is playing now
     const pl = $("#player");
     pl.dataset.kind = e.kind;
     pl.classList.remove("hidden", "is-playing");
@@ -2476,7 +2477,7 @@
   $("#pbVol").addEventListener("input", (e) => { if (barSrc === "ytw") { e.stopImmediatePropagation(); ytwCmd("volume", +e.target.value); } }, true);
   // starting focuspace's own music pauses the YouTube window
   const _loadMusic = loadMusic;
-  loadMusic = function (...args) { if (barSrc === "ytw") { ytwCmd("pause"); barSrc = "own"; delete $("#player").dataset.src; delete $("#pbArt").dataset.v; } return _loadMusic.apply(this, args); };
+  loadMusic = function (...args) { if (barSrc === "ytw") { ytwCmd("pause"); barSrc = "own"; delete $("#player").dataset.src; delete $("#player").dataset.app; delete $("#pbArt").dataset.v; } return _loadMusic.apply(this, args); };
   $("#pwOpenYt")?.addEventListener("click", () => openYouTubeWindow($("#pwQ").value.trim() ? `https://www.youtube.com/results?search_query=${encodeURIComponent($("#pwQ").value.trim())}` : undefined));
   // paste any YouTube / Spotify / Apple Music link anywhere (outside a text box) to play it
   document.addEventListener("paste", (e) => {

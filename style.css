@@ -3728,3 +3728,31 @@ body .fp-timer .sess-wrap.armed .session-dots, body .fp-timer .sess-wrap.armed:h
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.2 7.4 18.4 5.4v2.3L9.2 9.7z' fill='white'/%3E%3Cpath d='M9.9 8.4v9.4M17.7 6.6v8.2' stroke='white' stroke-width='1.5'/%3E%3Cellipse cx='7.8' cy='17.9' rx='2.35' ry='1.85' transform='rotate(-22 7.8 17.9)' fill='white'/%3E%3Cellipse cx='15.6' cy='15.4' rx='2.35' ry='1.85' transform='rotate(-22 15.6 15.4)' fill='white'/%3E%3C/svg%3E") center/14px no-repeat,
               linear-gradient(180deg, #fd5c75 0%, #fa233b 100%) !important;
   box-shadow: 0 1px 3px rgba(0,0,0,.35) !important; border: 0 !important; }
+
+/* ===== one real-looking badge per platform (always the one actually playing), no borders ===== */
+#player .pb-art::before { content: none !important; }
+#player[data-src="ytw"] .pb-art::after, #player:not([data-src])[data-kind] .pb-art::after {
+  content: ""; position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border: 0 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.35) !important; background-repeat: no-repeat !important; }
+/* YouTube: red rounded rectangle with a white play triangle */
+#player[data-app="youtube"] .pb-art::after, #player:not([data-src])[data-kind="youtube"] .pb-art::after {
+  width: 20px; height: 14px; right: -5px; bottom: -3px; border-radius: 4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Cpath d='M8 4.2v5.6L12.8 7z' fill='white'/%3E%3C/svg%3E") center/20px 14px no-repeat, #ff0000 !important; }
+/* YouTube Music: red circle with a white ring + play */
+#player[data-app="ytmusic"] .pb-art::after {
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6.6' stroke='white' stroke-width='1.6' fill='none'/%3E%3Cpath d='M10.4 9.3v5.4l4.4-2.7z' fill='white'/%3E%3C/svg%3E") center/18px no-repeat, #ff0033 !important; }
+/* Spotify: green circle with three black sound waves */
+#player[data-app="spotify"] .pb-art::after, #player:not([data-src])[data-kind="spotify"] .pb-art::after {
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.2 9.3c3.9-1.2 8.4-.8 11.7 1.1M6.9 12.6c3.2-.9 6.7-.6 9.4 1M7.6 15.7c2.5-.6 4.9-.4 7 .8' stroke='black' stroke-width='1.9' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/18px no-repeat, #1ed760 !important; }
+/* SoundCloud: orange with the white cloud */
+#player[data-app="soundcloud"] .pb-art::after, #player:not([data-src])[data-kind="soundcloud"] .pb-art::after {
+  border-radius: 4.5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 16.5h7.6a2.9 2.9 0 0 0 .3-5.8 4.6 4.6 0 0 0-7.9-1.6z' fill='white'/%3E%3Cpath d='M4.5 16.5v-4M6.4 16.5v-5.6M8.3 16.5V9.6' stroke='white' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") center/16px no-repeat, linear-gradient(180deg, #ff8800, #ff3300) !important; }
+/* Apple Music: pink→red with the white double note */
+#player[data-app="apple"] .pb-art::after, #player:not([data-src])[data-kind="apple"] .pb-art::after {
+  border-radius: 4.5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.2 7.4 18.4 5.4v2.3L9.2 9.7z' fill='white'/%3E%3Cpath d='M9.9 8.4v9.4M17.7 6.6v8.2' stroke='white' stroke-width='1.5'/%3E%3Cellipse cx='7.8' cy='17.9' rx='2.35' ry='1.85' transform='rotate(-22 7.8 17.9)' fill='white'/%3E%3Cellipse cx='15.6' cy='15.4' rx='2.35' ry='1.85' transform='rotate(-22 15.6 15.4)' fill='white'/%3E%3C/svg%3E") center/14px no-repeat, linear-gradient(180deg, #fd5c75 0%, #fa233b 100%) !important; }
+/* other / unknown sources: no badge */
+#player:not([data-src])[data-kind="file"] .pb-art::after, #player:not([data-src])[data-kind="other"] .pb-art::after, #player:not([data-src])[data-kind="direct"] .pb-art::after { content: none !important; }
