@@ -2360,6 +2360,13 @@
   let barSrc = "own"; // "own" = focuspace's own player, "ytw" = a music app in the window
   let ytw = null;     // last state reported by the app that's in the bar
   // what's playing right now, wherever it plays (used by the lyrics)
+  // pasted Apple Music card: as tall as its content (no empty strip under it)
+  addEventListener("message", (e) => {
+    if (e.data?.type !== "focuspace-embed-size" || e.origin !== "https://embed.music.apple.com") return;
+    const f = [...document.querySelectorAll("#musicEmbed iframe")].find((x) => x.contentWindow === e.source); if (!f) return;
+    f.style.setProperty("height", Math.max(175, Math.min(+e.data.h || 0, innerHeight - 230)) + "px", "important");
+    f.style.setProperty("min-height", "0", "important");
+  });
   // the helper's frequent clock: exactly where the song is, and when that was measured
   addEventListener("message", (e) => {
     const d = e.data; if (!d || d.type !== "focuspace-yt-clock" || !ytw || !isFinite(d.t)) return;
@@ -2383,7 +2390,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.17.0";
+  const NEED_HELPER = "1.18.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -4424,18 +4431,30 @@
         try {
           const r = await fetch(u); if (!r.ok) continue;
           const j = await r.json(); (Array.isArray(j) ? j : [j]).forEach((x) => { if (x && (x.syncedLyrics || x.plainLyrics) && !all.some((y) => y.id && y.id === x.id)) all.push(x); });
-          if (np.dur && all.some((x) => x.syncedLyrics && Math.abs((x.duration || 0) - np.dur) < 1.5)) break;   // exact match found
         } catch {}
       }
-      const gap = (x) => (np.dur && x.duration ? Math.abs(x.duration - np.dur) : 999);
-      const syncedAll = all.filter((x) => x.syncedLyrics).sort((a, b) => gap(a) - gap(b));
-      let res = syncedAll[0] || all.find((x) => x.plainLyrics) || null;
-      if (res) res = { ...res, dur: res.duration || 0 };
+      // The lyrics site is filled in by users: the same lyrics get posted many times, often with a wrong song length.
+      // So group identical lyrics and take the length most copies agree on — that's the real song.
+      const groups = new Map();
+      all.filter((x) => x.syncedLyrics).forEach((x) => {
+        const k = x.syncedLyrics.replace(/\s+/g, " ").trim().slice(0, 4000);
+        if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x);
+      });
+      const cand = [...groups.values()].map((g) => {
+        const votes = {}; g.forEach((x) => { const d = Math.round(x.duration || 0); if (d > 20) votes[d] = (votes[d] || 0) + 1; });
+        const dur = +Object.entries(votes).sort((a, b) => b[1] - a[1])[0]?.[0] || 0;
+        return { ...g[0], dur, n: g.length };
+      });
+      const gap = (x) => (np.dur && x.dur ? Math.abs(x.dur - np.dur) : 999);
+      // closest real length wins; ties go to the version posted most
+      cand.sort((a, b) => (Math.abs(gap(a) - gap(b)) > 3 ? gap(a) - gap(b) : b.n - a.n));
+      let res = cand[0] || all.find((x) => x.plainLyrics) || null;
+      if (res && res.dur == null) res = { ...res, dur: res.duration || 0 };
       try {
         const w = await word;
         // word-timed lyrics win, unless they're clearly another version and the lyrics site has a matching one
         const wGap = np.dur && w?.dur ? Math.abs(w.dur - np.dur) : 999;
-        if (w?.yrc && /\(\d+,\d+,\d+\)/.test(w.yrc) && !(wGap > 3 && res?.syncedLyrics && gap(res) < 1.5)) res = { ...(res || {}), yrc: w.yrc, dur: w.dur || res?.dur || 0 };
+        if (w?.yrc && /\(\d+,\d+,\d+\)/.test(w.yrc) && !(wGap > 3 && res?.syncedLyrics && gap(res) < 1.5 && res.n > 1)) res = { ...(res || {}), yrc: w.yrc, dur: w.dur || res?.dur || 0 };
         else if (!res?.syncedLyrics && w?.lrc) res = { ...(res || {}), syncedLyrics: w.lrc, dur: w.dur || 0 };
       } catch {}
       cache.set(k, res); return res;
@@ -4456,8 +4475,7 @@
       if (raw !== clk.raw) { clk.raw = raw; clk.base = pred + (raw - pred) * 0.35; clk.at = now; return clk.base; }
       return pred;
     }
-    const letters = (w) => JOIN_RE.test(w) || !/\p{L}/u.test(w) ? `<i class="ly-c ly-whole">${escapeHtml(w)}</i>`   // joined scripts and numbers stay whole
-      : (seg ? [...seg.segment(w)].map((x) => x.segment) : [...w]).map((ch) => `<i class="ly-c">${escapeHtml(ch)}</i>`).join("");
+    const letters = (w) => escapeHtml(w);   // whole words: letters keep their natural spacing and sit on one straight line
     // each language keeps its own direction: a line takes the direction of its first letter (like you'd type it),
     // and every stretch of Arabic / English / … inside it reads in its own direction
     const RTL1 = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
@@ -4495,7 +4513,7 @@
       // automatic timing: a music video longer than the song usually starts with an intro, so the words come later by that much
       autoOff = 0;
       const extra = np.dur && r?.dur ? np.dur - r.dur : 0;
-      if (extra > 2.5 && extra < 120 && /official\s*(music\s*)?video|music\s*video|\bm\/?v\b|\bvideo\b/i.test(np.title || "")) autoOff = Math.round(extra * 4) / 4;
+      if (extra > 2.5 && extra < 75) autoOff = Math.round(extra * 4) / 4;   // first guess; the voice check below corrects it while the song plays
       document.body.classList.toggle("ly-synced", !!(r?.yrc || r?.syncedLyrics)); showSync();
       singAt = null;
       if (r?.yrc) { lines = parseYrc(r.yrc); synced = true; render(); }
@@ -4532,20 +4550,14 @@
       const L = lines[i], el = i >= 0 && sc.querySelector(`.ly-line[data-i="${i}"]`); if (!L || !el || !L.text) return;
       // Apple Music style: the word rises evenly as it's sung (and stays up); its letters swell in a soft wave as the glow passes,
       // more on long held notes (len = how long the word is sung, in seconds)
-      const setW = (w, f, len = 0.4) => {
+      // Apple Music style: the glow sweeps through each word as it's sung, and the whole word lifts a touch (all words by the same amount)
+      const setW = (w, f) => {
         if (w._f === f) return; w._f = f;
         w.style.setProperty("--w", (f * 100).toFixed(1) + "%");
-        w.style.transform = f > 0 ? `translateY(${(-0.06 * Math.min(1, f * 1.6)).toFixed(3)}em)` : "";
-        const amp = Math.min(1, 0.45 + Math.max(0, len - 0.4) * 0.6);
-        const cs = w._cs || (w._cs = w.querySelectorAll(".ly-c")), n = cs.length;
-        cs.forEach((c, k) => {
-          const l = Math.min(1, Math.max(0, f * n - k + 0.5)), b = Math.sin(Math.PI * l) * amp;
-          c.style.transform = b > 0.01 ? `translateY(${(-0.035 * b).toFixed(3)}em) scale(${(1 + 0.07 * b).toFixed(3)})` : "";
-          c.style.textShadow = l > 0 ? `0 0 ${(0.2 + 0.3 * b).toFixed(2)}em rgba(255,255,255,${(0.3 + 0.4 * b).toFixed(2)})` : "";   // only lit letters glow
-        });
+        w.style.setProperty("--lift", (f > 0 ? -0.05 * Math.min(1, f * 2) : 0).toFixed(3) + "em");
       };
       if (L.ww) {   // exact: each word lights up over its own sung time, and waits during pauses
-        el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; setW(w, Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t))), W.e - W.t); });
+        el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; setW(w, Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t)))); });
         return;
       }
       const len = L.text.length; let c;
@@ -4578,7 +4590,7 @@
     const syncBox = $("#lySync"); if (syncBox) document.body.appendChild(syncBox);
     const syncMap = () => store.get("lySync", {}) || {};
     let autoOff = 0;
-    const syncOff = () => autoOff + (+syncMap()[curKey] || 0);
+    const syncOff = () => autoOff;   // fully automatic (old manual nudges are ignored)
     // ---- automatic sync: the helper tells us, moment by moment, how "voice-like" the sound is;
     // we slide the lyrics until the sung parts line up with where the voice is ----
     let vox = [], voxKey = "", singAt = null, lastAlign = 0, alignCand = null, alignLocked = false, voxStats = null, onsets = {};
@@ -4655,7 +4667,6 @@
     const showSync = () => { const o = syncOff(); const v = $("#lySyncVal"); if (v) v.textContent = (o > 0 ? "+" : o < 0 ? "−" : "") + Math.abs(o).toFixed(2).replace(/0$/, "") + "s"; };
     const nudge = (d) => { if (!curKey) return; const m = syncMap(); m[curKey] = Math.round(((+m[curKey] || 0) + d) * 100) / 100; if (!m[curKey]) delete m[curKey]; store.set("lySync", m); active = -2; showSync(); };
     syncBox?.addEventListener("click", (e) => { const b = e.target.closest("button[data-ls]"); if (b) nudge(+b.dataset.ls); });
-    addEventListener("keydown", (e) => { if (!on() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return; if (e.key === "[") nudge(-0.25); else if (e.key === "]") nudge(0.25); });
     const on = () => settings.lyrics && document.body.dataset.view === "ambient" && !document.hidden;
     function apply() {
       btn?.classList.toggle("on", !!settings.lyrics); btn?.setAttribute("aria-pressed", String(!!settings.lyrics));

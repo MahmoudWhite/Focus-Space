@@ -3924,3 +3924,18 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
 .ly-line.on .ly-run[dir="rtl"] .ly-w {
   -webkit-mask-image: linear-gradient(270deg, #000 calc(var(--w) - 10%), rgba(0,0,0,.36) calc(var(--w) + 10%)) !important;
           mask-image: linear-gradient(270deg, #000 calc(var(--w) - 10%), rgba(0,0,0,.36) calc(var(--w) + 10%)) !important; }
+/* ===== lyrics: straight, glowing (final) ===== */
+.ly-c { display: inline !important; transform: none !important; }
+.ly-w { display: inline-block; transform: translateY(var(--lift, 0em)) !important; transition: transform .45s cubic-bezier(.2, .9, .25, 1) !important; }
+.ly-line:not(.on) .ly-w { --lift: 0em; }
+/* the glow: soft white light on the sung part of each word (the same sweep reveals text and glow together) */
+.ly-line.on .ly-w { padding: .35em .4em !important; margin: -.35em -.4em !important;
+  text-shadow: 0 0 .28em rgba(255,255,255,.75), 0 0 .8em rgba(255,255,255,.4), 0 0 1.6em rgba(255,255,255,.18) !important; }
+.ly-line.on .ly-run[dir="ltr"] .ly-w {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--w) - 8%), rgba(0,0,0,.32) calc(var(--w) + 8%)) !important;
+          mask-image: linear-gradient(90deg, #000 calc(var(--w) - 8%), rgba(0,0,0,.32) calc(var(--w) + 8%)) !important; }
+.ly-line.on .ly-run[dir="rtl"] .ly-w {
+  -webkit-mask-image: linear-gradient(270deg, #000 calc(var(--w) - 8%), rgba(0,0,0,.32) calc(var(--w) + 8%)) !important;
+          mask-image: linear-gradient(270deg, #000 calc(var(--w) - 8%), rgba(0,0,0,.32) calc(var(--w) + 8%)) !important; }
+.ly-sync { display: none !important; }
+#player #musicEmbed, #player #musicEmbed iframe { background: transparent !important; }
