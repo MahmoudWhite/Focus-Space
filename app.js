@@ -4392,27 +4392,63 @@
         `${api}search?${new URLSearchParams({ q: `${artist} ${title}`.trim() })}`,
       ];
       const word = askHelper(title, artist, np.dur ? Math.round(np.dur) : 0);
-      let res = null;
+      // gather every version the lyrics site has, then keep the one whose length matches what's playing
+      const all = [];
       for (const u of tries) {
         try {
           const r = await fetch(u); if (!r.ok) continue;
-          const j = await r.json(); const arr = Array.isArray(j) ? j : [j];
-          res = arr.find((x) => x && x.syncedLyrics) || arr.find((x) => x && x.plainLyrics) || null;
-          if (res) break;
+          const j = await r.json(); (Array.isArray(j) ? j : [j]).forEach((x) => { if (x && (x.syncedLyrics || x.plainLyrics) && !all.some((y) => y.id && y.id === x.id)) all.push(x); });
+          if (np.dur && all.some((x) => x.syncedLyrics && Math.abs((x.duration || 0) - np.dur) < 1.5)) break;   // exact match found
         } catch {}
       }
-      try { const w = await word; if (w?.yrc && /\(\d+,\d+,\d+\)/.test(w.yrc)) res = { ...(res || {}), yrc: w.yrc }; else if (!res?.syncedLyrics && w?.lrc) res = { ...(res || {}), syncedLyrics: w.lrc }; } catch {}
+      const gap = (x) => (np.dur && x.duration ? Math.abs(x.duration - np.dur) : 999);
+      const syncedAll = all.filter((x) => x.syncedLyrics).sort((a, b) => gap(a) - gap(b));
+      let res = syncedAll[0] || all.find((x) => x.plainLyrics) || null;
+      if (res) res = { ...res, dur: res.duration || 0 };
+      try {
+        const w = await word;
+        // word-timed lyrics win, unless they're clearly another version and the lyrics site has a matching one
+        const wGap = np.dur && w?.dur ? Math.abs(w.dur - np.dur) : 999;
+        if (w?.yrc && /\(\d+,\d+,\d+\)/.test(w.yrc) && !(wGap > 3 && res?.syncedLyrics && gap(res) < 1.5)) res = { ...(res || {}), yrc: w.yrc, dur: w.dur || res?.dur || 0 };
+        else if (!res?.syncedLyrics && w?.lrc) res = { ...(res || {}), syncedLyrics: w.lrc, dur: w.dur || 0 };
+      } catch {}
       cache.set(k, res); return res;
+    }
+    // every language: right-to-left scripts read and light up from the right; scripts whose letters join or combine
+    // (Arabic, Persian, Urdu, Hindi, Thai…) keep each word whole so the letters stay connected; others pop letter by letter
+    const RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/g, LTR_RE = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g;
+    const JOIN_RE = /[\u0600-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0900-\u0DFF\u0E00-\u0FFF\u1000-\u109F\u1780-\u18AF\u1B00-\u1B7F\uA980-\uA9DF]/;
+    const isRtl = (t) => (t.match(RTL_RE) || []).length > (t.match(LTR_RE) || []).length;
+    const seg = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+    const letters = (w) => JOIN_RE.test(w) || !/\p{L}/u.test(w) ? `<i class="ly-c ly-whole">${escapeHtml(w)}</i>`   // joined scripts and numbers stay whole
+      : (seg ? [...seg.segment(w)].map((x) => x.segment) : [...w]).map((ch) => `<i class="ly-c">${escapeHtml(ch)}</i>`).join("");
+    // each language keeps its own direction: a line takes the direction of its first letter (like you'd type it),
+    // and every stretch of Arabic / English / … inside it reads in its own direction
+    const RTL1 = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+    const wordDir = (t) => RTL1.test(t) ? "rtl" : /\p{L}/u.test(t) ? "ltr" : "";
+    const firstDir = (t) => { for (const ch of t) { if (RTL1.test(ch)) return "rtl"; if (/\p{L}/u.test(ch)) return "ltr"; } return "ltr"; };
+    function lineHtml(i, text, toks) {   // toks: [{ html, sp }] in the order they're sung
+      const dir = firstDir(text), runs = [];
+      toks.forEach((tk) => {
+        const d = wordDir(tk.text) || (runs.length ? runs[runs.length - 1].d : dir);
+        if (!runs.length || runs[runs.length - 1].d !== d) runs.push({ d, items: [] });
+        runs[runs.length - 1].items.push(tk);
+      });
+      const body = runs.map((r) => {
+        const last = r.items[r.items.length - 1];
+        return `<span class="ly-run" dir="${r.d}">${r.items.map((tk) => tk.html + (tk.sp && tk !== last ? " " : "")).join("")}</span>${last.sp ? " " : ""}`;
+      }).join("");
+      return `<p class="ly-line" data-i="${i}" dir="${dir}"${JOIN_RE.test(text) ? ' data-cx="1"' : ""}>${body}</p>`;
     }
     function render(msg) {
       active = -1;
       if (msg) { sc.innerHTML = `<p class="ly-msg">${escapeHtml(msg)}</p>`; sc.style.transform = ""; return; }
       sc.innerHTML = lines.map((l, i) => {
         if (!l.text) return `<p class="ly-line ly-gap" data-i="${i}">♪</p>`;
-        if (l.ww) return `<p class="ly-line" data-i="${i}">${l.ww.map((w, k) => `<span class="ly-w" data-k="${k}">${escapeHtml(w.s.trim())}</span>${/\s$/.test(w.s) ? " " : ""}`).join("")}</p>`;
+        if (l.ww) return lineHtml(i, l.text, l.ww.map((w, k) => ({ text: w.s.trim(), sp: /\s$/.test(w.s), html: `<span class="ly-w" data-k="${k}">${letters(w.s.trim())}</span>` })));
         let c = 0;   // each word knows where it starts and ends (in letters) so it can light up as it's sung
-        const w = l.text.split(" ").map((x) => { const a = c; c += x.length + 1; return `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${escapeHtml(x)}</span>`; }).join(" ");
-        return `<p class="ly-line" data-i="${i}">${w}</p>`;
+        const parts = l.text.split(" ");
+        return lineHtml(i, l.text, parts.map((x, k) => { const a = c; c += x.length + 1; return { text: x, sp: k < parts.length - 1, html: `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${letters(x)}</span>` }; }));
       }).join("");
       sc.classList.toggle("unsynced", !synced);
       sc.style.transform = "";
@@ -4420,6 +4456,10 @@
     async function load(np) {
       curKey = np.key; lines = []; render("Looking for lyrics…");
       const key = np.key, r = await find(np); if (key !== curKey) return;
+      // automatic timing: a music video longer than the song usually starts with an intro, so the words come later by that much
+      autoOff = 0;
+      const extra = np.dur && r?.dur ? np.dur - r.dur : 0;
+      if (extra > 2.5 && extra < 120 && /official\s*(music\s*)?video|music\s*video|\bm\/?v\b|\bvideo\b/i.test(np.title || "")) autoOff = Math.round(extra * 4) / 4;
       document.body.classList.toggle("ly-synced", !!(r?.yrc || r?.syncedLyrics)); showSync();
       if (r?.yrc) { lines = parseYrc(r.yrc); synced = true; render(); }
       else if (r?.syncedLyrics) { lines = parse(r.syncedLyrics); synced = true; render(); }
@@ -4449,9 +4489,22 @@
     // With word times in the lyrics it follows them exactly; otherwise it spreads the line over the time it's sung.
     function shine(i, t) {
       const L = lines[i], el = i >= 0 && sc.querySelector(`.ly-line[data-i="${i}"]`); if (!L || !el || !L.text) return;
-      const setW = (w, f) => { w.style.setProperty("--w", (f * 100).toFixed(1) + "%"); w.classList.toggle("sing", f > 0 && f < 1); w.classList.toggle("sung", f >= 1); };
+      // Apple Music style: the word rises evenly as it's sung (and stays up); its letters swell in a soft wave as the glow passes,
+      // more on long held notes (len = how long the word is sung, in seconds)
+      const setW = (w, f, len = 0.4) => {
+        if (w._f === f) return; w._f = f;
+        w.style.setProperty("--w", (f * 100).toFixed(1) + "%");
+        w.style.transform = f > 0 ? `translateY(${(-0.06 * Math.min(1, f * 1.6)).toFixed(3)}em)` : "";
+        const amp = Math.min(1, 0.45 + Math.max(0, len - 0.4) * 0.6);
+        const cs = w._cs || (w._cs = w.querySelectorAll(".ly-c")), n = cs.length;
+        cs.forEach((c, k) => {
+          const l = Math.min(1, Math.max(0, f * n - k + 0.5)), b = Math.sin(Math.PI * l) * amp;
+          c.style.transform = b > 0.01 ? `translateY(${(-0.035 * b).toFixed(3)}em) scale(${(1 + 0.07 * b).toFixed(3)})` : "";
+          c.style.textShadow = l > 0 ? `0 0 ${(0.2 + 0.3 * b).toFixed(2)}em rgba(255,255,255,${(0.3 + 0.4 * b).toFixed(2)})` : "";   // only lit letters glow
+        });
+      };
       if (L.ww) {   // exact: each word lights up over its own sung time, and waits during pauses
-        el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; setW(w, Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t)))); });
+        el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; setW(w, Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t))), W.e - W.t); });
         return;
       }
       const len = L.text.length; let c;
@@ -4469,7 +4522,8 @@
     // timing nudge, remembered per song (some videos have an intro, so their lyrics run early)
     const syncBox = $("#lySync"); if (syncBox) document.body.appendChild(syncBox);
     const syncMap = () => store.get("lySync", {}) || {};
-    const syncOff = () => +syncMap()[curKey] || 0;
+    let autoOff = 0;
+    const syncOff = () => autoOff + (+syncMap()[curKey] || 0);
     const showSync = () => { const o = syncOff(); const v = $("#lySyncVal"); if (v) v.textContent = (o > 0 ? "+" : o < 0 ? "−" : "") + Math.abs(o).toFixed(2).replace(/0$/, "") + "s"; };
     const nudge = (d) => { if (!curKey) return; const m = syncMap(); m[curKey] = Math.round(((+m[curKey] || 0) + d) * 100) / 100; if (!m[curKey]) delete m[curKey]; store.set("lySync", m); active = -2; showSync(); };
     syncBox?.addEventListener("click", (e) => { const b = e.target.closest("button[data-ls]"); if (b) nudge(+b.dataset.ls); });

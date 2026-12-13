@@ -3884,3 +3884,29 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
 .ly-sync b { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; color: #fff; font-weight: 700; }
 .ly-sync.hidden, body:not(.ly-synced) .ly-sync, body.calm-idle .ly-sync, body:not([data-view="ambient"]) .ly-sync { opacity: 0; pointer-events: none; visibility: hidden; }
 @media (max-width: 900px) { .ly-sync { left: 6vw; top: auto; bottom: calc(30vh - 44px); } }
+/* Apple Music style: words rise evenly (no tilt), letters swell softly as they light up */
+.ly-line.on .ly-w.sing, .ly-line.on .ly-w.sung { transform: none; }
+.ly-w { transition: transform .25s cubic-bezier(.25, 1, .5, 1) !important; }
+.ly-c { display: inline-block; font-style: normal; transform-origin: 50% 80%; transition: transform .18s ease-out, text-shadow .25s ease-out; }
+.ly-line:not(.on) .ly-c, .ly-line:not(.on) .ly-w { transform: none !important; text-shadow: none !important; }
+.ly-line.on .ly-w { text-shadow: 0 0 .3em rgba(255,255,255,.35); }
+.ly-line.on .ly-w { text-shadow: none !important; padding: .3em .32em !important; margin: -.3em -.32em !important; }
+/* ===== lyrics in every language ===== */
+.ly-line[dir="rtl"] { transform-origin: 100% 50%; }
+.lyrics.rtl .ly-line { text-align: right; transform-origin: 100% 50%; }
+.ly-line[dir="rtl"], .ly-line[data-cx] { letter-spacing: 0 !important; }   /* spacing would pull joined letters apart */
+.ly-line.on[dir="rtl"] .ly-w {   /* fills from the right */
+  -webkit-mask-image: linear-gradient(270deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important;
+          mask-image: linear-gradient(270deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important; }
+.ly-c.ly-whole { transform-origin: 50% 70%; }
+.ly-line { line-height: 1.32; }
+/* mixed languages: each stretch keeps its own direction; lines start on their own side */
+.ly-run { unicode-bidi: isolate; }
+.lyrics.rtl .ly-line { text-align: start; }
+.ly-line[dir="ltr"] { transform-origin: 0 50%; }
+.ly-line.on .ly-run[dir="ltr"] .ly-w {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important;
+          mask-image: linear-gradient(90deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important; }
+.ly-line.on .ly-run[dir="rtl"] .ly-w {
+  -webkit-mask-image: linear-gradient(270deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important;
+          mask-image: linear-gradient(270deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important; }
