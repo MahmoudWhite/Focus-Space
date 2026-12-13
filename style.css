@@ -3910,3 +3910,17 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
 .ly-line.on .ly-run[dir="rtl"] .ly-w {
   -webkit-mask-image: linear-gradient(270deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important;
           mask-image: linear-gradient(270deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)) !important; }
+/* ===== lyrics motion, Apple Music style ===== */
+.ly-scroll { transition: none !important; transform: none !important; }
+.ly-line { transition: translate .9s cubic-bezier(.2, .9, .25, 1) var(--dl, 0ms), transform .7s cubic-bezier(.2, .9, .25, 1), color .6s ease, filter .7s ease, opacity .6s ease !important;
+  filter: blur(calc(var(--d, 2) * .7px)); opacity: calc(1 - var(--d, 2) * .12); }
+.ly-line.on { opacity: 1; filter: none !important; transform: scale(1.04) !important; }
+.ly-line.past { opacity: .5; }
+.ly-w { transition: transform .35s cubic-bezier(.2, .9, .25, 1) !important; }
+.ly-c { transition: transform .26s cubic-bezier(.2, .9, .25, 1), text-shadow .35s ease !important; }
+.ly-line.on .ly-run[dir="ltr"] .ly-w {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--w) - 10%), rgba(0,0,0,.36) calc(var(--w) + 10%)) !important;
+          mask-image: linear-gradient(90deg, #000 calc(var(--w) - 10%), rgba(0,0,0,.36) calc(var(--w) + 10%)) !important; }
+.ly-line.on .ly-run[dir="rtl"] .ly-w {
+  -webkit-mask-image: linear-gradient(270deg, #000 calc(var(--w) - 10%), rgba(0,0,0,.36) calc(var(--w) + 10%)) !important;
+          mask-image: linear-gradient(270deg, #000 calc(var(--w) - 10%), rgba(0,0,0,.36) calc(var(--w) + 10%)) !important; }

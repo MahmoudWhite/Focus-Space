@@ -2737,6 +2737,7 @@
       }
     }
     // buttons, the player and open panels are "roofs" that catch things
+    let clumps = [];   // snow sliding off something that went away
     const ROOFS = ".corner .cbtn, .views, #player:not(.hidden), .scene-switch, .panel.open, .brand-menu:not(.hidden)";
     function scanRoofs() {
       const next = [];
@@ -2765,7 +2766,17 @@
         for (let i = 0; i < n; i++) { const k = Math.abs(slope[i]); max[i] = k > 1.6 ? 0 : cap * Math.pow(1 / (1 + k * k), 1.4); }
         next.push({ el, x0, x1, top, n, rad, prof, slope, map: new Float32Array(n), max });
       });
-      cols.forEach((c) => { if (!next.includes(c)) c.dead = true; });
+      cols.forEach((c) => {
+        if (next.includes(c)) return;
+        c.dead = true;
+        // whatever was sitting on it falls off (snow in little clumps) instead of vanishing
+        if (mode === "snow") for (let i = 0; i < c.n; i += 2) {
+          const h = c.map[i]; if (h < 0.8 * dpr) continue;
+          const x = c.x0 + i * COL, y = c.top + c.prof[i] - h / 2;
+          for (let k = 0; k < Math.min(3, Math.ceil(h / (2.5 * dpr))); k++)
+            if (clumps.length < 400) clumps.push({ x: x + rnd(-2, 2) * dpr, y: y - k * 2 * dpr, vx: rnd(-0.25, 0.25) * dpr, vy: rnd(0, 0.4) * dpr, r: rnd(1.4, 2.6) * dpr, amt: Math.min(h, 2.5 * dpr) });
+        }
+      });
       cols = next;
     }
     // where does something moving from (px,py) to (x,y) land? on a roof, the ground, or nowhere yet
@@ -2911,6 +2922,15 @@
           const spr = d.z > 0.75 ? flakeSoft : flakeSharp, size = d.r * (d.z > 0.75 ? 3.2 : 2.6);
           c.globalAlpha = 0.28 + d.z * 0.62;
           c.drawImage(spr, d.x - size / 2, d.y - size / 2, size, size);
+        }
+        for (let k = clumps.length - 1; k >= 0; k--) {
+          const d = clumps[k], px = d.x, py = d.y;
+          d.vy = Math.min(d.vy + 0.09 * dpr * dt, 6 * dpr); d.x += (d.vx + wind * 0.3) * dt; d.y += d.vy * dt;
+          const hit = landing(px, py, d.x, d.y);
+          if (hit) { if (hit.c) addCap(hit.c, Math.round((d.x - hit.c.x0) / COL), d.amt); else addGround(d.x, d.amt * 1.6); clumps.splice(k, 1); continue; }
+          if (d.y > H + 10) { clumps.splice(k, 1); continue; }
+          const size = d.r * 3.4; c.globalAlpha = 0.9;
+          c.drawImage(flakeSoft, d.x - size / 2, d.y - size / 2, size, size);
         }
         c.globalAlpha = 1;
       } else if (mode === "fireflies") {
@@ -4496,7 +4516,11 @@
           active = i;
           sc.querySelectorAll(".ly-line").forEach((el, k) => { el.classList.toggle("on", k === i); el.classList.toggle("past", k < i); el.style.setProperty("--d", Math.min(4, Math.abs(k - i))); });
           const el = sc.querySelector(`.ly-line[data-i="${Math.max(0, i)}"]`);
-          if (el) sc.style.transform = `translateY(${Math.round(box.clientHeight * 0.36 - el.offsetTop)}px)`;
+          if (el) {   // Apple Music style: every line glides up on its own, the ones further down a beat later (a soft cascade)
+            const y = Math.round(box.clientHeight * 0.36 - el.offsetTop), ai = Math.max(0, i);
+            sc.style.transform = "";
+            sc.querySelectorAll(".ly-line").forEach((ln, k) => { ln.style.setProperty("--dl", Math.max(0, Math.min(8, k - ai + 1)) * 45 + "ms"); ln.style.translate = `0 ${y}px`; });
+          }
         }
         shine(i, t);
       }
@@ -4530,9 +4554,23 @@
         if (k < 0) c = 0;
         else { const a = W[k], b = W[k + 1] || { t: (lines[i + 1]?.t ?? a.t + 1), c: len }; c = a.c + (b.c - a.c) * Math.min(1, Math.max(0, (t - a.t) / Math.max(0.05, b.t - a.t))); }
       } else {
-        const gap = (lines[i + 1]?.t ?? L.t + 6) - L.t;
+        let st = L.t;
+        if (voxStats && voxKey === curKey) {   // wait for the singer: start when the voice is heard (up to ~0.9 s after the mark)
+          const off = syncOff(), key = i + "@" + off;
+          if (onsets[key] != null) st = onsets[key];
+          else {
+            const from = L.t + off - 0.25;
+            for (let k = Math.max(0, vox.length - 60); k < vox.length; k++) {
+              const x = vox[k]; if (x[0] < from || x[0] > L.t + off + 1.2) continue;
+              const z = ((x[2] < voxStats.floor ? voxStats.minV : x[1]) - voxStats.mu) / voxStats.sd;
+              if (z > 0.55) { onsets[key] = st = Math.max(L.t - 0.25, x[0] - off); break; }
+            }
+            if (onsets[key] == null) { if (t - L.t < 0.9) st = t + 0.001; else onsets[key] = st = L.t; }
+          }
+        }
+        const gap = (lines[i + 1]?.t ?? L.t + 6) - st;
         const dur = Math.max(0.6, Math.min(gap * 0.9, len * 0.085 + 0.5));   // roughly how long it takes to sing the line
-        c = len * Math.min(1, Math.max(0, (t - L.t) / dur));
+        c = len * Math.min(1, Math.max(0, (t - st) / dur));
       }
       el.querySelectorAll(".ly-w").forEach((w) => { const a = +w.dataset.a, b = +w.dataset.b; setW(w, Math.min(1, Math.max(0, (c - a) / Math.max(1, b - a)))); });
     }
@@ -4543,10 +4581,10 @@
     const syncOff = () => autoOff + (+syncMap()[curKey] || 0);
     // ---- automatic sync: the helper tells us, moment by moment, how "voice-like" the sound is;
     // we slide the lyrics until the sung parts line up with where the voice is ----
-    let vox = [], voxKey = "", singAt = null, lastAlign = 0, alignCand = null, alignLocked = false;
+    let vox = [], voxKey = "", singAt = null, lastAlign = 0, alignCand = null, alignLocked = false, voxStats = null, onsets = {};
     addEventListener("message", (e) => {
       if (e.data?.type !== "focuspace-vox" || !Array.isArray(e.data.s)) return;
-      if (voxKey !== curKey) { vox = []; voxKey = curKey; alignCand = null; alignLocked = false; }
+      if (voxKey !== curKey) { vox = []; voxKey = curKey; alignCand = null; alignLocked = false; voxStats = null; onsets = {}; }
       for (const x of e.data.s) if (Array.isArray(x) && isFinite(x[0]) && isFinite(x[1])) vox.push(x);
       if (vox.length > 4000) vox.splice(0, vox.length - 4000);
     });
@@ -4586,16 +4624,31 @@
       for (let o = lo; o <= hi; o += 0.1) R.push([Math.round(o * 10) / 10, score(o)]);
       const best = R.reduce((a, b) => (b[1] > a[1] ? b : a));
       const rival = R.filter((x) => Math.abs(x[0] - best[0]) > 1.5).reduce((a, b) => (b[1] > a[1] ? b : a), [0, -1]);
+      voxStats = { mu, sd, floor, minV };   // used to spot the voice starting, live
       if (best[1] > 0.22 && best[1] - rival[1] > 0.05) {
-        // fine-tune around the peak
         let f = best; for (let o = best[0] - 0.12; o <= best[0] + 0.12; o += 0.02) { const v = score(o); if (v > f[1]) f = [o, v]; }
         const o = Math.round(f[0] * 20) / 20;
-        if (alignLocked && Math.abs(o - autoOff) < 0.6) return;   // settled: ignore tiny wobbles
-        if (alignCand != null && Math.abs(o - alignCand) <= 0.15) {   // the same answer twice in a row → use it
-          if (Math.abs(o - autoOff) > 0.04) { autoOff = o; active = -2; showSync(); }
-          if (S.length > 600 && best[1] > 0.35) alignLocked = true;
-        }
+        // big moves only when the same answer comes twice in a row (small corrections are left to the fine step below)
+        if (alignCand != null && Math.abs(o - alignCand) <= 0.15 && Math.abs(o - autoOff) > 0.6) { autoOff = o; active = -2; showSync(); alignCand = o; return; }
         alignCand = o;
+      }
+      // fine step: where does the voice actually come in at each line? Lyrics files are often marked a little early or late.
+      const lb = (x) => { let a = 0, b = T.length; while (a < b) { const m = (a + b) >> 1; if (T[m] < x) a = m + 1; else b = m; } return a; };
+      const sm = (k) => (V[Math.max(0, k - 1)] + V[k] + V[Math.min(V.length - 1, k + 1)]) / 3;
+      const deltas = [];
+      lines.forEach((l, li) => {
+        if (!l.text) return;
+        const s0 = (l.ww ? l.ww[0].t : l.t) + autoOff, prev = lines[li - 1];
+        if (prev && prev.text && s0 - (prev.t + autoOff) < 1.6) return;   // lines sung back-to-back have no clear start
+        const a = lb(s0 - 1.2), b = lb(s0 + 1.4); if (b - a < 15) return;
+        let pre = 0, pn = 0; for (let k = a; k < lb(s0 - 0.5); k++) { pre += V[k]; pn++; }
+        if (!pn || pre / pn > 0.1) return;   // no quiet moment before the line → can't tell when it starts
+        for (let k = a + 1; k < b; k++) if (sm(k) > 0.55 && sm(k - 1) <= 0.55) { deltas.push(T[k] - s0); break; }
+      });
+      if (deltas.length >= 4) {
+        deltas.sort((x, y) => x - y);
+        const med = deltas[deltas.length >> 1], mad = deltas.map((d) => Math.abs(d - med)).sort((x, y) => x - y)[deltas.length >> 1];
+        if (mad < 0.3 && Math.abs(med) > 0.07) { autoOff = Math.round((autoOff + Math.max(-1.5, Math.min(1.5, med)) * 0.8) * 20) / 20; active = -2; showSync(); }
       }
     }
     setInterval(() => { if (on() && Date.now() - lastAlign > 4000) { lastAlign = Date.now(); try { align(); } catch {} } }, 1000);
