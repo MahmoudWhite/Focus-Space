@@ -773,14 +773,7 @@
 
   // amounts: "12 / 20 slides" on a task or subtask; reaching the total ticks it off
   let goalEditing = null; // "taskId" or "taskId:subId"
-  const goalOf = (t) => {
-    if (t.goal && t.goal.total > 0) return { ...t.goal, own: true };
-    const gs = (t.subs || []).filter((x) => x.goal && x.goal.total > 0);
-    if (!gs.length) return null;
-    const total = gs.reduce((a, x) => a + x.goal.total, 0), done = gs.reduce((a, x) => a + Math.min(x.goal.done, x.goal.total), 0);
-    const units = [...new Set(gs.map((x) => x.goal.unit).filter(Boolean))];
-    return { total, done, unit: units.length === 1 ? units[0] : "", own: false };
-  };
+  const goalOf = (t) => (t.goal && t.goal.total > 0 ? { ...t.goal, own: true } : null);   // only the amount you set on this task itself
   const goalChip = (g, small) => {
     if (!g) return "";
     const pct = Math.min(100, Math.round((g.done / g.total) * 100));
@@ -792,6 +785,8 @@
   };
   // amount picker: tap what you're tracking, then tap − / + (no typing needed)
   const GOAL_UNITS = ["pages", "slides", "questions", "chapters", "problems", "videos", "cards", "lessons"];
+  // a sensible starting amount for each kind of thing (you can still change it)
+  const GOAL_START = { pages: 30, slides: 20, questions: 15, chapters: 3, problems: 10, videos: 5, cards: 50, lessons: 4 };
   const goalForm = (g) => {
     const unit = g ? (g.unit || "") : "pages", custom = unit && !GOAL_UNITS.includes(unit);
     const stepper = (name, val, label, min) => `<div class="gf-step"><small>${label}</small><div class="gf-num">
@@ -799,16 +794,28 @@
         <input type="number" inputmode="numeric" name="${name}" min="${min}" value="${val}" aria-label="${label}" />
         <button type="button" data-gf="inc" data-n="${name}" aria-label="More">+</button></div></div>`;
     return `<form class="goal-form v2" data-act="goalform">
-      <div class="gf-units" role="radiogroup" aria-label="What are you counting?">
-        ${GOAL_UNITS.map((u) => `<button type="button" role="radio" data-gf="unit" data-u="${u}" class="${u === unit ? "on" : ""}" aria-checked="${u === unit}">${u[0].toUpperCase() + u.slice(1)}</button>`).join("")}
-        <button type="button" role="radio" data-gf="other" class="${custom ? "on" : ""}" aria-checked="${custom}">Other…</button>
-      </div>
+      <label class="gf-cat"><small>What are you counting?</small>
+        <select class="gf-unitsel" aria-label="What are you counting?">
+          ${GOAL_UNITS.map((u) => `<option value="${u}" ${u === unit ? "selected" : ""}>${u[0].toUpperCase() + u.slice(1)}</option>`).join("")}
+          <option value="__other" ${custom ? "selected" : ""}>Other…</option>
+        </select></label>
       <input type="text" name="unit" class="gf-other ${custom ? "" : "hidden"}" maxlength="20" value="${escapeHtml(unit)}" placeholder="e.g. exercises" aria-label="What" />
-      <div class="gf-steps">${stepper("total", g ? g.total : 20, "How many", 1)}${stepper("done", g ? g.done : 0, "Done so far", 0)}</div>
+      <div class="gf-steps">${stepper("total", g ? g.total : (GOAL_START[unit] || 10), "How many", 1)}${stepper("done", g ? g.done : 0, "Done so far", 0)}</div>
       <div class="gf-actions"><button class="btn primary small">Save</button>${g ? `<button type="button" class="link-btn" data-act="goalclear">Remove</button>` : `<button type="button" class="link-btn" data-gf="cancel">Cancel</button>`}</div></form>`;
   };
+  document.addEventListener("change", (e) => {
+    const sel = e.target.closest?.(".goal-form .gf-unitsel"); if (!sel) return;
+    const f = sel.closest(".goal-form"), unitIn = f.querySelector("input[name=unit]"), tot = f.querySelector("input[name=total]"), done = f.querySelector("input[name=done]");
+    if (sel.value === "__other") { if (GOAL_UNITS.includes(unitIn.value)) unitIn.value = ""; unitIn.classList.remove("hidden"); unitIn.focus(); }
+    else {
+      unitIn.value = sel.value; unitIn.classList.add("hidden");
+      if (!tot.dataset.touched) { tot.value = GOAL_START[sel.value] || 10; if (+done.value > +tot.value) done.value = tot.value; }
+    }
+  });
+  document.addEventListener("input", (e) => { if (e.target.matches?.(".goal-form input[name=total]")) e.target.dataset.touched = "1"; });
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".goal-form [data-gf]"); if (!b) return;
+    if (b.dataset.n === "total") { const t = b.closest(".goal-form")?.querySelector("input[name=total]"); if (t) t.dataset.touched = "1"; }
     e.preventDefault(); e.stopPropagation();
     const f = b.closest(".goal-form"), kind = b.dataset.gf, unitIn = f.querySelector("input[name=unit]");
     if (kind === "unit" || kind === "other") {
@@ -1015,8 +1022,16 @@
     const c = findCur(); if (!c) return;
     stepGoal(c.t, c.st || null, +b.dataset.fg); saveTasks(); renderTasks();
   });
+  // clicking anywhere on the task box (not just the text) starts typing / opens your task list
+  $("#taskCard")?.addEventListener("click", (e) => {
+    if (e.target.closest("button, input, a, .tp-menu, [data-fg]")) return;
+    const w = $("#workingOn"); if (!w) return;
+    w.focus(); try { w.dispatchEvent(new MouseEvent("click", { bubbles: true })); } catch {}
+  });
   function renderWorking() {
     const c = findCur();
+    const par = $("#tcParent");
+    if (par) { par.textContent = c?.st ? c.t.text : ""; par.classList.toggle("hidden", !c?.st); $("#taskCard").classList.toggle("has-parent", !!c?.st); }
     if (curTask && !c) { curTask = null; store.set("curTask", null); }
     $("#taskPick").classList.toggle("has-task", !!c);
     if (c && document.activeElement !== wo) wo.value = c.label;
@@ -3928,7 +3943,7 @@
     if (!b.classList.contains("calm-idle") || !$("#calmLine") || !$("#calmMusic")) return;
     // encouragement: a new line every ~12s, cross-fading
     const running = timer.running || sw.running;
-    const lineOn = settings.calmLines !== false && running;
+    const lineOn = settings.calmLines !== false && timer.running;   // only while the timer runs (the stopwatch doesn't count)
     b.classList.toggle("calm-line-on", lineOn);
     if (lineOn && Date.now() - calmLineAt > 12000) {
       calmLineAt = Date.now();

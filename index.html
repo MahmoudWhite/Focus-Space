@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261213-95" rel="stylesheet"/>
+<link href="style.css?v=20261213-100" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -76,7 +76,7 @@
 <div class="quick-add">
 <button data-add="1">+1 min</button><button data-add="5">+5 min</button><button data-add="10">+10 min</button>
 </div>
-<div class="task-card" id="taskCard"><div class="tc-row"><div class="task-pick" id="taskPick">
+<div class="task-card" id="taskCard"><div class="tc-parent hidden" id="tcParent"></div><div class="tc-row"><div class="task-pick" id="taskPick">
 <button aria-label="Mark this task done" class="tp-check" id="tpDone" title="Mark this task done" type="button"></button>
 <input autocomplete="off" id="workingOn" maxlength="120" placeholder="Pick a task, or type a new one" type="text"/>
 <div class="tp-menu glass hidden" id="tpMenu"></div>
@@ -472,11 +472,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261213-95"></script>
-<script src="firebase-config.js?v=20261213-95"></script>
-<script src="scenes.js?v=20261213-95"></script>
-<script src="app.js?v=20261213-95"></script>
-<script src="rooms.js?v=20261213-95" type="module"></script>
+<script src="icons.js?v=20261213-100"></script>
+<script src="firebase-config.js?v=20261213-100"></script>
+<script src="scenes.js?v=20261213-100"></script>
+<script src="app.js?v=20261213-100"></script>
+<script src="rooms.js?v=20261213-100" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>

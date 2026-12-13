@@ -3796,3 +3796,39 @@ body.calm-idle .fp-timer > .focus-head { opacity: 1 !important; filter: none !im
 body.lyrics-on[data-view="ambient"] .calm-music { translate: -22vw 0; transition: translate .8s cubic-bezier(.22, 1, .36, 1); }
 .scene-switch .ly-btn.on { background: var(--ui) !important; color: #15131b !important; }
 @media (max-width: 900px) { .lyrics { right: 6vw; left: 6vw; width: auto; top: 12vh; bottom: 30vh; } body.lyrics-on[data-view="ambient"] .calm-music { opacity: .25; translate: 0 0; } }
+
+/* ===== focus page: the task box always wins — hovering / using it never opens the +min row or hides it ===== */
+.fp-timer:has(#taskCard:hover, #taskCard:focus-within, #tpMenu:not(.hidden)) .quick-add {
+  max-height: 0 !important; opacity: 0 !important; pointer-events: none !important; margin-top: 0 !important; translate: 0 0 !important; }
+.fp-timer:has(#taskCard:hover, #taskCard:focus-within, #tpMenu:not(.hidden)) { translate: none !important; --hv-y: 0px !important; }
+.fp-timer:has(#taskCard:hover, #taskCard:focus-within, #tpMenu:not(.hidden)) .task-card { opacity: 1 !important; translate: none !important; }
+/* the faded task box can still be reached with the mouse */
+body.fp-tight[data-view="focus"] .fp-timer .task-card { pointer-events: auto !important; }
+
+/* a subtask shows its main task above it */
+.fp-timer #taskCard { grid-template-areas: "par par par par" "pick minus amt plus" "bar bar bar bar"; }
+.fp-timer #taskCard .tc-parent { grid-area: par; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; color: rgba(255,255,255,.55); padding: 6px 0 0 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.fp-timer #taskCard .tc-parent.hidden { display: none !important; }
+.fp-timer #taskCard #taskPick { grid-area: pick; }
+.fp-timer #taskCard [data-fg="-1"] { grid-area: minus; }
+.fp-timer #taskCard #tcAmount { grid-area: amt; }
+.fp-timer #taskCard [data-fg="1"] { grid-area: plus; }
+.fp-timer #taskCard .fg-bar { grid-area: bar; }
+.fp-timer #taskCard.has-parent #taskPick { padding-top: 0 !important; }
+
+/* amount form: category dropdown */
+.goal-form.v2 .gf-cat { display: flex; flex-direction: column; gap: 5px; }
+.goal-form.v2 .gf-cat small { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+/* subtask: its main task sits in the top-left corner of the task box */
+.fp-timer #taskCard .tc-parent { padding: 7px 0 0 10px !important; text-align: left; }
+/* lyrics on the left side of Ambient; the record / bars move to the right */
+.lyrics { left: max(5vw, 40px) !important; right: auto !important; }
+body.lyrics-on[data-view="ambient"] .calm-music { translate: 22vw 0 !important; }
+@media (max-width: 900px) { .lyrics { left: 6vw !important; right: 6vw !important; } body.lyrics-on[data-view="ambient"] .calm-music { translate: 0 0 !important; } }
+/* the motivation line only stays in calm while the timer runs; otherwise it fades with everything else */
+body.calm-idle:not(.timer-running) header.topbar .quote { opacity: 0 !important; pointer-events: none !important; transition: opacity .9s var(--ease); }
+/* notes: a small window above the dock, not a full-height sheet */
+#notesPanel.panel { top: auto !important; bottom: 84px !important; width: min(320px, calc(100vw - 32px)) !important; height: auto !important; max-height: calc(100vh - 180px) !important; padding: 16px !important; gap: 10px !important; border-radius: 22px; }
+#notesPanel #notesArea { min-height: 150px !important; height: 190px; max-height: calc(100vh - 300px); flex: none !important; font-size: 14px; }
+#notesPanel .panel-head h3 { font-size: 17px; }
+[data-tip]::after, [data-tip]::before { display: none !important; content: none !important; }
