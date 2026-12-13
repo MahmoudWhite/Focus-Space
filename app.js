@@ -859,7 +859,7 @@
       list.innerHTML = tasks.map((t) => {
         const doneSubs = t.subs.filter((s) => s.done).length;
         return `
-        <li class="task ${t.done ? "done" : ""} ${t.open ? "open" : ""} ${store.get("curTask", null)?.id === t.id ? "now" : ""}" data-id="${t.id}">
+        <li class="task ${t.done ? "done" : ""} ${t.open ? "open" : ""} ${store.get("curTask", null)?.id === t.id && !store.get("curTask", null)?.sid ? "now" : ""} ${store.get("curTask", null)?.id === t.id && store.get("curTask", null)?.sid ? "has-now" : ""}" data-id="${t.id}">
           <div class="task-row" draggable="${goalEditing === t.id || linkEditing === t.id ? "false" : "true"}">
             <span class="grip" title="Drag to reorder">${icon("dotssixvertical")}</span>
             <input type="checkbox" data-act="done" ${t.done ? "checked" : ""} aria-label="Done" />
@@ -882,10 +882,11 @@
           </div>
           ${goalEditing === t.id ? goalForm(t.goal) : ""}
           ${t.open && (t.subs.length || t.adding) ? `<ul class="subtasks">
-            ${t.subs.map((st) => `<li class="sub ${st.done ? "done" : ""}" data-sid="${st.id}">
+            ${t.subs.map((st) => `<li class="sub ${st.done ? "done" : ""} ${store.get("curTask", null)?.id === t.id && store.get("curTask", null)?.sid === st.id ? "now" : ""}" data-sid="${st.id}">
               <input type="checkbox" data-act="subdone" ${st.done ? "checked" : ""} aria-label="Done" />
               <div class="sub-main"><span class="sub-text" data-act="subedit">${escapeHtml(st.text)}</span>
               ${st.goal ? goalChip({ ...st.goal, own: true }, true) : ""}</div>
+              <button data-act="focuson" class="sub-focus-btn" aria-label="Focus on this">${icon("target")}</button>
               <button data-act="subgoal" class="sub-goal-btn" title="${st.goal ? "Edit amount" : "Add an amount"}">${icon("pages")}</button>
               <button data-act="subdel" title="Delete">${icon("x")}</button>
               ${goalEditing === t.id + ":" + st.id ? goalForm(st.goal) : ""}</li>`).join("")}
@@ -1112,8 +1113,8 @@
   $("#taskList").addEventListener("click", (e) => {
     const b = e.target.closest('[data-act="focuson"]'); if (!b) return;
     e.stopPropagation();
-    const id = b.closest(".task").dataset.id;
-    setCurrent({ id }); closePanels(); setView("focus");
+    const id = b.closest(".task").dataset.id, sid = b.closest(".sub")?.dataset.sid;
+    setCurrent(sid ? { id, sid } : { id }); closePanels(); setView("focus");
   }, true);
   renderWorking(); renderFocusGoal();
 
@@ -2376,7 +2377,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.15.0";
+  const NEED_HELPER = "1.16.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -4346,6 +4347,28 @@
       text = text.replace(/\s+/g, " ").trim();
       return tags.map((g) => ({ t: +g[1] * 60 + +g[2], text, words: words.length > 1 ? words : null }));
     }).sort((a, b) => a.t - b.t);
+    // NetEase "yrc": [lineStart,lineDur](wordStart,wordDur,0)word… — every word has its own start AND end (so the shine pauses when the singer does)
+    const parseYrc = (yrc) => yrc.split(/\r?\n/).map((ln) => {
+      const m = ln.match(/^\[(\d+),(\d+)\](.*)$/); if (!m) return null;
+      const ww = []; let text = "";
+      for (const w of m[3].matchAll(/\((\d+),(\d+),\d+\)([^(]*)/g)) {
+        if (!w[3]) continue;
+        const a = text.length; text += w[3];
+        ww.push({ t: +w[1] / 1000, e: (+w[1] + +w[2]) / 1000, a, b: text.length, s: w[3] });
+      }
+      if (!ww.length) return null;
+      return { t: +m[1] / 1000, e: (+m[1] + +m[2]) / 1000, text: text.trim(), ww };
+    }).filter(Boolean).sort((a, b) => a.t - b.t);
+    const helperNew = () => { const v = (document.documentElement.dataset.focuspaceExtVersion || "0").split(".").map(Number); return v[0] > 1 || (v[0] === 1 && (v[1] || 0) >= 16); };
+    let reqN = 0;
+    const askHelper = (title, artist, dur) => new Promise((res) => {
+      if (!helperNew()) return res(null);
+      const id = "ly" + (++reqN), done = (r) => { removeEventListener("message", on); clearTimeout(to); res(r); };
+      const on = (e) => { if (e.source === window && e.data?.type === "focuspace-lyrics-res" && e.data.id === id) done(e.data); };
+      const to = setTimeout(() => done(null), 7000);
+      addEventListener("message", on);
+      postMessage({ type: "focuspace-lyrics-req", id, title, artist, dur }, location.origin);
+    });
     async function find(np) {
       const { title, artist } = guess(np);
       const k = (artist + "|" + title).toLowerCase(); if (cache.has(k)) return cache.get(k);
@@ -4355,6 +4378,7 @@
         `${api}search?${new URLSearchParams({ track_name: title, artist_name: artist })}`,
         `${api}search?${new URLSearchParams({ q: `${artist} ${title}`.trim() })}`,
       ];
+      const word = askHelper(title, artist, np.dur ? Math.round(np.dur) : 0);
       let res = null;
       for (const u of tries) {
         try {
@@ -4364,6 +4388,7 @@
           if (res) break;
         } catch {}
       }
+      try { const w = await word; if (w?.yrc && /\(\d+,\d+,\d+\)/.test(w.yrc)) res = { ...(res || {}), yrc: w.yrc }; else if (!res?.syncedLyrics && w?.lrc) res = { ...(res || {}), syncedLyrics: w.lrc }; } catch {}
       cache.set(k, res); return res;
     }
     function render(msg) {
@@ -4371,6 +4396,7 @@
       if (msg) { sc.innerHTML = `<p class="ly-msg">${escapeHtml(msg)}</p>`; sc.style.transform = ""; return; }
       sc.innerHTML = lines.map((l, i) => {
         if (!l.text) return `<p class="ly-line ly-gap" data-i="${i}">♪</p>`;
+        if (l.ww) return `<p class="ly-line" data-i="${i}">${l.ww.map((w, k) => `<span class="ly-w" data-k="${k}">${escapeHtml(w.s)}</span>`).join("")}</p>`;
         let c = 0;   // each word knows where it starts and ends (in letters) so it can light up as it's sung
         const w = l.text.split(" ").map((x) => { const a = c; c += x.length + 1; return `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${escapeHtml(x)}</span>`; }).join(" ");
         return `<p class="ly-line" data-i="${i}">${w}</p>`;
@@ -4381,7 +4407,8 @@
     async function load(np) {
       curKey = np.key; lines = []; render("Looking for lyrics…");
       const key = np.key, r = await find(np); if (key !== curKey) return;
-      if (r?.syncedLyrics) { lines = parse(r.syncedLyrics); synced = true; render(); }
+      if (r?.yrc) { lines = parseYrc(r.yrc); synced = true; render(); }
+      else if (r?.syncedLyrics) { lines = parse(r.syncedLyrics); synced = true; render(); }
       else if (r?.plainLyrics) { lines = r.plainLyrics.split(/\r?\n/).map((text) => ({ t: 0, text: text.trim() })); synced = false; render(); }
       else render("No lyrics found for this song");
     }
@@ -4392,7 +4419,7 @@
       if (!np) { if (curKey || sc.innerHTML) { curKey = ""; lines = []; sc.innerHTML = ""; } }
       else if (np.key !== curKey) load(np);
       else if (synced && lines.length && np.t != null) {
-        const t = np.t + 0.25;
+        const t = np.t + 0.06;   // a hair early, like Apple Music
         let i = -1; for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
         if (i !== active) {
           active = i;
@@ -4402,12 +4429,16 @@
         }
         shine(i, t);
       }
-      raf = requestAnimationFrame(() => setTimeout(follow, 60));
+      raf = requestAnimationFrame(follow);
     }
     // Apple-Music-style: the words of the current line light up as they're sung.
     // With word times in the lyrics it follows them exactly; otherwise it spreads the line over the time it's sung.
     function shine(i, t) {
       const L = lines[i], el = i >= 0 && sc.querySelector(`.ly-line[data-i="${i}"]`); if (!L || !el || !L.text) return;
+      if (L.ww) {   // exact: each word lights up over its own sung time, and waits during pauses
+        el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; w.style.setProperty("--w", (Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t))) * 100).toFixed(1) + "%"); });
+        return;
+      }
       const len = L.text.length; let c;
       if (L.words) {
         const W = L.words; let k = -1; for (let j = 0; j < W.length; j++) { if (W[j].t <= t) k = j; else break; }

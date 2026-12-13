@@ -3834,15 +3834,31 @@ body.calm-idle:not(.timer-running) header.topbar .quote { opacity: 0 !important;
 [data-tip]::after, [data-tip]::before { display: none !important; content: none !important; }
 /* ===== lyrics: words light up as they're sung (like Apple Music) ===== */
 @property --w { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
-.ly-w { --w: 0%; transition: --w .12s linear; }
-.ly-line.on { text-shadow: none !important; filter: drop-shadow(0 2px 14px rgba(0,0,0,.28)); }
+.ly-w { --w: 0%; }
+.ly-line.on { text-shadow: none !important; filter: none !important; }
 .ly-line.on .ly-w { color: transparent; -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(90deg, #fff calc(var(--w) - 6%), rgba(255,255,255,.38) calc(var(--w) + 6%)); }
-.ly-line.on .ly-w[style*="100.0%"] { filter: drop-shadow(0 0 10px rgba(255,255,255,.35)); }
 /* the record / bars stay where they were in Ambient — lyrics don't push them */
-body.lyrics-on[data-view="ambient"] .calm-music { translate: 0 0 !important; opacity: 1; }
+body.lyrics-on[data-view="ambient"] .calm-music { translate: 0 0 !important; }
 /* lyrics on/off lives on the mini player, only in Ambient (where lyrics show) */
 .player .pbar #lyricsBtn { display: none; }
 body[data-view="ambient"] .player .pbar #lyricsBtn { display: grid; }
 .player .pbar #lyricsBtn.on { color: var(--ui, #ff8fb1); }
 @media (max-width: 700px) { body[data-view="ambient"] .player .pbar #lyricsBtn { display: none !important; } }
+/* lyrics fill ~3/4 of the screen, so lines don't need to wrap */
+.lyrics { width: 75vw !important; max-width: none !important; }
+.ly-line { font-size: clamp(24px, 2.7vw, 44px) !important; }
+.ly-line.on .ly-w { background-image: linear-gradient(90deg, #fff calc(var(--w) - 3%), rgba(255,255,255,.36) calc(var(--w) + 3%)); }
+@media (max-width: 900px) { .lyrics { width: auto !important; } }
+/* subtasks get their own "Focus on this" button and NOW badge */
+.sub .sub-focus-btn { margin-left: auto; opacity: 0; transition: opacity .2s; }
+.sub:hover .sub-focus-btn { opacity: .85; }
+.sub .sub-focus-btn .ic { width: 14px; height: 14px; }
+.sub .sub-focus-btn + .sub-goal-btn { margin-left: 0 !important; }
+.sub.now { box-shadow: inset 0 0 0 1.5px var(--ui); }
+.sub.now .sub-text::after { content: "NOW"; margin-left: 7px; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 2px 5px; border-radius: 5px; background: var(--ui); color: var(--on-ui); vertical-align: 1px; }
+.task.has-now { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui) 45%, transparent); }
+/* the quote (top-right) fades with everything else in calm — timer or not */
+body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: none !important; transition: opacity .9s var(--ease) !important; }
+/* calm encouragement line: at the bottom, away from the tag + time pill (and above the mini player) */
+.calm-line { top: auto !important; bottom: max(15vh, 120px) !important; }
