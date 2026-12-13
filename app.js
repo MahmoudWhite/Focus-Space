@@ -38,7 +38,7 @@
   // ---------- settings ----------
   const defaults = {
     name: "", focus: 25, short: 5, long: 15, interval: 4, timerType: "pomodoro", countdownMin: 30, countDir: "down",
-    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, ytShuffle: false, recStyle: "marble", recSpeed: 14, recSize: "medium", recArm: false, recPulse: true, barCount: 9, barWidth: "regular", barColor: "cover", barHeight: 26, barMirror: false, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
+    h24: false, autoStart: false, chime: true, showQuote: true, quoteEvery: 10, notify: false, sceneColors: true, ytShuffle: false, musicRepeat: false, lyrics: true, recStyle: "marble", recSpeed: 14, recSize: "medium", recArm: false, recPulse: true, barCount: 9, barWidth: "regular", barColor: "cover", barHeight: 26, barMirror: false, glassTone: "dark", glassBlur: 22, glassTint: 26, calm: true, calmKeep: "progress", calmMusic: "record", calmLines: true, confetti: true, drift: true, night: "off", perfBlur: true, perfYtGlass: true, perfVideo: true, perfAnim: true, perfLand: true, perfFxFull: true,
     theme: "u:1761319914911-71b059a655d8", customBg: null, dim: 0.3,
     tags: "Study, Work, Reading, Coding, Personal", videoBg: null,
     fx: "none", motion: true, rainLevel: 0.5, accent: "white",
@@ -486,7 +486,7 @@
   function updateIsland(text) {
     const isl = $("#island");
     if (!isl) return;
-    const active = timer.running || (ttype() === "countup" ? timer.elapsed > 0 : timer.remaining < timer.total);
+    const active = timer.running;   // the tag + time pill on Home & Ambient only shows while the timer runs
     isl.classList.toggle("hidden", !active || document.body.dataset.view === "focus");
     isl.classList.toggle("running", timer.running);
     isl.classList.toggle("paused", !timer.running);
@@ -583,13 +583,14 @@
   }
 
   // tell an open Room (if any) about timer changes the user made
-  const timerState = () => ({ mode: timer.mode, running: timer.running, endAt: timer.endAt, remaining: Math.max(0, timer.remaining), total: timer.total });
+  const timerState = () => ({ mode: timer.mode, running: timer.running, endAt: timer.endAt, remaining: Math.max(0, timer.remaining), total: timer.total, cycleDone: timer.cycleDone || 0 });
   const pushTimer = (action) => { if (ttype() === "pomodoro") window.FS?.onTimerAction?.(action, timerState()); };
   $("#startBtn").addEventListener("click", () => { timer.running ? stopTimer() : startTimer(); pushTimer(timer.running ? "start" : "pause"); });
   function resetSessions() {
     timer.cycleDone = 0; saveCycle();
     if (ttype() === "pomodoro" && timer.mode !== "focus") setMode("focus");
     renderTimer(); toast(`Sessions reset to 0/${settings.interval}`);
+    pushTimer("reset");   // in a Room: the room's count resets too, so finishing a session doesn't bring the old number back
   }
   function resetCountup() {
     if (timer.running) stopTimer();
@@ -1710,6 +1711,10 @@
           },
           onStateChange: (ev) => {
             $("#player").classList.toggle("is-playing", ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.BUFFERING);
+            if (ev.data === YT.PlayerState.PLAYING) { try { ytPlayer.setLoop(!!settings.musicRepeat); } catch {} }   // Repeat: the whole playlist loops
+            if (ev.data === YT.PlayerState.ENDED && settings.musicRepeat) {   // Repeat: a single video starts again
+              try { const n = ytPlayer.getPlaylist?.()?.length || 0; if (n <= 1) { ytPlayer.seekTo(0, true); ytPlayer.playVideo(); } } catch {}
+            }
             if (ev.data === YT.PlayerState.CUED) {   // ready & paused (e.g. after a reload): show that song's title + cover
               const d = ytPlayer.getVideoData?.() || {};
               if (d.title) $("#playerTitle").textContent = d.title;
@@ -2338,10 +2343,25 @@
   // ----- bridge: the music-apps window (via the helper) ↔ the mini player bar -----
   let barSrc = "own"; // "own" = focuspace's own player, "ytw" = a music app in the window
   let ytw = null;     // last state reported by the app that's in the bar
+  // what's playing right now, wherever it plays (used by the lyrics)
+  window.FS_nowPlaying = () => {
+    try {
+      if (barSrc === "ytw" && ytw?.has) {
+        const t = typeof ytw.t === "number" ? ytw.t + (ytw.paused ? 0 : (Date.now() - (ytw._at || Date.now())) / 1000) : null;
+        return { title: ytw.title || "", artist: ytw.channel || "", t, dur: ytw.dur || 0, playing: !ytw.paused, key: (ytw.v || ytw.title || "") + "|" + (ytw.channel || "") };
+      }
+      if (ytPlayer?.getVideoData && !$("#player").classList.contains("hidden")) {
+        const d = ytPlayer.getVideoData() || {};
+        if (!d.title) return null;
+        return { title: d.title, artist: d.author || "", t: ytPlayer.getCurrentTime?.() || 0, dur: ytPlayer.getDuration?.() || 0, playing: ytPlayer.getPlayerState?.() === 1, key: d.video_id || d.title };
+      }
+    } catch {}
+    return null;
+  };
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.14.0";
+  const NEED_HELPER = "1.15.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -2455,8 +2475,8 @@
         // another app started playing: pause the one that was in the bar
         if (!fromBarApp && !d.paused && ytwWin && ytwWin !== e.source) sendToApp(ytwWin, ytwOrigin, { type: "focuspace-yt-cmd", cmd: "pause" });
         ytwWin = e.source; ytwOrigin = e.origin;
-        ytwDismissed = null; ytw = d; barShowYtw(d);
-        if (d.app && d.app !== "youtube" && !d.paused && !shuffleSynced.has(e.source)) { shuffleSynced.add(e.source); setTimeout(() => sendToApp(e.source, e.origin, { type: "focuspace-yt-cmd", cmd: "shuffle", value: !!settings.ytShuffle }), 600); }
+        ytwDismissed = null; ytw = d; ytw._at = Date.now(); barShowYtw(d);
+        if (d.app && d.app !== "youtube" && !d.paused && !shuffleSynced.has(e.source)) { shuffleSynced.add(e.source); setTimeout(() => sendToApp(e.source, e.origin, { type: "focuspace-yt-cmd", cmd: "shuffle", value: !!settings.ytShuffle }), 600); setTimeout(() => sendToApp(e.source, e.origin, { type: "focuspace-yt-cmd", cmd: "repeat", value: !!settings.musicRepeat }), 900); }
       } else if (!d.has && fromBarApp && barSrc === "ytw") { ytw = null; barBackToOwn(); }
     }
   });
@@ -4284,6 +4304,105 @@
       toast(el.checked ? "Shuffle on" : "Shuffle off");
     });
   })();
+  // ===== lyrics in Ambient (Apple Music style): time-synced lines from LRCLIB (lrclib.net, free & open) =====
+  (function lyricsView() {
+    const box = $("#lyrics"), sc = $("#lyScroll"), btn = $("#lyricsBtn"); if (!box || !sc) return;
+    document.body.appendChild(box);   // sized against the whole screen, not the Ambient layout
+    const cache = new Map();
+    let curKey = "", lines = [], synced = false, active = -1, raf = 0;
+    const clean = (t) => (t || "").replace(/\s*[\(\[][^\)\]]*(official|video|audio|lyrics?|visuali[sz]er|music video|mv|hd|4k|remaster(ed)?|live)[^\)\]]*[\)\]]/gi, "")
+      .replace(/\s*[\(\[]\s*(feat|ft)\.?[^\)\]]*[\)\]]/gi, "").replace(/\s+(feat|ft)\.?\s.+$/i, "").replace(/\s*\|.*$/, "").replace(/["“”]/g, "").trim();
+    const cleanArtist = (a) => (a || "").replace(/\s*-\s*Topic$/i, "").replace(/VEVO$/i, "").replace(/\s*(official)?\s*$/i, "").trim();
+    function guess(np) {
+      let title = clean(np.title), artist = cleanArtist(np.artist);
+      const m = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+      if (m) { artist = m[1].trim(); title = m[2].trim(); }
+      return { title, artist };
+    }
+    const parse = (lrc) => lrc.split(/\r?\n/).flatMap((ln) => {
+      const tags = [...ln.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)]; const text = ln.replace(/\[[^\]]*\]/g, "").trim();
+      return tags.map((g) => ({ t: +g[1] * 60 + +g[2], text }));
+    }).sort((a, b) => a.t - b.t);
+    async function find(np) {
+      const { title, artist } = guess(np);
+      const k = (artist + "|" + title).toLowerCase(); if (cache.has(k)) return cache.get(k);
+      const api = "https://lrclib.net/api/";
+      const tries = [
+        `${api}get?${new URLSearchParams({ track_name: title, artist_name: artist, ...(np.dur ? { duration: Math.round(np.dur) } : {}) })}`,
+        `${api}search?${new URLSearchParams({ track_name: title, artist_name: artist })}`,
+        `${api}search?${new URLSearchParams({ q: `${artist} ${title}`.trim() })}`,
+      ];
+      let res = null;
+      for (const u of tries) {
+        try {
+          const r = await fetch(u); if (!r.ok) continue;
+          const j = await r.json(); const arr = Array.isArray(j) ? j : [j];
+          res = arr.find((x) => x && x.syncedLyrics) || arr.find((x) => x && x.plainLyrics) || null;
+          if (res) break;
+        } catch {}
+      }
+      cache.set(k, res); return res;
+    }
+    function render(msg) {
+      active = -1;
+      if (msg) { sc.innerHTML = `<p class="ly-msg">${escapeHtml(msg)}</p>`; sc.style.transform = ""; return; }
+      sc.innerHTML = lines.map((l, i) => `<p class="ly-line${l.text ? "" : " ly-gap"}" data-i="${i}">${l.text ? escapeHtml(l.text) : "♪"}</p>`).join("");
+      sc.classList.toggle("unsynced", !synced);
+      sc.style.transform = "";
+    }
+    async function load(np) {
+      curKey = np.key; lines = []; render("Looking for lyrics…");
+      const key = np.key, r = await find(np); if (key !== curKey) return;
+      if (r?.syncedLyrics) { lines = parse(r.syncedLyrics); synced = true; render(); }
+      else if (r?.plainLyrics) { lines = r.plainLyrics.split(/\r?\n/).map((text) => ({ t: 0, text: text.trim() })); synced = false; render(); }
+      else render("No lyrics found for this song");
+    }
+    function follow() {
+      raf = 0;
+      if (!on() ) return;
+      const np = window.FS_nowPlaying?.();
+      if (!np) { if (curKey || sc.innerHTML) { curKey = ""; lines = []; sc.innerHTML = ""; } }
+      else if (np.key !== curKey) load(np);
+      else if (synced && lines.length && np.t != null) {
+        const t = np.t + 0.25;
+        let i = -1; for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
+        if (i !== active) {
+          active = i;
+          sc.querySelectorAll(".ly-line").forEach((el, k) => { el.classList.toggle("on", k === i); el.classList.toggle("past", k < i); el.style.setProperty("--d", Math.min(4, Math.abs(k - i))); });
+          const el = sc.querySelector(`.ly-line[data-i="${Math.max(0, i)}"]`);
+          if (el) sc.style.transform = `translateY(${Math.round(box.clientHeight * 0.36 - el.offsetTop)}px)`;
+        }
+      }
+      raf = requestAnimationFrame(() => setTimeout(follow, 120));
+    }
+    const on = () => settings.lyrics && document.body.dataset.view === "ambient" && !document.hidden;
+    function apply() {
+      btn?.classList.toggle("on", !!settings.lyrics); btn?.setAttribute("aria-pressed", String(!!settings.lyrics));
+      const show = on();
+      box.classList.toggle("hidden", !show); document.body.classList.toggle("lyrics-on", show);
+      if (show && !raf) { curKey = curKey || ""; follow(); }
+    }
+    btn?.addEventListener("click", () => { settings.lyrics = !settings.lyrics; saveSettings(); apply(); toast(settings.lyrics ? "Lyrics on" : "Lyrics off"); });
+    sc.addEventListener("click", (e) => {   // tap a line to jump there (YouTube in focuspace)
+      const l = e.target.closest(".ly-line"); if (!l || !synced) return;
+      const t = lines[+l.dataset.i]?.t; if (t == null) return;
+      try { if (barSrc !== "ytw" && ytPlayer?.seekTo) ytPlayer.seekTo(t, true); } catch {}
+    });
+    new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
+    document.addEventListener("visibilitychange", apply);
+    apply();
+  })();
+  // repeat (under Shuffle): YouTube in focuspace loops; Apple Music / Spotify / YT Music windows press their own repeat button
+  (() => {
+    const el = $("#musicRepeat"); if (!el) return;
+    el.checked = !!settings.musicRepeat;
+    el.addEventListener("change", () => {
+      settings.musicRepeat = el.checked; saveSettings();
+      try { ytPlayer?.setLoop?.(el.checked); } catch {}
+      try { if (barSrc === "ytw" && ytw?.app) ytwCmd("repeat", el.checked); } catch {}
+      toast(el.checked ? "Repeat on" : "Repeat off");
+    });
+  })();
   // glass: dark / light, how blurry, how tinted (live while dragging)
   function applyGlass() {
     const r = document.documentElement.style, liquid = settings.glassTone === "liquid", light = settings.glassTone === "light" || liquid;
@@ -4374,11 +4493,21 @@
   function setLength(v) {
     v = Math.max(1, Math.min(240, Math.round(v) || defaults[cfgMode]));
     settings[cfgMode] = v; saveSettings(); $("#cfgMin").value = v;
-    if (timer.mode === cfgMode && !timer.running && timer.remaining === timer.total) setMode(cfgMode);
+    if (ttype() === "pomodoro" && timer.mode === cfgMode) {
+      if (!timer.running && timer.remaining === timer.total) setMode(cfgMode);
+      else {   // already started (paused or running): the new length applies right away, the time you've done is kept
+        const diff = v * 60 - timer.total;
+        timer.total += diff; timer.remaining = Math.max(1, timer.remaining + diff);
+        if (timer.running) timer.endAt = Date.now() + timer.remaining * 1000;
+        try { saveTimerState?.(); } catch {}
+        renderTimer();
+      }
+      pushTimer("length");
+    }
   }
   $("#modeTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-m]"); if (b) { cfgMode = b.dataset.m; renderModeCfg(); } });
   $("#cfgMin").addEventListener("change", (e) => setLength(+e.target.value));
-  $$(".stepper button").forEach((b) => b.addEventListener("click", () => setLength(settings[cfgMode] + +b.dataset.step)));
+  $$(".stepper button[data-step]").forEach((b) => b.addEventListener("click", () => setLength(settings[cfgMode] + +b.dataset.step)));
   $("#cfgSound").addEventListener("change", (e) => { settings.modeCfg[cfgMode].sound = e.target.value; saveSettings(); playSound(e.target.value); });
   $("#cfgPreview").addEventListener("click", () => playSound(settings.modeCfg[cfgMode].sound));
   $("#cfgAuto").addEventListener("change", (e) => { settings.modeCfg[cfgMode].auto = e.target.checked; saveSettings(); });

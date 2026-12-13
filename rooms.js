@@ -272,7 +272,7 @@ FS.onTimerAction = (action, st) => {
   if (!FS.inRoomTimer()) return;
   const t = room.data.timer || {};
   fb.F.updateDoc(room.ref, {
-    timer: { ...t, mode: st.mode, running: st.running, endAt: st.endAt, remaining: st.remaining, total: st.total, seq: (t.seq || 0) + 1, by: myName(), action },
+    timer: { ...t, mode: st.mode, running: st.running, endAt: st.endAt, remaining: st.remaining, total: st.total, cycleDone: st.cycleDone ?? t.cycleDone ?? 0, seq: (t.seq || 0) + 1, by: myName(), action },
   }).catch((err) => fail(err, "Timer"));
 };
 FS.onTimerComplete = (mode, skipped) => {

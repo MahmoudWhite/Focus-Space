@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261209-94" rel="stylesheet"/>
+<link href="style.css?v=20261213-95" rel="stylesheet"/>
 <link id="fontLink" rel="stylesheet"/><link href="favicon.svg" rel="icon" type="image/svg+xml"/><link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/><link href="apple-touch-icon.png" rel="apple-touch-icon"/></head>
 <body data-view="home">
 <div class="bg" id="bg"></div>
@@ -100,10 +100,12 @@
 <!-- AMBIENT -->
 <section aria-label="Ambient" class="view view-ambient">
 
+<div class="lyrics hidden" id="lyrics" aria-live="off"><div class="ly-scroll" id="lyScroll"></div></div>
 <div class="scene-switch glass">
 <button aria-label="Previous scene" class="round sm" id="scenePrev"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg></button>
 <div class="scene-name"><small>Scene</small><b id="sceneName">—</b></div>
 <button aria-label="Next scene" class="round sm" id="sceneNext"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg></button>
+<button aria-label="Lyrics on / off" aria-pressed="false" class="round sm ly-btn" id="lyricsBtn" type="button"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M5 6.5h9M5 10.5h9M5 14.5h5.5"></path><path d="M19 5.5v9.2a2.3 2.3 0 1 1-1.4-2.1V5.5z" fill="currentColor" stroke="none"></path></svg></button>
 </div>
 </section>
 </main>
@@ -243,6 +245,7 @@
 <div class="panel-head"><h3>Music</h3><button aria-label="Close" class="icon-btn close"><svg aria-hidden="true" class="ic" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
 <div class="seg tabs" id="musicTabs"><span class="seg-thumb"></span><button class="active" data-tab="play">Play</button><button data-tab="lofi">Lofi</button><button data-tab="yt">YouTube</button><button data-tab="history">History</button></div>
 <label class="shuffle-row" title="Play playlists in a random order (YouTube, Apple Music, Spotify, YouTube Music)"><input id="ytShuffle" type="checkbox"/><span class="sh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.5c2 0 3.2 1 4.3 2.7l1.4 2.2c1.1 1.8 2.3 3.1 4.3 3.1H20M16.5 4.5 20 7l-3.5 2.5M4 17h3.5c1.3 0 2.2-.4 3-1.2M13.2 8.2c.8-.8 1.7-1.2 3-1.2H20M16.5 14.5 20 17l-3.5 2.5"/></svg></span>Shuffle playlists</label>
+<label class="shuffle-row" title="Play it again when it ends (the whole playlist, or the one song)"><input id="musicRepeat" type="checkbox"/><span class="sh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4.5 20 7.5l-3 3M4 11.5v-1a3 3 0 0 1 3-3h13M7 19.5l-3-3 3-3M20 12.5v1a3 3 0 0 1-3 3H4"/></svg></span>Repeat</label>
 <div class="tab-pane" data-pane="play"><div class="music-apps-box">
 <h5>Music apps</h5>
 <div class="music-apps" id="musicApps">
@@ -469,11 +472,11 @@
 </form>
 </div>
 <div class="toast" id="toast"></div>
-<script src="icons.js?v=20261209-94"></script>
-<script src="firebase-config.js?v=20261209-94"></script>
-<script src="scenes.js?v=20261209-94"></script>
-<script src="app.js?v=20261209-94"></script>
-<script src="rooms.js?v=20261209-94" type="module"></script>
+<script src="icons.js?v=20261213-95"></script>
+<script src="firebase-config.js?v=20261213-95"></script>
+<script src="scenes.js?v=20261213-95"></script>
+<script src="app.js?v=20261213-95"></script>
+<script src="rooms.js?v=20261213-95" type="module"></script>
 <datalist id="goalUnits"><option value="pages"></option><option value="slides"></option><option value="questions"></option><option value="chapters"></option><option value="problems"></option><option value="videos"></option><option value="words"></option><option value="cards"></option></datalist>
 </body>
 </html>
