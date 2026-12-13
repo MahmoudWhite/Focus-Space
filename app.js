@@ -2360,10 +2360,16 @@
   let barSrc = "own"; // "own" = focuspace's own player, "ytw" = a music app in the window
   let ytw = null;     // last state reported by the app that's in the bar
   // what's playing right now, wherever it plays (used by the lyrics)
+  // the helper's frequent clock: exactly where the song is, and when that was measured
+  addEventListener("message", (e) => {
+    const d = e.data; if (!d || d.type !== "focuspace-yt-clock" || !ytw || !isFinite(d.t)) return;
+    if (e.source !== ytwWin && !d.relay) return;
+    ytw.t = d.t; ytw._at = d.at || Date.now(); ytw.rate = d.rate || 1; ytw.stall = !!d.stall; ytw.paused = false;
+  });
   window.FS_nowPlaying = () => {
     try {
       if (barSrc === "ytw" && ytw?.has) {
-        const t = typeof ytw.t === "number" ? ytw.t + (ytw.paused ? 0 : (Date.now() - (ytw._at || Date.now())) / 1000) : null;
+        const t = typeof ytw.t === "number" ? ytw.t + (ytw.paused || ytw.stall ? 0 : Math.max(0, Date.now() - (ytw._at || Date.now())) / 1000 * (ytw.rate || 1)) : null;
         return { title: ytw.title || "", artist: ytw.channel || "", t, dur: ytw.dur || 0, playing: !ytw.paused, key: (ytw.v || ytw.title || "") + "|" + (ytw.channel || "") };
       }
       if (ytPlayer?.getVideoData && !$("#player").classList.contains("hidden")) {
@@ -2377,7 +2383,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.16.0";
+  const NEED_HELPER = "1.17.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -2491,7 +2497,7 @@
         // another app started playing: pause the one that was in the bar
         if (!fromBarApp && !d.paused && ytwWin && ytwWin !== e.source) sendToApp(ytwWin, ytwOrigin, { type: "focuspace-yt-cmd", cmd: "pause" });
         ytwWin = e.source; ytwOrigin = e.origin;
-        ytwDismissed = null; ytw = d; ytw._at = Date.now(); barShowYtw(d);
+        ytwDismissed = null; ytw = d; ytw._at = d.at || Date.now(); barShowYtw(d);
         if (d.app && d.app !== "youtube" && !d.paused && !shuffleSynced.has(e.source)) { shuffleSynced.add(e.source); setTimeout(() => sendToApp(e.source, e.origin, { type: "focuspace-yt-cmd", cmd: "shuffle", value: !!settings.ytShuffle }), 600); setTimeout(() => sendToApp(e.source, e.origin, { type: "focuspace-yt-cmd", cmd: "repeat", value: !!settings.musicRepeat }), 900); }
       } else if (!d.has && fromBarApp && barSrc === "ytw") { ytw = null; barBackToOwn(); }
     }
@@ -3947,7 +3953,7 @@
     const swPage = document.querySelector(".fp-dot.active")?.dataset.p === "1";
     const below = v === "focus" ? seen(swPage ? $("#swTime") : $("#timerFace")) : v === "home" ? (seen($("#greeting")) || seen($("#clock"))) : null;
     const h = line.offsetHeight || 26, a = top ? top.bottom : 24;
-    let y = below && below.top - a > h + 10 ? (a + below.top) / 2 - h / 2 : a + 22;
+    let y = below && below.top - a > h + 10 ? a + (below.top - a - h) * 0.27 : a + 22;   // a little closer to the tag than to the clock
     line.style.top = Math.round(y) + "px";
   }
   addEventListener("resize", () => { if (document.body.classList.contains("calm-idle")) placeCalmLine(); });
@@ -4420,6 +4426,16 @@
     const JOIN_RE = /[\u0600-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0900-\u0DFF\u0E00-\u0FFF\u1000-\u109F\u1780-\u18AF\u1B00-\u1B7F\uA980-\uA9DF]/;
     const isRtl = (t) => (t.match(RTL_RE) || []).length > (t.match(LTR_RE) || []).length;
     const seg = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+    // a smooth song clock: players only report the time a few times a second, so in between we count forward
+    // ourselves and gently follow each new report; real jumps (seeking) are taken at once
+    let clk = { base: 0, at: 0, raw: null, key: "" };
+    function smooth(np) {
+      const now = performance.now(), raw = np.t;
+      const pred = clk.base + (np.playing ? (now - clk.at) / 1000 : 0);
+      if (clk.key !== np.key || clk.raw == null || Math.abs(raw - pred) > 0.6 || !np.playing) { clk = { base: raw, at: now, raw, key: np.key }; return raw; }
+      if (raw !== clk.raw) { clk.raw = raw; clk.base = pred + (raw - pred) * 0.35; clk.at = now; return clk.base; }
+      return pred;
+    }
     const letters = (w) => JOIN_RE.test(w) || !/\p{L}/u.test(w) ? `<i class="ly-c ly-whole">${escapeHtml(w)}</i>`   // joined scripts and numbers stay whole
       : (seg ? [...seg.segment(w)].map((x) => x.segment) : [...w]).map((ch) => `<i class="ly-c">${escapeHtml(ch)}</i>`).join("");
     // each language keeps its own direction: a line takes the direction of its first letter (like you'd type it),
@@ -4461,6 +4477,7 @@
       const extra = np.dur && r?.dur ? np.dur - r.dur : 0;
       if (extra > 2.5 && extra < 120 && /official\s*(music\s*)?video|music\s*video|\bm\/?v\b|\bvideo\b/i.test(np.title || "")) autoOff = Math.round(extra * 4) / 4;
       document.body.classList.toggle("ly-synced", !!(r?.yrc || r?.syncedLyrics)); showSync();
+      singAt = null;
       if (r?.yrc) { lines = parseYrc(r.yrc); synced = true; render(); }
       else if (r?.syncedLyrics) { lines = parse(r.syncedLyrics); synced = true; render(); }
       else if (r?.plainLyrics) { lines = r.plainLyrics.split(/\r?\n/).map((text) => ({ t: 0, text: text.trim() })); synced = false; render(); }
@@ -4473,7 +4490,7 @@
       if (!np) { if (curKey || sc.innerHTML) { curKey = ""; lines = []; sc.innerHTML = ""; } }
       else if (np.key !== curKey) load(np);
       else if (synced && lines.length && np.t != null) {
-        const t = np.t + 0.06 - syncOff();   // a hair early, like Apple Music; minus your own nudge for this song
+        const t = smooth(np) + 0.06 - syncOff();   // a hair early, like Apple Music; minus your own nudge for this song
         let i = -1; for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
         if (i !== active) {
           active = i;
@@ -4524,6 +4541,64 @@
     const syncMap = () => store.get("lySync", {}) || {};
     let autoOff = 0;
     const syncOff = () => autoOff + (+syncMap()[curKey] || 0);
+    // ---- automatic sync: the helper tells us, moment by moment, how "voice-like" the sound is;
+    // we slide the lyrics until the sung parts line up with where the voice is ----
+    let vox = [], voxKey = "", singAt = null, lastAlign = 0, alignCand = null, alignLocked = false;
+    addEventListener("message", (e) => {
+      if (e.data?.type !== "focuspace-vox" || !Array.isArray(e.data.s)) return;
+      if (voxKey !== curKey) { vox = []; voxKey = curKey; alignCand = null; alignLocked = false; }
+      for (const x of e.data.s) if (Array.isArray(x) && isFinite(x[0]) && isFinite(x[1])) vox.push(x);
+      if (vox.length > 4000) vox.splice(0, vox.length - 4000);
+    });
+    function singingMask() {   // when the lyrics say someone is singing: [start, end] in lyrics time
+      const iv = [];
+      lines.forEach((l, i) => {
+        if (!l.text) return;
+        if (l.ww) l.ww.forEach((w) => iv.push([w.t, Math.max(w.e, w.t + 0.12)]));
+        else { const nx = lines[i + 1]?.t ?? l.t + 5; iv.push([l.t, l.t + Math.max(0.8, Math.min(nx - l.t - 0.15, l.text.length * 0.075 + 0.5))]); }
+      });
+      iv.sort((a, b) => a[0] - b[0]);
+      const out = []; for (const x of iv) { const p = out[out.length - 1]; if (p && x[0] - p[1] < 0.3) p[1] = Math.max(p[1], x[1]); else out.push([...x]); }
+      return out;
+    }
+    function align() {
+      if (!synced || !lines.length || voxKey !== curKey || vox.length < 200) return;
+      singAt = singAt || singingMask(); if (!singAt.length) return;
+      const S = [...vox].sort((a, b) => a[0] - b[0]);
+      // a sample's "voice" score: middle-vs-sides, with near-silence counted as no voice
+      const loud = S.map((x) => x[2]).sort((a, b) => a - b), p10 = loud[Math.floor(loud.length * 0.1)], p90 = loud[Math.floor(loud.length * 0.9)];
+      const floor = p90 - p10 > 10 ? p10 + 4 : -Infinity;   // only gaps that are really quiet count as "no voice"
+      const minV = S.reduce((a, x) => Math.min(a, x[1]), Infinity);
+      let V = S.map((x) => (x[2] < floor ? minV : x[1]));
+      const mu = V.reduce((a, b) => a + b, 0) / V.length, sd = Math.sqrt(V.reduce((a, b) => a + (b - mu) ** 2, 0) / V.length) || 1;
+      V = V.map((v) => (v - mu) / sd);
+      const T = S.map((x) => x[0]);
+      const score = (o) => {   // correlation between the voice and the lyrics shifted by o seconds (one sweep; both lists are sorted)
+        let j = 0, sm = 0, svm = 0; const n = T.length;
+        for (let i = 0; i < n; i++) {
+          const t = T[i] - o; while (j < singAt.length && singAt[j][1] < t) j++;
+          if (j < singAt.length && singAt[j][0] <= t) { sm++; svm += V[i]; }
+        }
+        const pm = sm / n; if (pm < 0.08 || pm > 0.95) return -1;
+        return (svm / n) / Math.sqrt(pm * (1 - pm));   // V has mean 0 and spread 1
+      };
+      const lo = -15, hi = 90, R = [];
+      for (let o = lo; o <= hi; o += 0.1) R.push([Math.round(o * 10) / 10, score(o)]);
+      const best = R.reduce((a, b) => (b[1] > a[1] ? b : a));
+      const rival = R.filter((x) => Math.abs(x[0] - best[0]) > 1.5).reduce((a, b) => (b[1] > a[1] ? b : a), [0, -1]);
+      if (best[1] > 0.22 && best[1] - rival[1] > 0.05) {
+        // fine-tune around the peak
+        let f = best; for (let o = best[0] - 0.12; o <= best[0] + 0.12; o += 0.02) { const v = score(o); if (v > f[1]) f = [o, v]; }
+        const o = Math.round(f[0] * 20) / 20;
+        if (alignLocked && Math.abs(o - autoOff) < 0.6) return;   // settled: ignore tiny wobbles
+        if (alignCand != null && Math.abs(o - alignCand) <= 0.15) {   // the same answer twice in a row → use it
+          if (Math.abs(o - autoOff) > 0.04) { autoOff = o; active = -2; showSync(); }
+          if (S.length > 600 && best[1] > 0.35) alignLocked = true;
+        }
+        alignCand = o;
+      }
+    }
+    setInterval(() => { if (on() && Date.now() - lastAlign > 4000) { lastAlign = Date.now(); try { align(); } catch {} } }, 1000);
     const showSync = () => { const o = syncOff(); const v = $("#lySyncVal"); if (v) v.textContent = (o > 0 ? "+" : o < 0 ? "−" : "") + Math.abs(o).toFixed(2).replace(/0$/, "") + "s"; };
     const nudge = (d) => { if (!curKey) return; const m = syncMap(); m[curKey] = Math.round(((+m[curKey] || 0) + d) * 100) / 100; if (!m[curKey]) delete m[curKey]; store.set("lySync", m); active = -2; showSync(); };
     syncBox?.addEventListener("click", (e) => { const b = e.target.closest("button[data-ls]"); if (b) nudge(+b.dataset.ls); });
