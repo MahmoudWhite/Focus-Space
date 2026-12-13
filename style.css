@@ -3860,5 +3860,27 @@ body[data-view="ambient"] .player .pbar #lyricsBtn { display: grid; }
 .task.has-now { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui) 45%, transparent); }
 /* the quote (top-right) fades with everything else in calm — timer or not */
 body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: none !important; transition: opacity .9s var(--ease) !important; }
-/* calm encouragement line: at the bottom, away from the tag + time pill (and above the mini player) */
-.calm-line { top: auto !important; bottom: max(15vh, 120px) !important; }
+/* calm line: placed between the tag (+ time) and the clock by script; glides there */
+.calm-line { transition: opacity .9s var(--ease), filter .9s var(--ease), transform 1s var(--ease), top .6s var(--ease); }
+
+/* ===== lyrics, Apple-Music style: the sung line grows a little, lit letters glow, the word being sung lifts a touch ===== */
+.lyrics { left: calc(max(5vw, 40px) - 40px) !important; width: calc(75vw + 120px) !important; padding: 0 80px 0 40px; box-sizing: border-box; overflow: clip !important; }
+.ly-line { transform-origin: 0 50%; }
+.ly-line.on { transform: scale(1.05) !important; color: #fff !important; }
+.ly-w { display: inline-block; padding: .2em .14em; margin: -.2em -.14em; transition: transform .38s cubic-bezier(.3, 1.45, .5, 1); }
+.ly-line.on .ly-w { color: #fff !important; background-image: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
+  text-shadow: 0 0 .32em rgba(255,255,255,.5), 0 0 .9em rgba(255,255,255,.22);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%));
+          mask-image: linear-gradient(90deg, #000 calc(var(--w) - 7%), rgba(0,0,0,.36) calc(var(--w) + 7%)); }
+.ly-line.on .ly-w.sing { transform: translateY(-.05em) scale(1.035); }
+.ly-line.on .ly-w.sung { transform: translateY(-.025em); }
+@media (max-width: 900px) { .lyrics { left: 6vw !important; right: 6vw !important; width: auto !important; padding: 0 !important; } }
+/* lyrics timing nudge: a small glass pill under the lyrics; fades with everything else in calm */
+.ly-sync { position: fixed; z-index: 4; left: max(5vw, 40px); top: calc(78vh + 6px); display: flex; align-items: center; gap: 6px; padding: 4px 5px 4px 12px; border-radius: 999px;
+  background: rgba(var(--gb, 16,16,22), .32); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.14);
+  font-size: 12px; color: rgba(255,255,255,.75); transition: opacity .6s var(--ease); white-space: nowrap; }
+.ly-sync button { padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); transition: background .2s; }
+.ly-sync button:hover { background: rgba(255,255,255,.2); }
+.ly-sync b { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; color: #fff; font-weight: 700; }
+.ly-sync.hidden, body:not(.ly-synced) .ly-sync, body.calm-idle .ly-sync, body:not([data-view="ambient"]) .ly-sync { opacity: 0; pointer-events: none; visibility: hidden; }
+@media (max-width: 900px) { .ly-sync { left: 6vw; top: auto; bottom: calc(30vh - 44px); } }

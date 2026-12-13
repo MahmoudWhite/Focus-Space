@@ -3930,7 +3930,7 @@
     b.classList.remove("calm-keep-progress", "calm-keep-task", "calm-keep-dots", "calm-keep-none");
     b.classList.add("calm-idle", "calm-keep-" + (settings.calmKeep || "progress"));
     calmPlace();
-    calmLineAt = 0; calmTick();
+    calmLineAt = 0; calmTick(); [250, 600, 1000, 1500].forEach((ms) => setTimeout(() => { if (document.body.classList.contains("calm-idle")) placeCalmLine(); }, ms));
     clearInterval(calmTimer); calmTimer = setInterval(calmTick, 1000);
   }
   function calmExit() {
@@ -3939,9 +3939,22 @@
     calmPlace();
     clearInterval(calmTimer); calmTimer = null;
   }
+  // the encouragement line sits halfway between the tag (+ time) at the top and the clock / timer
+  function placeCalmLine() {
+    const line = $("#calmLine"); if (!line) return;
+    const v = document.body.dataset.view, seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && +getComputedStyle(el).opacity > 0.05 ? r : null; };
+    const top = v === "focus" ? seen($(".fp-timer > .focus-head")) : seen($("header.topbar .island"));
+    const swPage = document.querySelector(".fp-dot.active")?.dataset.p === "1";
+    const below = v === "focus" ? seen(swPage ? $("#swTime") : $("#timerFace")) : v === "home" ? (seen($("#greeting")) || seen($("#clock"))) : null;
+    const h = line.offsetHeight || 26, a = top ? top.bottom : 24;
+    let y = below && below.top - a > h + 10 ? (a + below.top) / 2 - h / 2 : a + 22;
+    line.style.top = Math.round(y) + "px";
+  }
+  addEventListener("resize", () => { if (document.body.classList.contains("calm-idle")) placeCalmLine(); });
   function calmTick() {
     const b = document.body;
     if (!b.classList.contains("calm-idle") || !$("#calmLine") || !$("#calmMusic")) return;
+    placeCalmLine();
     // encouragement: a new line every ~12s, cross-fading
     const running = timer.running || sw.running;
     const lineOn = settings.calmLines !== false && timer.running;   // only while the timer runs (the stopwatch doesn't count)
@@ -4396,7 +4409,7 @@
       if (msg) { sc.innerHTML = `<p class="ly-msg">${escapeHtml(msg)}</p>`; sc.style.transform = ""; return; }
       sc.innerHTML = lines.map((l, i) => {
         if (!l.text) return `<p class="ly-line ly-gap" data-i="${i}">♪</p>`;
-        if (l.ww) return `<p class="ly-line" data-i="${i}">${l.ww.map((w, k) => `<span class="ly-w" data-k="${k}">${escapeHtml(w.s)}</span>`).join("")}</p>`;
+        if (l.ww) return `<p class="ly-line" data-i="${i}">${l.ww.map((w, k) => `<span class="ly-w" data-k="${k}">${escapeHtml(w.s.trim())}</span>${/\s$/.test(w.s) ? " " : ""}`).join("")}</p>`;
         let c = 0;   // each word knows where it starts and ends (in letters) so it can light up as it's sung
         const w = l.text.split(" ").map((x) => { const a = c; c += x.length + 1; return `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${escapeHtml(x)}</span>`; }).join(" ");
         return `<p class="ly-line" data-i="${i}">${w}</p>`;
@@ -4407,6 +4420,7 @@
     async function load(np) {
       curKey = np.key; lines = []; render("Looking for lyrics…");
       const key = np.key, r = await find(np); if (key !== curKey) return;
+      document.body.classList.toggle("ly-synced", !!(r?.yrc || r?.syncedLyrics)); showSync();
       if (r?.yrc) { lines = parseYrc(r.yrc); synced = true; render(); }
       else if (r?.syncedLyrics) { lines = parse(r.syncedLyrics); synced = true; render(); }
       else if (r?.plainLyrics) { lines = r.plainLyrics.split(/\r?\n/).map((text) => ({ t: 0, text: text.trim() })); synced = false; render(); }
@@ -4419,7 +4433,7 @@
       if (!np) { if (curKey || sc.innerHTML) { curKey = ""; lines = []; sc.innerHTML = ""; } }
       else if (np.key !== curKey) load(np);
       else if (synced && lines.length && np.t != null) {
-        const t = np.t + 0.06;   // a hair early, like Apple Music
+        const t = np.t + 0.06 - syncOff();   // a hair early, like Apple Music; minus your own nudge for this song
         let i = -1; for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
         if (i !== active) {
           active = i;
@@ -4435,8 +4449,9 @@
     // With word times in the lyrics it follows them exactly; otherwise it spreads the line over the time it's sung.
     function shine(i, t) {
       const L = lines[i], el = i >= 0 && sc.querySelector(`.ly-line[data-i="${i}"]`); if (!L || !el || !L.text) return;
+      const setW = (w, f) => { w.style.setProperty("--w", (f * 100).toFixed(1) + "%"); w.classList.toggle("sing", f > 0 && f < 1); w.classList.toggle("sung", f >= 1); };
       if (L.ww) {   // exact: each word lights up over its own sung time, and waits during pauses
-        el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; w.style.setProperty("--w", (Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t))) * 100).toFixed(1) + "%"); });
+        el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; setW(w, Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t)))); });
         return;
       }
       const len = L.text.length; let c;
@@ -4449,20 +4464,29 @@
         const dur = Math.max(0.6, Math.min(gap * 0.9, len * 0.085 + 0.5));   // roughly how long it takes to sing the line
         c = len * Math.min(1, Math.max(0, (t - L.t) / dur));
       }
-      el.querySelectorAll(".ly-w").forEach((w) => { const a = +w.dataset.a, b = +w.dataset.b; w.style.setProperty("--w", (Math.min(1, Math.max(0, (c - a) / Math.max(1, b - a))) * 100).toFixed(1) + "%"); });
+      el.querySelectorAll(".ly-w").forEach((w) => { const a = +w.dataset.a, b = +w.dataset.b; setW(w, Math.min(1, Math.max(0, (c - a) / Math.max(1, b - a)))); });
     }
+    // timing nudge, remembered per song (some videos have an intro, so their lyrics run early)
+    const syncBox = $("#lySync"); if (syncBox) document.body.appendChild(syncBox);
+    const syncMap = () => store.get("lySync", {}) || {};
+    const syncOff = () => +syncMap()[curKey] || 0;
+    const showSync = () => { const o = syncOff(); const v = $("#lySyncVal"); if (v) v.textContent = (o > 0 ? "+" : o < 0 ? "−" : "") + Math.abs(o).toFixed(2).replace(/0$/, "") + "s"; };
+    const nudge = (d) => { if (!curKey) return; const m = syncMap(); m[curKey] = Math.round(((+m[curKey] || 0) + d) * 100) / 100; if (!m[curKey]) delete m[curKey]; store.set("lySync", m); active = -2; showSync(); };
+    syncBox?.addEventListener("click", (e) => { const b = e.target.closest("button[data-ls]"); if (b) nudge(+b.dataset.ls); });
+    addEventListener("keydown", (e) => { if (!on() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return; if (e.key === "[") nudge(-0.25); else if (e.key === "]") nudge(0.25); });
     const on = () => settings.lyrics && document.body.dataset.view === "ambient" && !document.hidden;
     function apply() {
       btn?.classList.toggle("on", !!settings.lyrics); btn?.setAttribute("aria-pressed", String(!!settings.lyrics));
       const show = on();
       box.classList.toggle("hidden", !show); document.body.classList.toggle("lyrics-on", show);
+      syncBox?.classList.toggle("hidden", !show); showSync();
       if (show && !raf) { curKey = curKey || ""; follow(); }
     }
     btn?.addEventListener("click", () => { settings.lyrics = !settings.lyrics; saveSettings(); apply(); toast(settings.lyrics ? "Lyrics on" : "Lyrics off"); });
     sc.addEventListener("click", (e) => {   // tap a line to jump there (YouTube in focuspace)
       const l = e.target.closest(".ly-line"); if (!l || !synced) return;
       const t = lines[+l.dataset.i]?.t; if (t == null) return;
-      try { if (barSrc !== "ytw" && ytPlayer?.seekTo) ytPlayer.seekTo(t, true); } catch {}
+      try { if (barSrc !== "ytw" && ytPlayer?.seekTo) ytPlayer.seekTo(t + syncOff(), true); } catch {}
     });
     new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
     document.addEventListener("visibilitychange", apply);
