@@ -290,7 +290,7 @@ FS.onTimerComplete = (mode, skipped) => {
     if (mode === "focus") { cycle += 1; next = cycle >= N ? "long" : "short"; }
     else { if (mode === "long") cycle = 0; next = "focus"; }
     const total = (d.durations?.[next] || 25) * 60;
-    const run = d.autoContinue !== false;
+    const run = d.autoContinue !== false && !!FS.settings?.modeCfg?.[next]?.auto;   // your own "Start … automatically" switch decides too
     tx.update(ref, { interval: N, timer: { mode: next, running: run, endAt: run ? Date.now() + total * 1000 : 0, remaining: total, total, seq: (t.seq || 0) + 1, cycleDone: cycle, by: me, action: skipped ? "skip" : "next" } });
   }).catch((err) => fail(err, "Timer"));
 };

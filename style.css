@@ -3832,3 +3832,17 @@ body.calm-idle:not(.timer-running) header.topbar .quote { opacity: 0 !important;
 #notesPanel #notesArea { min-height: 150px !important; height: 190px; max-height: calc(100vh - 300px); flex: none !important; font-size: 14px; }
 #notesPanel .panel-head h3 { font-size: 17px; }
 [data-tip]::after, [data-tip]::before { display: none !important; content: none !important; }
+/* ===== lyrics: words light up as they're sung (like Apple Music) ===== */
+@property --w { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.ly-w { --w: 0%; transition: --w .12s linear; }
+.ly-line.on { text-shadow: none !important; filter: drop-shadow(0 2px 14px rgba(0,0,0,.28)); }
+.ly-line.on .ly-w { color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, #fff calc(var(--w) - 6%), rgba(255,255,255,.38) calc(var(--w) + 6%)); }
+.ly-line.on .ly-w[style*="100.0%"] { filter: drop-shadow(0 0 10px rgba(255,255,255,.35)); }
+/* the record / bars stay where they were in Ambient — lyrics don't push them */
+body.lyrics-on[data-view="ambient"] .calm-music { translate: 0 0 !important; opacity: 1; }
+/* lyrics on/off lives on the mini player, only in Ambient (where lyrics show) */
+.player .pbar #lyricsBtn { display: none; }
+body[data-view="ambient"] .player .pbar #lyricsBtn { display: grid; }
+.player .pbar #lyricsBtn.on { color: var(--ui, #ff8fb1); }
+@media (max-width: 700px) { body[data-view="ambient"] .player .pbar #lyricsBtn { display: none !important; } }

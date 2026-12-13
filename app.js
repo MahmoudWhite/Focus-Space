@@ -4334,9 +4334,17 @@
       if (m) { artist = m[1].trim(); title = m[2].trim(); }
       return { title, artist };
     }
+    // LRC → lines; "enhanced" LRC word times (<mm:ss.xx>) are kept for the word-by-word shine
     const parse = (lrc) => lrc.split(/\r?\n/).flatMap((ln) => {
-      const tags = [...ln.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)]; const text = ln.replace(/\[[^\]]*\]/g, "").trim();
-      return tags.map((g) => ({ t: +g[1] * 60 + +g[2], text }));
+      const tags = [...ln.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+      const body = ln.replace(/\[[^\]]*\]/g, "");
+      const words = []; let text = "";
+      body.split(/(<\d+:\d+(?:\.\d+)?>)/).forEach((part) => {
+        const m = part.match(/^<(\d+):(\d+(?:\.\d+)?)>$/);
+        if (m) words.push({ t: +m[1] * 60 + +m[2], c: text.replace(/^\s+/, "").length }); else text += part;
+      });
+      text = text.replace(/\s+/g, " ").trim();
+      return tags.map((g) => ({ t: +g[1] * 60 + +g[2], text, words: words.length > 1 ? words : null }));
     }).sort((a, b) => a.t - b.t);
     async function find(np) {
       const { title, artist } = guess(np);
@@ -4361,7 +4369,12 @@
     function render(msg) {
       active = -1;
       if (msg) { sc.innerHTML = `<p class="ly-msg">${escapeHtml(msg)}</p>`; sc.style.transform = ""; return; }
-      sc.innerHTML = lines.map((l, i) => `<p class="ly-line${l.text ? "" : " ly-gap"}" data-i="${i}">${l.text ? escapeHtml(l.text) : "♪"}</p>`).join("");
+      sc.innerHTML = lines.map((l, i) => {
+        if (!l.text) return `<p class="ly-line ly-gap" data-i="${i}">♪</p>`;
+        let c = 0;   // each word knows where it starts and ends (in letters) so it can light up as it's sung
+        const w = l.text.split(" ").map((x) => { const a = c; c += x.length + 1; return `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${escapeHtml(x)}</span>`; }).join(" ");
+        return `<p class="ly-line" data-i="${i}">${w}</p>`;
+      }).join("");
       sc.classList.toggle("unsynced", !synced);
       sc.style.transform = "";
     }
@@ -4387,8 +4400,25 @@
           const el = sc.querySelector(`.ly-line[data-i="${Math.max(0, i)}"]`);
           if (el) sc.style.transform = `translateY(${Math.round(box.clientHeight * 0.36 - el.offsetTop)}px)`;
         }
+        shine(i, t);
       }
-      raf = requestAnimationFrame(() => setTimeout(follow, 120));
+      raf = requestAnimationFrame(() => setTimeout(follow, 60));
+    }
+    // Apple-Music-style: the words of the current line light up as they're sung.
+    // With word times in the lyrics it follows them exactly; otherwise it spreads the line over the time it's sung.
+    function shine(i, t) {
+      const L = lines[i], el = i >= 0 && sc.querySelector(`.ly-line[data-i="${i}"]`); if (!L || !el || !L.text) return;
+      const len = L.text.length; let c;
+      if (L.words) {
+        const W = L.words; let k = -1; for (let j = 0; j < W.length; j++) { if (W[j].t <= t) k = j; else break; }
+        if (k < 0) c = 0;
+        else { const a = W[k], b = W[k + 1] || { t: (lines[i + 1]?.t ?? a.t + 1), c: len }; c = a.c + (b.c - a.c) * Math.min(1, Math.max(0, (t - a.t) / Math.max(0.05, b.t - a.t))); }
+      } else {
+        const gap = (lines[i + 1]?.t ?? L.t + 6) - L.t;
+        const dur = Math.max(0.6, Math.min(gap * 0.9, len * 0.085 + 0.5));   // roughly how long it takes to sing the line
+        c = len * Math.min(1, Math.max(0, (t - L.t) / dur));
+      }
+      el.querySelectorAll(".ly-w").forEach((w) => { const a = +w.dataset.a, b = +w.dataset.b; w.style.setProperty("--w", (Math.min(1, Math.max(0, (c - a) / Math.max(1, b - a))) * 100).toFixed(1) + "%"); });
     }
     const on = () => settings.lyrics && document.body.dataset.view === "ambient" && !document.hidden;
     function apply() {
