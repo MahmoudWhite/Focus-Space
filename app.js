@@ -2390,7 +2390,7 @@
   let ytwWin = null, ytwOrigin = null; // which app frame the bar controls
   let ytwDismissed = null;
   const appHello = new Set();
-  const NEED_HELPER = "1.18.0";
+  const NEED_HELPER = "1.19.0";
   const verLess = (a, b) => { const x = String(a || "0").split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   function checkHelperLink(key) {
     // shown inside the window if the helper is old or the app didn't load
@@ -4531,13 +4531,14 @@
         const t = smooth(np) + 0.06 - syncOff();   // a hair early, like Apple Music; minus your own nudge for this song
         let i = -1; for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
         if (i !== active) {
+          runId++;
           active = i;
           sc.querySelectorAll(".ly-line").forEach((el, k) => { el.classList.toggle("on", k === i); el.classList.toggle("past", k < i); el.style.setProperty("--d", Math.min(4, Math.abs(k - i))); });
           const el = sc.querySelector(`.ly-line[data-i="${Math.max(0, i)}"]`);
           if (el) {   // Apple Music style: every line glides up on its own, the ones further down a beat later (a soft cascade)
             const y = Math.round(box.clientHeight * 0.36 - el.offsetTop), ai = Math.max(0, i);
             sc.style.transform = "";
-            sc.querySelectorAll(".ly-line").forEach((ln, k) => { ln.style.setProperty("--dl", Math.max(0, Math.min(8, k - ai + 1)) * 45 + "ms"); ln.style.translate = `0 ${y}px`; });
+            sc.querySelectorAll(".ly-line").forEach((ln, k) => { ln.style.setProperty("--dl", Math.max(0, Math.min(4, k - ai)) * 22 + "ms"); ln.style.translate = `0 ${y}px`; });
           }
         }
         shine(i, t);
@@ -4554,7 +4555,6 @@
       const setW = (w, f) => {
         if (w._f === f) return; w._f = f;
         w.style.setProperty("--w", (f * 100).toFixed(1) + "%");
-        w.style.setProperty("--lift", (f > 0 ? -0.05 * Math.min(1, f * 2) : 0).toFixed(3) + "em");
       };
       if (L.ww) {   // exact: each word lights up over its own sung time, and waits during pauses
         el.querySelectorAll(".ly-w").forEach((w) => { const W = L.ww[+w.dataset.k]; if (!W) return; setW(w, Math.min(1, Math.max(0, (t - W.t) / Math.max(0.05, W.e - W.t)))); });
@@ -4566,23 +4566,17 @@
         if (k < 0) c = 0;
         else { const a = W[k], b = W[k + 1] || { t: (lines[i + 1]?.t ?? a.t + 1), c: len }; c = a.c + (b.c - a.c) * Math.min(1, Math.max(0, (t - a.t) / Math.max(0.05, b.t - a.t))); }
       } else {
-        let st = L.t;
-        if (voxStats && voxKey === curKey) {   // wait for the singer: start when the voice is heard (up to ~0.9 s after the mark)
-          const off = syncOff(), key = i + "@" + off;
-          if (onsets[key] != null) st = onsets[key];
-          else {
-            const from = L.t + off - 0.25;
-            for (let k = Math.max(0, vox.length - 60); k < vox.length; k++) {
-              const x = vox[k]; if (x[0] < from || x[0] > L.t + off + 1.2) continue;
-              const z = ((x[2] < voxStats.floor ? voxStats.minV : x[1]) - voxStats.mu) / voxStats.sd;
-              if (z > 0.55) { onsets[key] = st = Math.max(L.t - 0.25, x[0] - off); break; }
-            }
-            if (onsets[key] == null) { if (t - L.t < 0.9) st = t + 0.001; else onsets[key] = st = L.t; }
-          }
-        }
-        const gap = (lines[i + 1]?.t ?? L.t + 6) - st;
-        const dur = Math.max(0.6, Math.min(gap * 0.9, len * 0.085 + 0.5));   // roughly how long it takes to sing the line
-        c = len * Math.min(1, Math.max(0, (t - st) / dur));
+        // only line times known: the glow moves through the line ONLY while a voice is actually heard (helper's voice check),
+        // and waits whenever the singer pauses. Without the voice check it falls back to an even pace.
+        const gap = (lines[i + 1]?.t ?? L.t + 6) - L.t;
+        const dur = Math.max(0.6, Math.min(gap * 0.92, len * 0.075 + 0.45));
+        if (voxLive(t)) {
+          if (L._key !== curKey || L._p == null || t < L.t - 0.05 || L._run !== runId) { L._key = curKey; L._p = 0; L._lt = t; L._run = runId; }
+          const dt = Math.max(0, Math.min(0.12, t - L._lt)); L._lt = t;
+          if (voiceNow()) L._p += dt / dur;
+          if (lines[i + 1] && t > lines[i + 1].t - 0.08) L._p = 1;   // the next line is starting: this one is done
+          c = len * Math.min(1, L._p);
+        } else c = len * Math.min(1, Math.max(0, (t - L.t) / dur));
       }
       el.querySelectorAll(".ly-w").forEach((w) => { const a = +w.dataset.a, b = +w.dataset.b; setW(w, Math.min(1, Math.max(0, (c - a) / Math.max(1, b - a)))); });
     }
@@ -4591,6 +4585,24 @@
     const syncMap = () => store.get("lySync", {}) || {};
     let autoOff = 0;
     const syncOff = () => autoOff;   // fully automatic (old manual nudges are ignored)
+    window.FS_lyDebug = () => ({ autoOff, voxStats, active, n: vox.length });
+    let runId = 0;   // bumps when the current line changes, so a line that comes back starts its glow fresh
+    // is the helper's voice check running for this song right now?
+    const voxLive = (t) => { if (!voxStats || voxKey !== curKey || !vox.length) return false; const last = vox[vox.length - 1][0]; return Math.abs(t + syncOff() - last) < 1.2; };
+    // is someone singing right now? (the newest few measurements, ~0.3 s)
+    const voiceNow = () => {
+      let n = 0, sum = 0;
+      for (let k = vox.length - 1; k >= 0 && n < 3; k--, n++) { const x = vox[k]; sum += ((x[2] < voxStats.floor ? voxStats.minV : x[1]) - voxStats.mu) / voxStats.sd; }
+      return n && sum / n > 0.25;
+    };
+    // the voice check's yardstick (average and spread for this song), refreshed every 2 s from what's been heard so far
+    setInterval(() => {
+      if (voxKey !== curKey || vox.length < 40) return;
+      const S = vox.slice(-1500), loud = S.map((x) => x[2]).sort((a, b) => a - b), p10 = loud[Math.floor(loud.length * 0.1)], p90 = loud[Math.floor(loud.length * 0.9)];
+      const floor = p90 - p10 > 10 ? p10 + 4 : -Infinity, minV = S.reduce((a, x) => Math.min(a, x[1]), Infinity);
+      const V = S.map((x) => (x[2] < floor ? minV : x[1])), mu = V.reduce((a, b) => a + b, 0) / V.length;
+      voxStats = { mu, sd: Math.sqrt(V.reduce((a, b) => a + (b - mu) ** 2, 0) / V.length) || 1, floor, minV };
+    }, 2000);
     // ---- automatic sync: the helper tells us, moment by moment, how "voice-like" the sound is;
     // we slide the lyrics until the sung parts line up with where the voice is ----
     let vox = [], voxKey = "", singAt = null, lastAlign = 0, alignCand = null, alignLocked = false, voxStats = null, onsets = {};

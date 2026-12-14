@@ -3939,3 +3939,11 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
           mask-image: linear-gradient(270deg, #000 calc(var(--w) - 8%), rgba(0,0,0,.32) calc(var(--w) + 8%)) !important; }
 .ly-sync { display: none !important; }
 #player #musicEmbed, #player #musicEmbed iframe { background: transparent !important; }
+/* ===== lyrics, calmer (final pass) ===== */
+/* level: no word moves up or down, so a line is always perfectly straight */
+.ly-w, .ly-line.on .ly-w, .ly-line.on .ly-w.sing, .ly-line.on .ly-w.sung { transform: none !important; --lift: 0em; }
+/* a soft glow like Apple Music, not a halo */
+.ly-line.on .ly-w { text-shadow: 0 0 .22em rgba(255,255,255,.32), 0 0 .6em rgba(255,255,255,.12) !important; }
+/* new lines arrive quickly (no long wait before a verse shows) */
+.ly-line { transition: translate .55s cubic-bezier(.25, .9, .3, 1) var(--dl, 0ms), transform .45s cubic-bezier(.25, .9, .3, 1), color .35s ease, filter .45s ease, opacity .4s ease !important; }
+.ly-line.on { transform: scale(1.03) !important; }
