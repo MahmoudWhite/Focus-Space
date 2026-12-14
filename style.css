@@ -3872,3 +3872,22 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
 /* plain (untimed) lyrics: nothing is "being sung", so everything shows */
 .ly-scroll.unsynced .ly-bg { max-height: none; opacity: .7; margin-top: .15em; }
 .ly-scroll.unsynced .ly-gap, .ly-scroll.unsynced .ly-only-bg { max-height: none; opacity: 1; margin-bottom: .5em !important; }
+/* finding lyrics: a small equalizer, bars bouncing like music */
+.ly-loading { margin-top: 26%; display: flex; align-items: center; gap: 14px; font-size: 18px; font-weight: 650; color: rgba(255,255,255,.62); animation: lyFade .4s ease both; }
+.ly-eq { display: inline-flex; align-items: flex-end; gap: 4px; height: 26px; }
+.ly-eq i { width: 4px; height: 100%; border-radius: 3px; background: rgba(255,255,255,.75); transform-origin: 50% 100%; animation: lyEq 1s ease-in-out infinite; }
+.ly-eq i:nth-child(1) { animation-delay: -.2s; } .ly-eq i:nth-child(2) { animation-delay: -.55s; } .ly-eq i:nth-child(3) { animation-delay: -.1s; }
+.ly-eq i:nth-child(4) { animation-delay: -.75s; } .ly-eq i:nth-child(5) { animation-delay: -.4s; }
+@keyframes lyEq { 0%, 100% { transform: scaleY(.25); } 30% { transform: scaleY(1); } 60% { transform: scaleY(.5); } 80% { transform: scaleY(.8); } }
+@keyframes lyFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ly-line { animation: lyFade .45s ease both; }
+@media (prefers-reduced-motion: reduce) { .ly-eq i { animation: none; transform: scaleY(.6); } }
+/* lyrics use the whole width: English (left-to-right) lines start at the left edge, Arabic (right-to-left) lines at the right edge —
+   never in the middle. Each line is at most 3/4 of the screen wide. */
+.lyrics { left: calc(max(5vw, 40px) - 40px); right: calc(max(5vw, 40px) - 40px); width: auto; padding: 0 40px; }
+.ly-line { max-width: 75vw; margin-right: auto; margin-left: 0; text-align: left; }
+.ly-line[dir="rtl"] { margin-left: auto; margin-right: 0; text-align: right; }
+.lyrics.rtl .ly-gap, .lyrics.rtl .ly-only-bg, .lyrics.rtl .ly-msg, .lyrics.rtl .ly-loading { margin-left: auto; margin-right: 0; text-align: right; }
+.lyrics.rtl .ly-loading { justify-content: flex-end; flex-direction: row-reverse; }
+.ly-only-bg .ly-bg[dir="auto"] { unicode-bidi: plaintext; }
+@media (max-width: 900px) { .lyrics { left: 6vw; right: 6vw; padding: 0; } .ly-line { max-width: none; } }

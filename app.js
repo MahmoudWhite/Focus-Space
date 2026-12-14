@@ -4378,8 +4378,9 @@
     function guess(np) {
       let title = clean(np.title), artist = cleanArtist(np.artist);
       const m = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-      if (m) { artist = m[1].trim(); title = m[2].trim(); }
-      return { title, artist };
+      let fromTitle = false;
+      if (m) { artist = m[1].trim(); title = m[2].trim(); fromTitle = true; }
+      return { title, artist, fromTitle };
     }
     // LRC → lines; "enhanced" LRC word times (<mm:ss.xx>) are kept for the word-by-word shine
     const parse = (lrc) => lrc.split(/\r?\n/).flatMap((ln) => {
@@ -4416,8 +4417,17 @@
       postMessage({ type: "focuspace-lyrics-req", id, title, artist, dur }, location.origin);
     });
     async function find(np) {
-      const { title, artist } = guess(np);
+      const { title, artist, fromTitle } = guess(np);
       const k = (artist + "|" + title).toLowerCase(); if (cache.has(k)) return cache.get(k);
+      const saved = (store.get("lyCache", {}) || {})[k]; if (saved) { cache.set(k, saved); return saved; }   // played before: instant
+      if (inflight.has(k)) return inflight.get(k);
+      const job = findFresh(np, title, artist, fromTitle, k); inflight.set(k, job);
+      try { return await job; } finally { inflight.delete(k); }
+    }
+    const inflight = new Map();
+    const saveLy = (k, res) => { try { const c = store.get("lyCache", {}) || {}; c[k] = res; const ks = Object.keys(c); if (ks.length > 40) delete c[ks[0]]; store.set("lyCache", c); } catch {} };
+    async function findFresh(np, title, artist, fromTitle, k) {
+      const t0 = performance.now();
       const api = "https://lrclib.net/api/";
       const tries = [
         `${api}get?${new URLSearchParams({ track_name: title, artist_name: artist, ...(np.dur ? { duration: Math.round(np.dur) } : {}) })}`,
@@ -4426,38 +4436,48 @@
       ];
       const word = askHelper(title, artist, np.dur ? Math.round(np.dur) : 0);
       // gather every version the lyrics site has, then keep the one whose length matches what's playing
-      const all = [];
-      for (const u of tries) {
-        try {
-          const r = await fetch(u); if (!r.ok) continue;
-          const j = await r.json(); (Array.isArray(j) ? j : [j]).forEach((x) => { if (x && (x.syncedLyrics || x.plainLyrics) && !all.some((y) => y.id && y.id === x.id)) all.push(x); });
-        } catch {}
-      }
+      const all = [];   // all three lookups at the same time (not one after another)
+      const got = await Promise.all(tries.map((u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+      got.forEach((j) => { if (j) (Array.isArray(j) ? j : [j]).forEach((x) => { if (x && (x.syncedLyrics || x.plainLyrics) && !all.some((y) => y.id && y.id === x.id)) all.push(x); }); });
       // The lyrics site is filled in by users: the same lyrics get posted many times, often with a wrong song length.
       // So group identical lyrics and take the length most copies agree on — that's the real song.
+      // 1) right singer: many songs share a title (there are 10+ different "Patient Zero"s), so the artist has to match
+      const nz = (x) => (x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+      const na = nz(artist), tok = (x) => (x || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+      const artistOk = (x) => { const xa = nz(x.artistName); if (!na || !xa) return true; if (xa.includes(na) || na.includes(xa)) return true; const A = tok(artist); return tok(x.artistName).some((w) => A.includes(w)); };
+      let pool = all.filter(artistOk);
+      if (!pool.length && !fromTitle) pool = all;   // the artist was only the channel's name (could be a label) → allow others
+      // 2) the same lyrics are posted many times by different people, with slightly different timings and often a wrong length.
+      //    Group copies of the same words, take the length most copies agree on, and the timing closest to what most copies say.
+      const textOf = (x) => x.syncedLyrics.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 3000);
+      const times = (x) => [...x.syncedLyrics.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].slice(0, 40).map((m) => +m[1] * 60 + +m[2]);
       const groups = new Map();
-      all.filter((x) => x.syncedLyrics).forEach((x) => {
-        const k = x.syncedLyrics.replace(/\s+/g, " ").trim().slice(0, 4000);
-        if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x);
-      });
+      pool.filter((x) => x.syncedLyrics).forEach((x) => { const k = textOf(x); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
       const cand = [...groups.values()].map((g) => {
-        const votes = {}; g.forEach((x) => { const d = Math.round(x.duration || 0); if (d > 20) votes[d] = (votes[d] || 0) + 1; });
+        const votes = {}; g.forEach((x) => { const d = Math.round(x.duration || 0); if (d > 20) { votes[d] = (votes[d] || 0) + 1; votes[d - 1] = (votes[d - 1] || 0) + 0.4; votes[d + 1] = (votes[d + 1] || 0) + 0.4; } });
         const dur = +Object.entries(votes).sort((a, b) => b[1] - a[1])[0]?.[0] || 0;
-        return { ...g[0], dur, n: g.length };
+        // the timing most copies agree on: per line, the middle value; then the copy closest to it
+        const T = g.map(times), L = Math.min(...T.map((t) => t.length));
+        const med = Array.from({ length: L }, (_, i) => { const v = T.map((t) => t[i]).sort((a, b) => a - b); return v[v.length >> 1]; });
+        let bestI = 0, bestD = Infinity; T.forEach((t, j) => { let d = 0; for (let i = 0; i < L; i++) d += Math.abs(t[i] - med[i]); if (d < bestD) { bestD = d; bestI = j; } });
+        return { ...g[bestI], dur, n: g.length };
       });
       const gap = (x) => (np.dur && x.dur ? Math.abs(x.dur - np.dur) : 999);
-      // closest real length wins; ties go to the version posted most
-      cand.sort((a, b) => (Math.abs(gap(a) - gap(b)) > 3 ? gap(a) - gap(b) : b.n - a.n));
+      // the lyrics posted most win (that's the real song); if two are close, the one whose length fits better
+      cand.sort((a, b) => (Math.abs(a.n - b.n) > 1 ? b.n - a.n : gap(a) - gap(b)));
       let res = cand[0] || all.find((x) => x.plainLyrics) || null;
       if (res && res.dur == null) res = { ...res, dur: res.duration || 0 };
+      // the helper's word-timed lyrics: wait at most ~1.5 s in total; if they come later, they replace the lines quietly
+      const late = (w) => { if (w?.yrc && /\(\d+,\d+,\d+\)/.test(w.yrc)) { const up = { ...(res || {}), yrc: w.yrc, dur: w.dur || res?.dur || 0 }; cache.set(k, up); saveLy(k, up); onLateLyrics(k, up); } };
       try {
-        const w = await word;
+        const w = await Promise.race([word, new Promise((r) => setTimeout(() => r("slow"), Math.max(120, 1500 - (performance.now() - t0))))]);
+        if (w === "slow") { word.then(late, () => {}); throw 0; }
         // word-timed lyrics win, unless they're clearly another version and the lyrics site has a matching one
         const wGap = np.dur && w?.dur ? Math.abs(w.dur - np.dur) : 999;
         if (w?.yrc && /\(\d+,\d+,\d+\)/.test(w.yrc) && !(wGap > 3 && res?.syncedLyrics && gap(res) < 1.5 && res.n > 1)) res = { ...(res || {}), yrc: w.yrc, dur: w.dur || res?.dur || 0 };
         else if (!res?.syncedLyrics && w?.lrc) res = { ...(res || {}), syncedLyrics: w.lrc, dur: w.dur || 0 };
       } catch {}
-      cache.set(k, res); return res;
+      cache.set(k, res); if (res) saveLy(k, res); return res;
     }
     // every language: right-to-left scripts read and light up from the right; scripts whose letters join or combine
     // (Arabic, Persian, Urdu, Hindi, Thai…) keep each word whole so the letters stay connected; others pop letter by letter
@@ -4495,7 +4515,10 @@
       return `<p class="ly-line" data-i="${i}" dir="${dir}"${JOIN_RE.test(text) ? ' data-cx="1"' : ""}>${body}${extra}</p>`;
     }
     function render(msg) {
-      active = -1;
+      active = -2;   // forces the first placement: a new song starts with its first line in place, not wherever the last song was
+      if (msg === "loading") {   // a little equalizer while the lyrics are found
+        sc.innerHTML = `<div class="ly-loading"><span class="ly-eq"><i></i><i></i><i></i><i></i><i></i></span><span>Finding lyrics</span></div>`; sc.style.transform = ""; return;
+      }
       if (msg) { sc.innerHTML = `<p class="ly-msg">${escapeHtml(msg)}</p>`; sc.style.transform = ""; return; }
       sc.innerHTML = lines.map((l, i) => {
         if (!l.text) return `<p class="ly-line ly-gap" data-i="${i}">♪</p>`;
@@ -4509,11 +4532,21 @@
         return lineHtml(i, main, parts.map((x, k) => { const a = c; c += x.length + 1; return { text: x, sp: k < parts.length - 1, html: `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${letters(x)}</span>` }; }), bgHtml);
       }).join("");
       sc.classList.toggle("unsynced", !synced);
+      sc.querySelectorAll(".ly-line").forEach((ln) => { ln.style.translate = "0 0"; });
+      // mostly Arabic / Hebrew / Persian… → the ♪ breaks and bracket-only lines sit on the right too
+      const rtlN = sc.querySelectorAll('.ly-line[dir="rtl"]').length, ltrN = sc.querySelectorAll('.ly-line[dir="ltr"]').length;
+      box.classList.toggle("rtl", rtlN > ltrN);
       sc.style.transform = "";
     }
+    let curFindKey = "", curNp = null;
+    function onLateLyrics(k, r) { if (k === curFindKey && curNp && curNp.key === curKey) applyLyrics(curNp, r); }
     async function load(np) {
-      curKey = np.key; lines = []; render("Looking for lyrics…");
+      curKey = np.key; lines = []; render("loading");
+      const g = guess(np); curFindKey = (g.artist + "|" + g.title).toLowerCase(); curNp = np;
       const key = np.key, r = await find(np); if (key !== curKey) return;
+      applyLyrics(np, r);
+    }
+    function applyLyrics(np, r) {
       // automatic timing: a music video longer than the song usually starts with an intro, so the words come later by that much
       autoOff = 0;
       const extra = np.dur && r?.dur ? np.dur - r.dur : 0;
@@ -4525,6 +4558,8 @@
       else if (r?.plainLyrics) { lines = r.plainLyrics.split(/\r?\n/).map((text) => ({ t: 0, text: text.trim() })); synced = false; render(); }
       else render("No lyrics found for this song");
     }
+    let warmKey = "";
+    setInterval(() => { const np = window.FS_nowPlaying?.(); if (np && np.title && np.key !== warmKey) { warmKey = np.key; find(np).catch(() => {}); } }, 1500);
     function follow() {
       raf = 0;
       if (!on() ) return;
@@ -5024,7 +5059,7 @@
     const active = $("button.active", seg), thumb = $(".seg-thumb", seg);
     if (!active || !thumb) return;
     thumb.style.width = active.offsetWidth + "px";
-    thumb.style.transform = `translateX(${active.offsetLeft - 4}px)`;
+    thumb.style.transform = `translateX(${active.offsetLeft - (parseFloat(getComputedStyle(thumb).left) || 0)}px)`;   // exactly under the button
   }
   const placeThumbs = () => $$(".seg").forEach(placeThumb);
   addEventListener("resize", placeThumbs);
