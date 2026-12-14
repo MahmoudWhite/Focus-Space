@@ -4481,7 +4481,7 @@
     const RTL1 = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
     const wordDir = (t) => RTL1.test(t) ? "rtl" : /\p{L}/u.test(t) ? "ltr" : "";
     const firstDir = (t) => { for (const ch of t) { if (RTL1.test(ch)) return "rtl"; if (/\p{L}/u.test(ch)) return "ltr"; } return "ltr"; };
-    function lineHtml(i, text, toks) {   // toks: [{ html, sp }] in the order they're sung
+    function lineHtml(i, text, toks, extra = "") {   // toks: [{ html, sp }] in the order they're sung
       const dir = firstDir(text), runs = [];
       toks.forEach((tk) => {
         const d = wordDir(tk.text) || (runs.length ? runs[runs.length - 1].d : dir);
@@ -4492,17 +4492,21 @@
         const last = r.items[r.items.length - 1];
         return `<span class="ly-run" dir="${r.d}">${r.items.map((tk) => tk.html + (tk.sp && tk !== last ? " " : "")).join("")}</span>${last.sp ? " " : ""}`;
       }).join("");
-      return `<p class="ly-line" data-i="${i}" dir="${dir}"${JOIN_RE.test(text) ? ' data-cx="1"' : ""}>${body}</p>`;
+      return `<p class="ly-line" data-i="${i}" dir="${dir}"${JOIN_RE.test(text) ? ' data-cx="1"' : ""}>${body}${extra}</p>`;
     }
     function render(msg) {
       active = -1;
       if (msg) { sc.innerHTML = `<p class="ly-msg">${escapeHtml(msg)}</p>`; sc.style.transform = ""; return; }
       sc.innerHTML = lines.map((l, i) => {
         if (!l.text) return `<p class="ly-line ly-gap" data-i="${i}">♪</p>`;
-        if (l.ww) return lineHtml(i, l.text, l.ww.map((w, k) => ({ text: w.s.trim(), sp: /\s$/.test(w.s), html: `<span class="ly-w" data-k="${k}">${letters(w.s.trim())}</span>` })));
-        let c = 0;   // each word knows where it starts and ends (in letters) so it can light up as it's sung
-        const parts = l.text.split(" ");
-        return lineHtml(i, l.text, parts.map((x, k) => { const a = c; c += x.length + 1; return { text: x, sp: k < parts.length - 1, html: `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${letters(x)}</span>` }; }));
+        // background vocals — the parts in ( ) — go in small type under the line, sung at the same time
+        const bg = [...l.text.matchAll(/[(（]([^)）]*)[)）]/g)].map((m) => m[1].trim()).filter(Boolean);
+        const main = l.text.replace(/\s*[(（][^)）]*[)）]\s*/g, " ").replace(/\s+/g, " ").trim();
+        const bgHtml = bg.length ? `<span class="ly-bg" dir="auto">${escapeHtml(bg.join("  ·  "))}</span>` : "";
+        if (!main) return `<p class="ly-line ly-only-bg" data-i="${i}">${bgHtml}</p>`;   // a line that is only background vocals
+        let c = 0;
+        const parts = main.split(" ");
+        return lineHtml(i, main, parts.map((x, k) => { const a = c; c += x.length + 1; return { text: x, sp: k < parts.length - 1, html: `<span class="ly-w" data-a="${a}" data-b="${a + x.length}">${letters(x)}</span>` }; }), bgHtml);
       }).join("");
       sc.classList.toggle("unsynced", !synced);
       sc.style.transform = "";

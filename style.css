@@ -3860,3 +3860,15 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
 /* simpler lyrics: the whole current line lights up when it starts — no word-by-word sweep */
 .ly-line.on .ly-w, .ly-line.on .ly-run[dir="rtl"] .ly-w { -webkit-mask-image: none !important; mask-image: none !important; color: #fff; }
 .ly-line.on { transition: translate .6s cubic-bezier(.25, .9, .3, 1) var(--dl, 0ms), color .3s ease, filter .3s ease; }
+/* background vocals (the parts in brackets): small, under the line — only while that line is being sung */
+.ly-bg { display: block; font-size: .56em; font-weight: 650; letter-spacing: 0; color: rgba(255,255,255,.6); text-shadow: none;
+  max-height: 0; opacity: 0; overflow: hidden; margin-top: 0; transition: max-height .4s ease, opacity .3s ease, margin-top .4s ease; }
+.ly-line.on .ly-bg { max-height: 3em; opacity: 1; margin-top: .18em; }
+/* lines that are only background vocals, and the ♪ breaks: hidden until it's their turn */
+.ly-only-bg, .ly-gap { max-height: 0; opacity: 0; margin-bottom: 0 !important; overflow: hidden;
+  transition: translate .6s cubic-bezier(.25, .9, .3, 1) var(--dl, 0ms), max-height .4s ease, opacity .3s ease, margin-bottom .4s ease !important; }
+.ly-only-bg.on, .ly-gap.on { max-height: 3em; opacity: 1; margin-bottom: .5em !important; }
+.ly-only-bg .ly-bg { margin-top: 0 !important; }
+/* plain (untimed) lyrics: nothing is "being sung", so everything shows */
+.ly-scroll.unsynced .ly-bg { max-height: none; opacity: .7; margin-top: .15em; }
+.ly-scroll.unsynced .ly-gap, .ly-scroll.unsynced .ly-only-bg { max-height: none; opacity: 1; margin-bottom: .5em !important; }
