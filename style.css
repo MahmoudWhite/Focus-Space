@@ -3891,3 +3891,9 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
 .lyrics.rtl .ly-loading { justify-content: flex-end; flex-direction: row-reverse; }
 .ly-only-bg .ly-bg[dir="auto"] { unicode-bidi: plaintext; }
 @media (max-width: 900px) { .lyrics { left: 6vw; right: 6vw; padding: 0; } .ly-line { max-width: none; } }
+/* song paused: the record stays but stops turning (where it is), the arm rests off the record, the bars lie still */
+body.cm-paused .calm-music .cm-disc, body.cm-paused .calm-music .cm-rec { animation-play-state: paused !important; }
+body.cm-paused .calm-music .cm-eq i { animation-play-state: paused !important; transform: scaleY(.18) !important; transition: transform .5s ease; }
+body.cm-paused .cm-arm { transform: rotate(30deg) !important; transition: transform .8s cubic-bezier(.3, 1.2, .5, 1) !important; }
+/* paused: the arm swings OFF the record and rests beside it (it used to swing onto the middle) */
+body.cm-paused .cm-arm, body:not(:has(#player.is-playing)) .cm-arm { transform: rotate(-16deg) !important; transition: transform .8s cubic-bezier(.3, 1.2, .5, 1) !important; }

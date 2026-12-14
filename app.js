@@ -3968,7 +3968,7 @@
   }
   function calmExit() {
     const b = document.body;
-    b.classList.remove("calm-idle", "calm-line-on", "calm-music-on");
+    b.classList.remove("calm-idle", "calm-line-on", "calm-music-on", "cm-paused");
     calmPlace();
     clearInterval(calmTimer); calmTimer = null;
   }
@@ -4003,9 +4003,11 @@
     }
     // music: record or sound bars
     const pl = $("#player");
-    const playing = pl && !pl.classList.contains("hidden") && pl.classList.contains("is-playing");
+    const loaded = pl && !pl.classList.contains("hidden"), playing = loaded && pl.classList.contains("is-playing");
     const kind = settings.calmMusic || "record";
-    b.classList.toggle("calm-music-on", !!playing && kind !== "none");
+    // a song is loaded: the record shows — spinning while it plays; paused, it stands still with the arm lifted off
+    b.classList.toggle("calm-music-on", !!loaded && kind !== "none");
+    b.classList.toggle("cm-paused", !!loaded && !playing);
     const cm = $("#calmMusic");
     cm.dataset.kind = kind;
     $("#cmTitle").textContent = $("#playerTitle")?.textContent || "";
