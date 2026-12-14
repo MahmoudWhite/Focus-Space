@@ -4574,6 +4574,7 @@
           if (L._key !== curKey || L._p == null || t < L.t - 0.05 || L._run !== runId) { L._key = curKey; L._p = 0; L._lt = t; L._run = runId; }
           const dt = Math.max(0, Math.min(0.12, t - L._lt)); L._lt = t;
           if (voiceNow()) L._p += dt / dur;
+          L._p = Math.max(L._p, (t - L.t - 0.7) / dur);   // safety: never more than 0.7 s behind an even pace (so a line can't stay stuck)
           if (lines[i + 1] && t > lines[i + 1].t - 0.08) L._p = 1;   // the next line is starting: this one is done
           c = len * Math.min(1, L._p);
         } else c = len * Math.min(1, Math.max(0, (t - L.t) / dur));
