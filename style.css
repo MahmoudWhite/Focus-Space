@@ -3857,3 +3857,6 @@ body.calm-idle header.topbar .quote { opacity: 0 !important; pointer-events: non
 .ly-scroll.unsynced .ly-line { color: rgba(255,255,255,.78); filter: none; font-size: clamp(18px, 1.9vw, 28px); cursor: default; }
 .ly-msg { margin-top: 30%; font-size: 18px; font-weight: 600; color: rgba(255,255,255,.55); }
 @media (max-width: 900px) { .lyrics { left: 6vw; right: 6vw; width: auto; padding: 0; top: 12vh; bottom: 30vh; } }
+/* simpler lyrics: the whole current line lights up when it starts — no word-by-word sweep */
+.ly-line.on .ly-w, .ly-line.on .ly-run[dir="rtl"] .ly-w { -webkit-mask-image: none !important; mask-image: none !important; color: #fff; }
+.ly-line.on { transition: translate .6s cubic-bezier(.25, .9, .3, 1) var(--dl, 0ms), color .3s ease, filter .3s ease; }

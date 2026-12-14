@@ -4541,7 +4541,7 @@
             sc.querySelectorAll(".ly-line").forEach((ln, k) => { ln.style.setProperty("--dl", Math.max(0, Math.min(4, k - ai)) * 22 + "ms"); ln.style.translate = `0 ${y}px`; });
           }
         }
-        shine(i, t);
+        // (simpler mode: the whole line lights up; no word-by-word sweep)
       }
       raf = requestAnimationFrame(follow);
     }
